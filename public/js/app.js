@@ -2677,7 +2677,7 @@
   const myDay = {
     model: null, seg: 'pending', otherOpen: false, lateOpen: false, backfill: [], hours: '', msg: '', err: false,
     busy: new Set(), noteBusy: new Set(), noteOpen: new Set(), drafts: new Map(), checkEls: new Map(), noteEls: new Map(),
-    focusKey: null, focusNote: null, liveEl: null, rendering: false,
+    focusKey: null, focusNote: null, liveEl: null, rendering: false, extraOpen: false, extraBusy: false,
   };
 
   function applyMyDay(d) {
@@ -2718,6 +2718,42 @@
       myDay.hours = !d ? '' : (d.isWorkingDay ? `ساعت کاری ${faText(d.expectedStart)}–${faText(d.expectedEnd)}` : (d.special === 'off' ? 'امروز آف' : (d.holidayTitle ? `تعطیل — ${d.holidayTitle}` : 'روز غیرکاری')));
     } catch (_) { myDay.hours = ''; }
     if (!myDay.noteOpen.size && !myDay.busy.size) renderMyDay(); // وسط تایپ توضیح بازسازی نشود
+  }
+
+  // «➕ کار خارج از برنامه»: POST /daily-report با extra (همان لحظه «انجام‌شده»)؛ ساعت شروع/پایان اختیاری و با هم
+  function myDayExtraBox() {
+    const wrap = planEl('div', { class: 'pl-extra-wrap' });
+    const open = planEl('button', { type: 'button', class: 'pl-btn pl-extra-open', text: myDay.extraOpen ? '✕ بستن' : '➕ افزودن کار خارج از برنامه' });
+    open.setAttribute('aria-expanded', myDay.extraOpen ? 'true' : 'false');
+    open.addEventListener('click', () => { myDay.extraOpen = !myDay.extraOpen; renderMyDay(); });
+    wrap.appendChild(open);
+    if (!myDay.extraOpen) return wrap;
+    const title = planEl('input', { type: 'text', class: 'dr-extra-input', maxLength: 120, placeholder: 'عنوان کار، مثلاً «پیگیری مشتری»' });
+    title.setAttribute('aria-label', 'عنوان کار');
+    const desc = planEl('textarea', { class: 'dr-extra-input', rows: 2, maxLength: 500, placeholder: 'توضیح (اختیاری)' });
+    const st = planEl('input', { type: 'time', class: 'dr-extra-input' }); st.setAttribute('aria-label', 'ساعت شروع');
+    const en = planEl('input', { type: 'time', class: 'dr-extra-input' }); en.setAttribute('aria-label', 'ساعت پایان');
+    const msg = planEl('div', { class: 'pl-sheet-live is-err', role: 'alert' });
+    const save = planEl('button', { type: 'button', class: 'pl-btn pl-btn-primary', text: 'ثبت (انجام‌شده)' });
+    save.addEventListener('click', async () => {
+      const t = title.value.trim();
+      if (!t) { msg.textContent = 'عنوان کار را بنویسید.'; return; }
+      if (!!st.value !== !!en.value) { msg.textContent = 'ساعت شروع و پایان را با هم وارد کنید.'; return; }
+      if (st.value && en.value <= st.value) { msg.textContent = 'ساعت پایان باید بعد از شروع باشد.'; return; }
+      if (myDay.extraBusy) return;
+      myDay.extraBusy = true; save.disabled = true; msg.textContent = '';
+      try {
+        const item = { title: t, description: desc.value.trim() };
+        if (st.value) { item.startTime = st.value; item.endTime = en.value; }
+        const r = await api('/daily-report', { method: 'POST', body: { answers: [], extra: [item] } });
+        await freshMyDay(r);
+        myDay.extraOpen = false; myDay.seg = 'done';
+        setMyMsg('کار خارج از برنامه ثبت شد ✓', false);
+        renderMyDay();
+      } catch (err) { msg.textContent = (err && err.message) || 'ثبت نشد.'; save.disabled = false; } finally { myDay.extraBusy = false; }
+    });
+    wrap.appendChild(planEl('div', { class: 'card pl-extra-form' }, title, planEl('div', { class: 'pl-extra-times' }, planEl('label', { class: 'pl-extra-lbl', text: 'از ساعت' }, st), planEl('label', { class: 'pl-extra-lbl', text: 'تا ساعت' }, en)), desc, msg, save));
+    return wrap;
   }
 
   async function myDayToggle(task) {
@@ -2809,6 +2845,7 @@
     const chipDefs = PL.chipsFor(task, { today: m.today, fmtDate, carryMax: m.carryMax });
     const limited = chipDefs.some((c) => c.key === 'carry-limit');
     const chips = chipDefs.map((c) => planEl('span', { class: `pl-chip ${c.cls}`, text: c.label }));
+    if (task.outOfPlan && task.scheduledStartTime && task.urgentDeadlineTime) chips.push(planEl('span', { class: 'pl-chip', text: `🕒 ${faText(task.scheduledStartTime)}–${faText(task.urgentDeadlineTime)}` }));
     const statusText = task.status === 'pending' ? '' : (task.rescheduleTo && task.rescheduleTo !== 'drop' ? `${meta.icon} ${meta.label} به ${fmtDate(task.rescheduleTo)}` : `${meta.icon} ${meta.label}`);
     const main = planEl('button', { type: 'button', class: 'pl-row-main' },
       planEl('span', { class: 'pl-row-title', text: task.title }),
@@ -2865,6 +2902,8 @@
     body.appendChild(live);
 
     if (m.fullDayOff) body.appendChild(planEl('p', { class: 'plan-meta', role: 'status', text: 'امروز مرخصی/ماموریتِ تمام‌روز دارید؛ برای تسک‌ها کاری لازم نیست.' }));
+
+    if (!m.fullDayOff && !myDay.model.lateMode) body.appendChild(myDayExtraBox());
 
     // چیپ ساکت «روزهای قبل (N)»؛ نه بنر، نه سؤال
     if (myDay.backfill.length) {

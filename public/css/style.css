@@ -1276,3 +1276,9 @@ textarea.pl-focus-input { resize: vertical; min-height: 72px; }
 .actions .tx-banner, .actions .done-card { grid-column: 1 / -1; } /* شبکه‌ی ۲ستونه‌ی اقدام‌ها: بنر وضعیت تمام‌عرض، نه نیم‌ستون */
 .tx-banner-text { min-width: 0; flex: 1; }
 .tx-banner-text p { margin: 0; font-size: var(--fs-sm); line-height: 1.9; color: var(--hint); }
+
+/* امروز من: افزودن کار خارج از برنامه */
+.pl-extra-wrap { margin: 10px 0; }
+.pl-extra-form { display: grid; gap: 8px; margin-top: 8px; }
+.pl-extra-times { display: flex; gap: 8px; }
+.pl-extra-lbl { display: grid; gap: 4px; flex: 1; font-size: var(--fs-sm, 0.85rem); color: var(--muted, inherit); }

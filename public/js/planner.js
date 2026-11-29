@@ -210,7 +210,7 @@
     const answered = (d.answered || []).map((a) => ({
       id: a.taskId, title: a.title || '', description: a.description || '', priority: a.priority || 'normal', plannedDate: null, source: 'answered',
       isUrgent: !!a.isUrgent, assignedByUserId: a.assignedByUserId || null, selfAssigned: !!a.selfAssigned, managerLocked: !!a.managerLocked,
-      urgentNote: a.urgentNote || null, urgentDeadlineTime: a.urgentDeadlineTime || null,
+      urgentNote: a.urgentNote || null, urgentDeadlineTime: a.urgentDeadlineTime || null, scheduledStartTime: a.scheduledStartTime || null,
       isSystem: !!a.isSystem, systemKey: a.systemKey || null, outOfPlan: !!a.outOfPlan,
       status: answerStatus(a), note: a.note || null, reasonCode: a.reasonCode || null, reasonText: a.reasonText || null, rescheduleTo: a.rescheduleTo || null,
       answeredAt: a.answeredAt || null, answeredLate: !!a.answeredLate, carryCount: Number(a.carryCount) || 0, canUndo: a.canUndo !== false,

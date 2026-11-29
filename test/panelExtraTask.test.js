@@ -3,6 +3,18 @@ const { describe, test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { resetDb, cleanup } = require('./helpers/testEnv');
 
+describe('مینی‌اپ: extra با ساعت از مسیر /daily-report', () => {
+  test('بدنه‌ی extra با startTime/endTime پذیرفته و در answered برمی‌گردد', () => {
+    const { resetDb: r } = require('./helpers/testEnv'); r();
+    const F = require('./helpers/factories'); const tr = require('../src/services/taskReportService');
+    const u = F.makeUser({ name: 'مینی' });
+    const out = tr.submitDailyReport(u, { answers: [], extra: [{ title: 'کار ساعتی', startTime: '09:00', endTime: '10:00' }] });
+    assert.equal(out.ok, true, JSON.stringify(out));
+    const t = out.answered.find((x) => x.title === 'کار ساعتی');
+    assert.equal(t.scheduledStartTime, '09:00'); assert.equal(t.urgentDeadlineTime, '10:00');
+  });
+});
+
 describe('پنل: افزودن کار خارج از برنامه', () => {
   let F; let svc; let tr; let emp; let other;
   before(() => {
