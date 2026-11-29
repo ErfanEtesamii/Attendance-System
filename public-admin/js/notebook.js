@@ -189,7 +189,7 @@
       h('span', { class: 'nb-task__main' },
         pr ? h('span', { class: `nb-task__prio nb-task__prio--${t.priority}` }, h('span', { attrs: { 'aria-hidden': 'true' }, text: pr.icon }), h('span', { class: 'nb-sr-only', text: pr.text })) : null,
         h('span', { class: 'nb-task__title', text: t.title }),
-        times ? h('span', { class: 'nb-task__time', attrs: { title: 'ساعت انجام' } }, h('span', { attrs: { 'aria-hidden': 'true' }, text: '🕒' }), h('bdi', { attrs: { dir: 'ltr' }, text: `${fa(times.startTime)}–${fa(times.endTime)}` })) : null,
+        times ? h('span', { class: 'nb-task__time', attrs: { title: 'ساعت انجام' } }, h('bdi', { attrs: { dir: 'ltr' }, text: `${fa(times.startTime)} – ${fa(times.endTime)}` })) : null,
         t.isUrgent ? (t.systemKey === 'remote_work' ? chip('دورکاری', { tone: 'remote', icon: '🏠' }) : chip('فوری', { tone: 'urgent', icon: '⚡' })) : null,
         t.isSystem ? chip('سیستمی', { tone: 'locked', icon: '🔒' }) : (t.managerLocked && !inMgr ? chip('از طرف سرپرست', { tone: 'locked', icon: '🔒' }) : null)));
     if (edit) {

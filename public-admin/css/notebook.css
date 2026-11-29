@@ -507,6 +507,12 @@
 .nb .nb-multi__range[hidden] { display: none; }
 .nb .nb-multi__hint { font-size: .8rem; color: var(--nb-ink-soft); margin: 0; }
 
-/* ساعتِ انجامِ تسک در دفترچه (فقط‌خواندنی؛ از لاگ هر روز) */
-.nb .nb-task__time { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; white-space: nowrap;
-  background: var(--nb-chip-work-bg); color: var(--nb-chip-work-fg); font-variant-numeric: tabular-nums; }
+/* ساعتِ انجامِ تسک در دفترچه (فقط‌خواندنی؛ از لاگ هر روز): خط جداگانه زیر عنوان، با ساعتِ کوچکِ وکتوری */
+.nb .nb-task__time { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 12px; border-radius: 8px; font-size: 0.78rem; font-weight: 700; white-space: nowrap;
+  font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--nb-chip-work-fg) 9%, transparent); color: var(--nb-chip-work-fg);
+  border: 1px solid color-mix(in srgb, var(--nb-chip-work-fg) 22%, transparent); }
+.nb .nb-task__time::before { content: ""; flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid currentColor;
+  background: linear-gradient(currentColor, currentColor) 50% 22% / 1.5px 3.5px no-repeat, linear-gradient(currentColor, currentColor) 62% 50% / 3px 1.5px no-repeat; }
+@media screen {
+  .nb .nb-task__title:has(+ .nb-task__time) { flex: 1 1 100%; }
+}

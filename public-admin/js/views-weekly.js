@@ -353,7 +353,7 @@
                   const msg = $('.form-msg', form);
                   if (!!st !== !!en) { msg.textContent = 'ساعت شروع و پایان را با هم وارد کنید (یا هر دو را خالی بگذارید).'; return; }
                   if (st && en <= st) { msg.textContent = 'ساعت پایان باید بعد از شروع باشد.'; return; }
-                  const ok = await AP.attempt(() => AP.api(`/admin/users/${userId}/tasks/${b.dataset.task}/report`, { method: 'PATCH', body: { date: b.dataset.date, startTime: st, endTime: en, note: f.note || '', reason: f.reason || '' } }), 'ذخیره شد.', $('button[type=submit]', form));
+                  const ok = await AP.attempt(() => AP.api(`/admin/users/${userId}/tasks/${b.dataset.task}/report`, { method: 'PATCH', body: { date: b.dataset.date, startTime: st, endTime: en, note: f.note || '', reason: f.reason || '' } }), 'ذخیره شد.');
                   if (ok !== false && ok) { m.close(); AP.refresh(); }
                 });
               },
