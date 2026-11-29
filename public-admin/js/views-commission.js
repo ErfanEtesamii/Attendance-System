@@ -315,14 +315,16 @@
     for (let i = 1; i < pts.length; i += 1) { const mx = Math.round((pts[i - 1][0] + pts[i][0]) / 2); d += ` C${mx},${pts[i - 1][1]} ${mx},${pts[i][1]} ${pts[i][0]},${pts[i][1]}`; }
     const area = `${d} L${pts[pts.length - 1][0]},${H} L${pts[0][0]},${H} Z`;
     const grid = [0.25, 0.5, 0.75].map((f) => `<line class="gr-grid" x1="0" x2="${W}" y1="${Math.round(top + (H - top - bot) * f)}" y2="${Math.round(top + (H - top - bot) * f)}"/>`).join('');
-    const dots = vals.map((v, i) => `<circle class="gr-dot${i === n - 1 ? ' is-cur' : ''}" cx="${X(i)}" cy="${Y(v)}" r="${i === n - 1 ? 7 : 4.5}"/>`).join('');
-    const svg = `<svg class="gr-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="نمودار ${esc(tab.label)} در ۶ ماه اخیر"><defs><linearGradient id="grfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gr-s1"/><stop offset="1" class="gr-s2"/></linearGradient></defs>${grid}<path class="gr-area" d="${area}"/><path class="gr-line" d="${d}"/>${dots}</svg>`;
+    const dots = vals.map((v, i) => `<circle class="gr-dot${i === n - 1 ? ' is-cur' : ''}" cx="${X(i)}" cy="${Y(v)}" r="${i === n - 1 ? 7 : 4.5}"><title>${esc(rows[i].label)}: ${grShort(tab, v)}${tab.id === 'sales' ? ' میلیون تومان' : ` ${tab.unit}`}</title></circle>`).join('');
+    const avg = vals.reduce((t, v) => t + v, 0) / n; const ay = Y(avg); const cx = X(n - 1); const cy = Y(vals[n - 1]);
+    const guide = `<line class="gr-guide" x1="${cx}" x2="${cx}" y1="${cy}" y2="${H}"/><line class="gr-avg" x1="0" x2="${W}" y1="${ay}" y2="${ay}"/><circle class="gr-halo" cx="${cx}" cy="${cy}" r="16"/>`;
+    const svg = `<svg class="gr-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="نمودار ${esc(tab.label)} در ۶ ماه اخیر"><defs><linearGradient id="grline" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="gr-l1"/><stop offset="1" class="gr-l2"/></linearGradient><linearGradient id="grfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gr-s1"/><stop offset="1" class="gr-s2"/></linearGradient></defs>${grid}<path class="gr-area" d="${area}"/>${guide}<path class="gr-line" d="${d}"/>${dots}</svg>`;
     const axis = rows.map((r, i) => {
       const dl = i > 0 ? delta(vals[i], vals[i - 1]) : null; const cur = i === n - 1;
       const tag = dl === null ? '' : (dl === 'new' ? '<i class="gr-tag is-up">جدید</i>' : (dl === 0 ? '' : `<i class="gr-tag ${dl > 0 ? 'is-up' : 'is-down'}">${dl > 0 ? '▲' : '▼'} ${fmt.num(Math.abs(dl))}٪</i>`));
       return `<li class="gr-ax${cur ? ' is-cur' : ''}"><b class="gr-val">${grShort(tab, vals[i])}</b><span class="gr-mon">${esc(r.label)}</span>${tag}</li>`;
     }).reverse().join('');
-    return `<div class="gr-plot">${svg}<ol class="gr-axis">${axis}</ol></div>`;
+    return `<div class="gr-plot">${svg}<ol class="gr-axis">${axis}</ol><div class="gr-legend"><span><i class="gr-lg gr-lg--avg"></i>میانگین ۶ ماه</span><span><i class="gr-lg gr-lg--cur"></i>ماه جاری</span></div></div>`;
   }
   function grDelta(d) {
     if (d === null) return '<span class="gr-delta is-flat">ماه قبلی برای مقایسه نیست</span>';

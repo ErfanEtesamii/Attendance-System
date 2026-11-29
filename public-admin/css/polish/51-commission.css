@@ -367,14 +367,26 @@
 .gr-s1 { stop-color: var(--brand); stop-opacity: .34; }
 .gr-s2 { stop-color: var(--brand); stop-opacity: 0; }
 .gr-area { fill: url(#grfill); stroke: none; }
-.gr-line { fill: none; stroke: var(--brand); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.gr-l1 { stop-color: var(--brand); stop-opacity: .55; }
+.gr-l2 { stop-color: var(--accent, var(--brand)); }
+.gr-line { fill: none; stroke: url(#grline); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .gr-dot { fill: var(--card); stroke: var(--brand); stroke-width: 3; }
 .gr-dot.is-cur { fill: var(--accent, var(--brand)); stroke: var(--card); stroke-width: 4; }
 .gr-axis { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-1); }
 .gr-ax { display: grid; justify-items: center; gap: 2px; min-width: 0; }
 .gr-val { font-size: var(--fs-sm); font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
 .gr-mon { font-size: var(--fs-xs); font-weight: 700; color: var(--hint); }
-.gr-ax.is-cur .gr-val { color: var(--brand); }
+.gr-ax.is-cur { background: var(--brand-soft); border-radius: 12px; padding-block: 4px; }
+.gr-ax.is-cur .gr-val { color: var(--brand); font-size: var(--fs-md, 1rem); }
+.gr-guide { stroke: var(--accent, var(--brand)); stroke-width: 1.5; stroke-dasharray: 3 5; opacity: .6; }
+.gr-avg { stroke: var(--hint); stroke-width: 1.5; stroke-dasharray: 8 6; opacity: .55; }
+.gr-halo { fill: var(--accent, var(--brand)); opacity: .16; }
+.gr-dot { filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--brand) 35%, transparent)); }
+.gr-legend { display: flex; justify-content: center; gap: var(--space-4); font-size: var(--fs-xs); color: var(--hint); }
+.gr-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.gr-lg { display: inline-block; }
+.gr-lg--avg { width: 18px; border-top: 2px dashed var(--hint); opacity: .7; }
+.gr-lg--cur { width: 10px; height: 10px; border-radius: 50%; background: var(--accent, var(--brand)); }
 .gr-ax.is-cur .gr-mon { color: var(--text); font-weight: 900; }
 .gr-tag { font-style: normal; font-size: 10px; font-weight: 800; padding: 0 6px; border-radius: 999px; white-space: nowrap; }
 .gr-tag.is-up { color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
