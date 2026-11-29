@@ -289,7 +289,7 @@
       ${it.tasks.length ? `<details class="rw-tasks"><summary>${fmt.num(it.tasks.length)} تسک گزارش‌شده · ${esc(mins(it.tasksMinutes))}</summary><ol>${it.tasks.map((t) => `<li>${esc(t.title)} — ${esc(mins(t.minutes))}</li>`).join('')}</ol></details>` : ''}
       ${it.canRevise ? '<div class="muted text-xs">برای اصلاح و ارسال مجدد، در ربات تلگرام از دکمه‌های پیام «دورکاری شما رد شد» استفاده کن.</div>' : ''}
     </li>`;
-    return `<section class="card ms-rr" aria-label="دورکاری‌های ردشده"><button type="button" class="ms-rr-toggle" id="rw-rr-toggle" aria-expanded="false" aria-controls="rw-rr-body"><span>❌ دورکاری‌های ردشده</span><span class="badge red">${fmt.num(items.length)}</span><span class="ms-rr-caret" aria-hidden="true">▾</span></button><div id="rw-rr-body" hidden><div class="muted text-xs">${fmt.num(items.length)} مورد در ۶۰ روز اخیر</div><ul class="plain ms-rr-list">${items.map(row).join('')}</ul></div></section>`;
+    return `<section class="card ms-rr" aria-label="دورکاری‌های ردشده"><button type="button" class="ms-rr-toggle" id="rw-rr-toggle" aria-expanded="false" aria-controls="rw-rr-body"><span>❌ دورکاری‌های ردشده</span><span class="badge red">${fmt.num(items.length)}</span><span class="ms-rr-act"><span id="rw-rr-label">نمایش</span><span class="ms-rr-caret" aria-hidden="true">▾</span></span></button><div id="rw-rr-body" hidden><div class="muted text-xs">${fmt.num(items.length)} مورد در ۶۰ روز اخیر</div><ul class="plain ms-rr-list">${items.map(row).join('')}</ul></div></section>`;
   }
 
   AP.view('remote', {
@@ -316,7 +316,7 @@
         html,
         mount(page) {
           AP.dates.mount(page);
-          AP.api('/admin/me/remote/rejected').then((r) => { const box = $('#rw-mine-rejected', page); if (!box || !r || !Array.isArray(r.items)) return; box.innerHTML = rejectedMineCard(r.items); const tg = $('#rw-rr-toggle', box); const body = $('#rw-rr-body', box); if (tg && body) tg.addEventListener('click', () => { const open = tg.getAttribute('aria-expanded') !== 'true'; tg.setAttribute('aria-expanded', String(open)); body.hidden = !open; }); }).catch(() => {}); // غیرحیاتی: دورکاری‌های ردشده‌ی خودِ کاربر + دلیل ادمین
+          AP.api('/admin/me/remote/rejected').then((r) => { const box = $('#rw-mine-rejected', page); if (!box || !r || !Array.isArray(r.items)) return; box.innerHTML = rejectedMineCard(r.items); const tg = $('#rw-rr-toggle', box); const body = $('#rw-rr-body', box); if (tg && body) tg.addEventListener('click', () => { const open = tg.getAttribute('aria-expanded') !== 'true'; tg.setAttribute('aria-expanded', String(open)); body.hidden = !open; const lb = $('#rw-rr-label', box); if (lb) lb.textContent = open ? 'بستن' : 'نمایش'; }); }).catch(() => {}); // غیرحیاتی: دورکاری‌های ردشده‌ی خودِ کاربر + دلیل ادمین
           $('#rw-chips', page).addEventListener('click', (e) => {
             const c = e.target.closest('[data-s]');
             if (c) { ui.status = c.dataset.s; ui.offset = 0; AP.refresh(); }
