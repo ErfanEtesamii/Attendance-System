@@ -469,35 +469,38 @@
   /* جداکننده‌ی کم‌رنگ خط‌چین بین تسک‌ها */
   .nb .nb-lines > li + li { border-top: 1px dashed var(--nb-line); }
 
-  /* ۴) منوی سه‌نقطه */
+  /* ۴) منوی سه‌نقطه: مینیمال؛ نقطه‌های افقی و کم‌رنگ (با هاور ردیف پررنگ می‌شود) + منوی کوچک و تمیز بدون ایموجی */
   .nb .nb-task__actions { position: relative; display: inline-flex; margin-inline-start: auto; }
   .nb .nb-task__kebab {
-    width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%;
+    width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 10px;
     display: inline-flex; align-items: center; justify-content: center;
-    font-size: 1.25rem; font-weight: 900; line-height: 1; letter-spacing: 0;
-    background: var(--card-2); color: var(--hint); border: 1px solid transparent;
+    font-size: 0; background: transparent; color: var(--hint); border: 1px solid transparent; opacity: .55;
+    transition: opacity .15s ease, background .15s ease, color .15s ease;
   }
-  .nb .nb-task__kebab { font-size: 0; }
-  .nb .nb-task__kebab::before { content: ""; width: 7px; height: 25px; background: radial-gradient(circle, var(--nb-chip-warn-fg) 3.2px, transparent 3.7px) center top / 7px 8.3px repeat-y; }
-  .nb .nb-task__kebab:hover:not([disabled]), .nb .nb-task__kebab[aria-expanded="true"] { background: var(--brand-soft); color: var(--brand); border-color: color-mix(in srgb, var(--brand) 30%, transparent); filter: none; }
+  .nb .nb-task__kebab::before { content: ""; width: 16px; height: 4px; color: inherit;
+    background: radial-gradient(circle, currentColor 1.7px, transparent 2.1px) center / 6px 4px repeat-x; }
+  .nb .nb-task:hover .nb-task__kebab, .nb .nb-task__kebab:focus-visible { opacity: 1; }
+  .nb .nb-task__kebab:hover:not([disabled]), .nb .nb-task__kebab[aria-expanded="true"] { opacity: 1; background: var(--brand-soft); color: var(--brand); filter: none; }
   .nb .nb-task__menu {
-    position: absolute; z-index: 30; top: calc(100% + 6px); inset-inline-end: 0;
-    display: flex; flex-direction: column; gap: 2px; min-width: 168px; padding: 6px;
-    background: var(--card); border: 1px solid color-mix(in srgb, var(--brand) 16%, var(--border)); border-radius: 14px;
-    box-shadow: 0 1px 2px color-mix(in srgb, var(--brand) 10%, transparent), 0 16px 34px -10px rgba(23, 20, 58, 0.35);
+    position: absolute; z-index: 30; top: calc(100% + 4px); inset-inline-end: 0;
+    display: flex; flex-direction: column; gap: 1px; min-width: 150px; padding: 4px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 12px 28px -12px color-mix(in srgb, var(--text) 30%, transparent);
   }
   .nb .nb-task__menu[hidden] { display: none; }
-  .nb .nb-menu__item { width: 100%; min-height: 36px; justify-content: flex-start; gap: 8px; text-align: start; padding: 4px 10px; border-radius: 10px; font-size: 0.85rem; background: transparent; border-color: transparent; color: var(--text); }
+  .nb .nb-menu__item { width: 100%; min-height: 32px; justify-content: flex-start; gap: 8px; text-align: start; padding: 2px 10px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; background: transparent; border-color: transparent; color: var(--text); }
   .nb .nb-menu__item:hover:not([disabled]), .nb .nb-menu__item:focus-visible { background: var(--brand-soft); color: var(--brand); filter: none; }
-  .nb .nb-menu__item--edit::before { content: "✎"; }
+  .nb .nb-menu__item[disabled] { opacity: .4; }
+  .nb .nb-menu__item::before { display: inline-block; width: 1.1em; text-align: center; color: var(--hint); font-weight: 400; }
+  .nb .nb-menu__item--up::before { content: "↑"; }
+  .nb .nb-menu__item--down::before { content: "↓"; }
   .nb .nb-menu__item--move::before { content: "⇄"; }
-  .nb .nb-menu__item--del::before { content: "🗑"; font-size: 0.8rem; }
-  .nb .nb-menu__item--edit::before, .nb .nb-menu__item--move::before, .nb .nb-menu__item--del::before { display: inline-block; width: 1.2em; text-align: center; color: var(--hint); }
+  .nb .nb-menu__item--edit::before { content: "✎"; }
+  .nb .nb-menu__item--del::before { content: "×"; font-size: 1.1em; }
+  .nb .nb-menu__item--move { margin-top: 3px; border-top: 1px solid var(--nb-line); border-radius: 0 0 8px 8px; }
   .nb .nb-menu__item--del { color: var(--red-text); }
   .nb .nb-menu__item--del:hover:not([disabled]) { background: var(--red-soft); color: var(--red-text); }
   .nb .nb-menu__item--del::before { color: inherit; }
-  .nb .nb-menu__item--del, .nb .nb-menu__item--move { margin-top: 0; }
-  .nb .nb-menu__item--edit { border-top: 1px dashed var(--nb-line); border-radius: 0 0 10px 10px; }
   .nb .nb-routine-add { margin: 4px 0 6px; }
 }
 

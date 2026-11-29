@@ -218,8 +218,8 @@
         const wrapAction = (fn) => (e) => { closeMenu(false); return fn(e); };
         const addItem = (b, kind) => { b.className += ` nb-menu__item${kind ? ` nb-menu__item--${kind}` : ''}`; items.push(b); return b; };
         if (edit.onShift && movable.length > 1 && idx >= 0) {
-          ctrls.up = addItem(btn('▲ بردن بالا', { variant: 'ghost', small: true, label: `بردن تسک «${t.title}» یک جایگاه بالاتر`, disabled: idx === 0, onClick: wrapAction(() => edit.onShift(t, -1, row)) }), 'up');
-          ctrls.down = addItem(btn('▼ بردن پایین', { variant: 'ghost', small: true, label: `بردن تسک «${t.title}» یک جایگاه پایین‌تر`, disabled: idx === movable.length - 1, onClick: wrapAction(() => edit.onShift(t, 1, row)) }), 'down');
+          ctrls.up = addItem(btn('بردن بالا', { variant: 'ghost', small: true, label: `بردن تسک «${t.title}» یک جایگاه بالاتر`, disabled: idx === 0, onClick: wrapAction(() => edit.onShift(t, -1, row)) }), 'up');
+          ctrls.down = addItem(btn('بردن پایین', { variant: 'ghost', small: true, label: `بردن تسک «${t.title}» یک جایگاه پایین‌تر`, disabled: idx === movable.length - 1, onClick: wrapAction(() => edit.onShift(t, 1, row)) }), 'down');
         }
         let menu = null;
         if (edit.onMove && edit.days && edit.days.length) {
