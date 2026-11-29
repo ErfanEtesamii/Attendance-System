@@ -336,9 +336,9 @@
       <div class="gr-sum"><div class="gr-now"><em>${esc(cur.label)}</em><b>${curTxt}</b></div><div class="gr-chips">${grDelta(sm.delta)}${sm.isBest ? '<span class="gr-best">🏆 بهترین ماه ۶ ماه اخیر</span>' : ''}</div></div>
       ${grChart(g.months, tab)}</section>`;
   }
-  async function mountGrowth(host) {
+  async function mountGrowth(host, demo) {
     if (!host) return;
-    let g; try { g = await AP.api('/admin/me/growth'); } catch (_) { return; }
+    let g; try { g = await AP.api(demo ? '/admin/me/growth?demo=1' : '/admin/me/growth'); } catch (_) { return; }
     if (!g || !g.hasSales) return; // بدون ایمیل دیدار داده‌ای برای نمودار نیست
     let tabId = null;
     const draw = () => {
@@ -356,7 +356,7 @@
       let data = mine && mine.commission;
       const demo = !data && AP.isOwnerMe(); if (demo) data = sampleData();
       if (!data) return { html: '<div class="view-header"><div><h2>پورسانت من</h2></div></div><div class="card"><div class="empty">پورسانت فقط برای تیم فروش است (یا ایمیل دیدار شما هنوز ثبت نشده).</div></div>', mount() {} };
-      if (demo) return { html: `<div class="cm-demo-banner">${demoTag} این صفحه فقط یک نمونه برای دیدن ظاهر است؛ داده‌ی واقعی نیست.</div>${commissionHtml(data)}<div data-growth></div>`, mount(page) { mountGrowth(page.querySelector('[data-growth]')); } };
+      if (demo) return { html: `<div class="cm-demo-banner">${demoTag} این صفحه فقط یک نمونه برای دیدن ظاهر است؛ داده‌ی واقعی نیست.</div>${commissionHtml(data)}<div data-growth></div>`, mount(page) { mountGrowth(page.querySelector('[data-growth]'), true); } };
       return {
         html: `${rangeShell(['admin', 'owner'].includes(AP.state.me.role) || !!AP.state.salesTeam, ['month', 'lastMonth', 'season'])}<div data-sales-body>${commissionHtml(data, undefined, { canSetTarget: mine.canSetTarget })}</div><div data-growth></div>`,
         mount(page) { mountGrowth(page.querySelector('[data-growth]')); if (mine.canSetTarget) bindTarget(page, { userId: mine.userId, url: (f, t) => `/admin/me/commission?${qs(f, t)}`, title: undefined }); mountRange(page, async (from, to) => { const x = await AP.api(`/admin/me/commission?${qs(from, to)}`); return x && x.commission ? commissionHtml(x.commission, undefined, { canSetTarget: x.canSetTarget }) : EMPTY_TEAM; }); },

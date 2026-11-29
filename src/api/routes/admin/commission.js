@@ -30,6 +30,7 @@ router.get('/admin/me/commission', requirePermission('me.read'), (req, res) => {
 
 // «رشد من»: روند ۶ ماه اخیرِ فروشِ خودِ کاربر (فقط داده‌ی خودش)
 router.get('/admin/me/growth', requirePermission('me.read'), (req, res) => {
+  if (req.query.demo === '1' && req.adminUser.role === 'owner') return res.json(growth.sampleGrowth()); // دموی مالک؛ برای نقش‌های دیگر نادیده گرفته می‌شود
   const row = getDb().prepare('SELECT didar_email FROM users WHERE id = ?').get(req.adminUser.id);
   return res.json(growth.myGrowth({ ...req.adminUser, didar_email: row && row.didar_email }));
 });

@@ -40,4 +40,16 @@ function myGrowth(user, { now = new Date() } = {}) {
   return { months: rows, summary, hasSales: !!email };
 }
 
-module.exports = { myGrowth, lastMonths, delta };
+// داده‌ی نمونه برای «دموی مالک» (هیچ‌جا ذخیره نمی‌شود): ۶ ماه با رشد ملایم و یک افت
+function sampleGrowth({ now = new Date() } = {}) {
+  const sales = [210e6, 340e6, 295e6, 480e6, 560e6, 780e6]; const deals = [2, 3, 3, 4, 5, 6];
+  const months = lastMonths(MONTHS, now).map(({ jy, jm }, i) => ({ jy, jm, label: MONTH_NAMES[jm - 1], salesToman: sales[i], dealsCount: deals[i] }));
+  const summary = {};
+  for (const [k, f] of Object.entries({ sales: 'salesToman', deals: 'dealsCount' })) {
+    const cur = months[5][f]; const prev = months[4][f]; const best = Math.max(...months.map((r) => r[f]));
+    summary[k] = { current: cur, previous: prev, delta: delta(cur, prev), best, isBest: cur >= best, total: months.reduce((t, r) => t + r[f], 0) };
+  }
+  return { months, summary, hasSales: true, demo: true };
+}
+
+module.exports = { sampleGrowth, myGrowth, lastMonths, delta };

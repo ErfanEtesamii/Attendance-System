@@ -22,4 +22,10 @@ describe('رشد من (growthService)', () => {
     const b = svc.myGrowth({ ...u, didar_email: 'x@y.com' });
     assert.equal(b.hasSales, true); assert.equal(b.summary.deals.current, 0); assert.equal(b.summary.sales.delta, 0);
   });
+
+  test('دموی مالک: sampleGrowth ساختار کامل و رشدِ ماه جاری دارد', () => {
+    const g = svc.sampleGrowth();
+    assert.equal(g.months.length, 6); assert.equal(g.demo, true); assert.equal(g.hasSales, true);
+    assert.equal(g.summary.sales.delta, Math.round(((780 - 560) / 560) * 100)); assert.equal(g.summary.sales.isBest, true);
+  });
 });
