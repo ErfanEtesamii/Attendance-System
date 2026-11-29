@@ -352,11 +352,41 @@
 .gr-delta.is-down { color: var(--red-text); background: color-mix(in srgb, var(--red-text) 12%, transparent); }
 .gr-delta.is-flat { color: var(--hint); background: var(--card-2); }
 .gr-best { color: var(--brand); background: var(--brand-soft); }
-.gr-chart { width: 100%; height: auto; display: block; }
-.gr-base { stroke: var(--border); stroke-width: 1; }
-.gr-bar { fill: color-mix(in srgb, var(--brand) 28%, transparent); }
-.gr-bar.is-cur { fill: var(--brand); }
-.gr-line { fill: none; stroke: var(--accent, var(--brand)); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; opacity: .85; }
-.gr-val, .gr-mon { font-size: 12px; fill: var(--hint); font-weight: 700; font-variant-numeric: tabular-nums; }
-.gr-val.is-cur, .gr-mon.is-cur { fill: var(--text); font-weight: 900; }
-@media (max-width: 520px) { .gr-now b { font-size: 1.4rem; } .gr-val, .gr-mon { font-size: 14px; } }
+/* ستون‌ها: ۶ ستون هم‌عرض؛ در صفحه‌ی RTL ستونِ اول (جدیدترین) سمت راست می‌نشیند */
+.gr-cols { list-style: none; margin: 0; padding: var(--space-3) 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); }
+.gr-col { display: grid; grid-template-rows: auto 170px auto auto; justify-items: center; gap: 6px; min-width: 0; }
+.gr-val { font-size: 1.05rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.gr-track { width: 100%; max-width: 64px; height: 100%; display: flex; align-items: flex-end; border-bottom: 1px solid var(--border); }
+.gr-bar { display: block; width: 100%; min-height: 3px; border-radius: 10px 10px 0 0; background: color-mix(in srgb, var(--brand) 30%, transparent); transition: background .2s ease; }
+.gr-col:hover .gr-bar { background: color-mix(in srgb, var(--brand) 55%, transparent); }
+.gr-col.is-cur .gr-bar { background: linear-gradient(180deg, var(--accent-hi, var(--accent, var(--brand))), var(--brand)); }
+.gr-col.is-cur .gr-val { color: var(--brand); font-size: 1.2rem; }
+.gr-mon { font-size: var(--fs-sm); font-weight: 700; color: var(--hint); }
+.gr-col.is-cur .gr-mon { color: var(--text); font-weight: 900; }
+.gr-tag { font-style: normal; font-size: var(--fs-xs); font-weight: 800; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.gr-tag.is-up { color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
+.gr-tag.is-down { color: var(--red-text); background: color-mix(in srgb, var(--red-text) 12%, transparent); }
+.gr-tag.is-flat { color: var(--hint); background: var(--card-2); }
+.gr-unit { margin: 0; text-align: center; font-size: var(--fs-xs); color: var(--hint); }
+@media (max-width: 520px) { .gr-now b { font-size: 1.4rem; } .gr-cols { gap: var(--space-2); } .gr-col { grid-template-rows: auto 130px auto auto; } .gr-val { font-size: .85rem; } .gr-col.is-cur .gr-val { font-size: .95rem; } .gr-tag { padding: 1px 5px; font-size: 10px; } }
+.gr-h-0 { height: 0%; }
+.gr-h-1 { height: 5%; }
+.gr-h-2 { height: 10%; }
+.gr-h-3 { height: 15%; }
+.gr-h-4 { height: 20%; }
+.gr-h-5 { height: 25%; }
+.gr-h-6 { height: 30%; }
+.gr-h-7 { height: 35%; }
+.gr-h-8 { height: 40%; }
+.gr-h-9 { height: 45%; }
+.gr-h-10 { height: 50%; }
+.gr-h-11 { height: 55%; }
+.gr-h-12 { height: 60%; }
+.gr-h-13 { height: 65%; }
+.gr-h-14 { height: 70%; }
+.gr-h-15 { height: 75%; }
+.gr-h-16 { height: 80%; }
+.gr-h-17 { height: 85%; }
+.gr-h-18 { height: 90%; }
+.gr-h-19 { height: 95%; }
+.gr-h-20 { height: 100%; }

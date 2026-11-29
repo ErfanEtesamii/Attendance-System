@@ -304,21 +304,18 @@
     { id: 'deals', label: 'معامله‌ی موفق', unit: 'معامله', field: 'dealsCount', auto: true },
   ];
   const grShort = (tab, v) => (tab.id === 'sales' ? (v >= 1e6 ? fmt.num(Math.round(v / 1e5) / 10) : fmt.num(v)) : fmt.num(v));
+  // ستون‌های HTML (نه SVG): متن تیز، جهت راست‌به‌چپ طبیعی؛ جدیدترین ماه سمت راست. ارتفاع با کلاس gr-h-N (۰..۲۰) چون style درون‌خطی ممنوع است.
   function grChart(rows, tab) {
-    const W = 600; const H = 210; const padT = 26; const padB = 30; const n = rows.length; const slot = W / n;
     const vals = rows.map((r) => r[tab.field]); const max = Math.max(1, ...vals);
-    const bh = (v) => Math.round(((H - padT - padB) * v) / max);
-    // سمت راست = قدیمی‌ترین ماه (جهت راست‌به‌چپ)
-    const xc = (i) => W - slot * i - slot / 2;
-    const bars = rows.map((r, i) => {
-      const h = bh(vals[i]); const last = i === n - 1; const w = Math.round(slot * 0.46);
-      return `<rect class="gr-bar${last ? ' is-cur' : ''}" x="${Math.round(xc(i) - w / 2)}" y="${H - padB - h}" width="${w}" height="${Math.max(h, 2)}" rx="8"/>
-        <text class="gr-val${last ? ' is-cur' : ''}" x="${Math.round(xc(i))}" y="${H - padB - h - 8}" text-anchor="middle">${grShort(tab, vals[i])}</text>
-        <text class="gr-mon${last ? ' is-cur' : ''}" x="${Math.round(xc(i))}" y="${H - 8}" text-anchor="middle">${esc(r.label)}</text>`;
-    }).join('');
-    const pts = rows.map((r, i) => `${Math.round(xc(i))},${H - padB - bh(vals[i])}`).join(' ');
-    return `<svg class="gr-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="نمودار ${esc(tab.label)} در ۶ ماه اخیر"><line class="gr-base" x1="0" y1="${H - padB}" x2="${W}" y2="${H - padB}"/>${bars}<polyline class="gr-line" points="${pts}"/></svg>`;
+    const cols = rows.map((r, i) => {
+      const v = vals[i]; const n = v > 0 ? Math.max(1, Math.round((v / max) * 20)) : 0; const cur = i === rows.length - 1;
+      const d = i > 0 ? delta(v, vals[i - 1]) : null;
+      const tag = d === null ? '' : (d === 'new' ? '<i class="gr-tag is-up">جدید</i>' : (d === 0 ? '<i class="gr-tag is-flat">—</i>' : `<i class="gr-tag ${d > 0 ? 'is-up' : 'is-down'}">${d > 0 ? '▲' : '▼'} ${fmt.num(Math.abs(d))}٪</i>`));
+      return `<li class="gr-col${cur ? ' is-cur' : ''}"><b class="gr-val">${grShort(tab, v)}</b><span class="gr-track"><span class="gr-bar gr-h-${n}"></span></span><span class="gr-mon">${esc(r.label)}</span>${tag}</li>`;
+    }).reverse().join('');
+    return `<ol class="gr-cols" aria-label="نمودار ${esc(tab.label)} در ۶ ماه اخیر (جدیدترین ماه سمت راست)">${cols}</ol>${tab.id === 'sales' ? '<p class="gr-unit">ارقام به میلیون تومان</p>' : ''}`;
   }
+  const delta = (cur, prev) => (prev === 0 ? (cur > 0 ? 'new' : 0) : Math.round(((cur - prev) / prev) * 100));
   function grDelta(d) {
     if (d === null) return '<span class="gr-delta is-flat">ماه قبلی برای مقایسه نیست</span>';
     if (d === 'new') return '<span class="gr-delta is-up">▲ شروع رشد؛ ماه قبل صفر بود</span>';
