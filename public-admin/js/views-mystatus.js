@@ -163,6 +163,16 @@
       ${empty}`;
   }
 
+  // دکمه‌های بالای فهرست امروز: «⚡ تسک فوری» (اگر فعال) و «➕ کار انجام‌شده‌ی خارج از برنامه» (قبل از ثبت خروج)
+  function todayActions(d, daily, urgentCfg) {
+    if (!d.schedule.isWorkingDay) return '';
+    const btns = [
+      urgentCfg && urgentCfg.enabled ? `<button type="button" class="btn ghost small" data-act="su-add" data-date="${esc(d.date)}">⚡ تسک فوری برای امروز</button>` : '',
+      daily && daily.ok && !daily.fullDayOff ? '<button type="button" class="btn ghost small" data-act="mt-extra">➕ کار انجام‌شده‌ی خارج از برنامه</button>' : '',
+    ].filter(Boolean).join('');
+    return btns ? `<div class="ms-actions">${btns}</div>` : '';
+  }
+
   function todayCard(cur, daily, backfill, urgentCfg) {
     const d = cur.days.find((x) => x.isToday);
     if (!d) return emptyBox('اطلاعات امروز در دسترس نیست.');
@@ -186,7 +196,7 @@
     return `<section class="card card--primary ms-today" aria-labelledby="ms-today-h">
       <h3 id="ms-today-h" tabindex="-1">امروز · ${esc(fmt.date(d.date))}</h3>
       <dl class="ms-rows">${rows.join('')}</dl>
-      ${urgentCfg && urgentCfg.enabled && d.schedule.isWorkingDay ? `<div class="ms-actions"><button type="button" class="btn ghost small" data-act="su-add" data-date="${esc(d.date)}">⚡ تسک فوری برای امروز</button></div>` : ''}
+      ${todayActions(d, daily, urgentCfg)}
       ${tasksBlock(cur, d, daily, backfill)}
       ${backfillBlock(daily, backfill)}
     </section>`;
@@ -490,6 +500,31 @@
         });
       }
 
+      // کار انجام‌شده‌ی خارج از برنامه: همان لحظه «انجام‌شده» ثبت می‌شود؛ قوانین واقعی (ماه بسته، تاریخ، سقف) سمت سرور
+      function openExtraForm(page) {
+        AP.modal({
+          title: '➕ کار انجام‌شده‌ی خارج از برنامه',
+          body: `<form class="form" id="ms-extra-form">
+            <p class="muted">کاری که امروز انجام داده‌ای ولی در برنامه نبود؛ همین لحظه «انجام‌شده» ثبت می‌شود.</p>
+            <label class="field"><span>عنوان</span><input name="title" required maxlength="120" placeholder="مثلاً: پیگیری مرجوعی مشتری" /></label>
+            <label class="field"><span>توضیح (اختیاری)</span><textarea name="description" rows="3" maxlength="500"></textarea></label>
+            <div class="form-msg" role="alert"></div>
+            <div class="modal-actions"><button class="btn primary" type="submit">ثبت</button><button class="btn ghost" type="button" data-cancel>انصراف</button></div>
+          </form>`,
+          onMount(body, m) {
+            const form = $('#ms-extra-form', body);
+            $('[data-cancel]', form).addEventListener('click', () => m.close());
+            form.addEventListener('submit', async (e) => {
+              e.preventDefault();
+              const f = AP.formData(form);
+              if (!String(f.title || '').trim()) { $('.form-msg', form).textContent = 'عنوان الزامی است.'; return; }
+              const ok = await act(page, () => post('extra', { title: f.title, description: f.description || '', date: data.daily.date }), 'کار ثبت شد.', $('button[type=submit]', form), null);
+              if (ok) m.close();
+            });
+          },
+        });
+      }
+
       // تسک فوریِ خودِ کاربر: افزودن (task=null) یا ویرایش؛ اعتبارسنجی/قوانین واقعی سمت سرور (selfUrgentTaskService)
       const urgentTaskOf = (id) => data.sel.days.flatMap((d) => d.tasks || []).find((t) => Number(t.taskId) === Number(id));
       function openUrgentForm(page, task, date) {
@@ -545,6 +580,7 @@
           if (t && data.daily && data.daily.ok) openNoteForm(page, t);
         }));
         $$('[data-act="su-add"]', root).forEach((b) => b.addEventListener('click', () => openUrgentForm(page, null, b.dataset.date)));
+        $$('[data-act="mt-extra"]', root).forEach((b) => b.addEventListener('click', () => { if (data.daily && data.daily.ok) openExtraForm(page); }));
         $$('[data-act="su-edit"]', root).forEach((b) => b.addEventListener('click', () => {
           const t = urgentTaskOf(b.dataset.task);
           if (t) openUrgentForm(page, t, t.plannedDate);
