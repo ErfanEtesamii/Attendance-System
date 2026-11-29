@@ -2848,7 +2848,7 @@
     const chipDefs = PL.chipsFor(task, { today: m.today, fmtDate, carryMax: m.carryMax });
     const limited = chipDefs.some((c) => c.key === 'carry-limit');
     const chips = chipDefs.map((c) => planEl('span', { class: `pl-chip ${c.cls}`, text: c.label }));
-    if (task.outOfPlan && task.scheduledStartTime && task.urgentDeadlineTime) chips.push(planEl('span', { class: 'pl-chip', text: `🕒 ${faText(task.scheduledStartTime)}–${faText(task.urgentDeadlineTime)}` }));
+    if ((!task.isUrgent || task.selfAssigned) && task.scheduledStartTime && task.urgentDeadlineTime) chips.push(planEl('span', { class: 'pl-chip', text: `🕒 ${faText(task.scheduledStartTime)}–${faText(task.urgentDeadlineTime)}` }));
     const statusText = task.status === 'pending' ? '' : (task.rescheduleTo && task.rescheduleTo !== 'drop' ? `${meta.icon} ${meta.label} به ${fmtDate(task.rescheduleTo)}` : `${meta.icon} ${meta.label}`);
     const main = planEl('button', { type: 'button', class: 'pl-row-main' },
       planEl('span', { class: 'pl-row-title', text: task.title }),
@@ -2981,7 +2981,24 @@
     return planUi.tasks.filter((t) => !t.isSystem && !t.isUrgent && !t.managerLocked).map((t) => ({
       id: t.id || undefined, title: String(t.title || '').trim(), description: String(t.description || '').trim(),
       plannedDate: t.plannedDate || null, priority: t.priority || 'normal', carriedFromTaskId: t.carriedFromTaskId || undefined,
+      startTime: t.startTime || '', endTime: t.endTime || '',
     }));
+  }
+
+  // ساعت اختیاریِ تسک (شروع و پایان؛ هر دو یا هیچ‌کدام). فقط روی خود شیء تسک می‌نویسد؛ اعتبارسنجی نهایی سمت سرور.
+  function planTimeFields(t, where, note) {
+    const mk = (key, text) => {
+      const inp = planEl('input', { type: 'time', class: 'pl-focus-input pl-time-input', value: t[key] || '', on: { input: (e) => { t[key] = e.target.value; if (note) note.textContent = ''; } } });
+      inp.setAttribute('aria-label', `${text} ${where || ''}`.trim());
+      return planEl('label', { class: 'pl-time-field' }, planEl('span', { class: 'pl-focus-label', text: `${text} (اختیاری)` }), inp);
+    };
+    return planEl('div', { class: 'pl-time-row' }, mk('startTime', 'ساعت شروع'), mk('endTime', 'ساعت پایان'));
+  }
+  function planTimeError(t) {
+    const a = t.startTime || ''; const b = t.endTime || '';
+    if (!a && !b) return '';
+    if (!a || !b) return 'ساعت شروع و پایان را با هم وارد کنید (یا هر دو را خالی بگذارید).';
+    return b <= a ? 'ساعت پایان باید بعد از ساعت شروع باشد.' : '';
   }
 
   async function openPlanWizard(week) {
@@ -3104,6 +3121,7 @@
         help.textContent = PLAN_PRIORITY_HELP[v];
       }));
       card.appendChild(planEl('fieldset', { class: 'prio-group pl-focus-prio' }, planEl('legend', { class: 'pl-focus-label', text: 'اولویت این تسک را مشخص کنید' }), planEl('div', { class: 'prio-opts' }, opts.map((o) => o.opt)), help));
+      card.appendChild(planTimeFields(t, 'این تسک'));
       card.appendChild(field('توضیح (اختیاری)', planEl('textarea', { dir: 'auto', rows: 2, class: 'pl-focus-input', maxLength: 500, value: t.description || '', placeholder: 'توضیح (اختیاری)', on: { input: (e) => { t.description = e.target.value; } } })));
       card.appendChild(field('روز', planEl('select', { class: 'pl-focus-input', on: { change: (e) => { t.plannedDate = e.target.value || null; renderPlan(); } } },
         [planEl('option', { value: '', text: '🔁 هر روز (روتین)', selected: !t.plannedDate }), ...days.map((d) => planEl('option', { value: d.date, text: fmtPlanDay(d.date), selected: t.plannedDate === d.date }))])));
@@ -3120,6 +3138,8 @@
         const title = String(t.title || '').trim();
         if (!title) { planUi.msg = 'عنوان تسک را بنویسید.'; renderPlan(); return; }
         if (title.length > 120) { planUi.msg = 'عنوان تسک حداکثر ۱۲۰ نویسه است.'; renderPlan(); return; }
+        const terr = planTimeError(t);
+        if (terr) { planUi.msg = terr; renderPlan(); return; }
         t.title = title;
         leave(true);
       } } }));
@@ -3195,7 +3215,7 @@
         group.setAttribute('aria-label', `اولویت تسک ${where}`);
         const day = label(planEl('select', { on: { change: (e) => { t.plannedDate = e.target.value || null; renderPlan(); } } },
           [planEl('option', { value: '', text: '🔁 هر روز (روتین)', selected: !t.plannedDate }), ...days.map((d) => planEl('option', { value: d.date, text: fmtPlanDay(d.date), selected: t.plannedDate === d.date }))]), `روز تسک ${where}`);
-        const more = planEl('details', { class: 'day-task-more' }, planEl('summary', { text: 'اولویت، توضیح و روز' }), group, desc, planEl('div', { class: 'row' }, day));
+        const more = planEl('details', { class: 'day-task-more' }, planEl('summary', { text: 'اولویت، ساعت، توضیح و روز' }), group, planTimeFields(t, where), desc, planEl('div', { class: 'row' }, day));
         const num = planEl('span', { class: 'day-task-num', text: faDigits(pos) });
         num.setAttribute('aria-hidden', 'true');
         const row = planEl('li', { class: 'day-task day-task-edit' + (fresh ? ' is-entering' : '') }, planEl('div', { class: 'day-task-main day-task-head' }, num, title, badge, rm), more);
@@ -3275,7 +3295,7 @@
       const at = t.plannedDate ? rvDays.findIndex((d) => d.date === t.plannedDate) : -1;
       const num = planEl('span', { class: 'day-task-num', text: faDigits(i + 1) });
       num.setAttribute('aria-hidden', 'true');
-      body.appendChild(planEl('div', { class: `list-item plan-review-item ${dayHueCls(at < 0 ? null : at)}` }, planEl('div', { class: 'day-task-main' }, num, prioBadge(t.priority), planEl('span', { class: 'plan-review-title', text: t.title })), planEl('div', { class: 'plan-meta', text: t.plannedDate ? fmtDate(t.plannedDate) : 'هر روز' })));
+      body.appendChild(planEl('div', { class: `list-item plan-review-item ${dayHueCls(at < 0 ? null : at)}` }, planEl('div', { class: 'day-task-main' }, num, prioBadge(t.priority), planEl('span', { class: 'plan-review-title', text: t.title })), planEl('div', { class: 'plan-meta', text: `${t.plannedDate ? fmtDate(t.plannedDate) : 'هر روز'}${t.startTime && t.endTime ? ` · 🕒 ${faDigits(t.startTime)}–${faDigits(t.endTime)}` : ''}` })));
     });
     const submitBtn = planEl('button', { type: 'button', class: 'btn primary', text: 'ثبت برنامه' });
     submitBtn.addEventListener('click', async () => {

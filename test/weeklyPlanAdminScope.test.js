@@ -127,8 +127,8 @@ describe('ویرایش برنامه‌ی کارمند توسط مدیر — گی
     assert.equal(v({ title: 'ok', plannedDate: '2026-08-15' }).error.code, 'DATE_OUT_OF_WEEK');
     assert.equal(v({ title: 'ok', plannedDate: '2026-08-07' }).error.code, 'DATE_OUT_OF_WEEK');
     assert.equal(v({ title: 'ok', plannedDate: 'nope' }).error.code, 'INVALID_DATE');
-    assert.deepEqual(v({ title: '  الف   ب ' }).task, { title: 'الف ب', description: null, plannedDate: null, priority: 'normal' });
-    assert.deepEqual(v({ title: 'ok', description: 'd', priority: 'high', plannedDate: '2026-08-10' }).task, { title: 'ok', description: 'd', plannedDate: '2026-08-10', priority: 'high' });
+    assert.deepEqual(v({ title: '  الف   ب ' }).task, { title: 'الف ب', description: null, plannedDate: null, priority: 'normal', startTime: null, endTime: null });
+    assert.deepEqual(v({ title: 'ok', description: 'd', priority: 'high', plannedDate: '2026-08-10' }).task, { title: 'ok', description: 'd', plannedDate: '2026-08-10', priority: 'high', startTime: null, endTime: null });
     assert.equal(v(null).error.code, 'TITLE_REQUIRED');
   });
 });

@@ -81,7 +81,7 @@ const slotOf = (t, i) => byClass(t.st.root, 'nb-edit-slot')[i];
 const rowOf = (t, id) => byClass(t.st.root, 'nb-task').find((r) => r.attrs['data-task-id'] === String(id));
 const formIn = (el) => byTag(el, 'FORM')[0];
 // چک‌باکس «تسک چند روزه» (INPUT checkbox) فیلد متنی نیست؛ فرم روتین («هر روز») فیلد «روز» ندارد ⇒ day = undefined
-const fieldsOf = (form) => { const [title, description, priority, day] = [...byTag(form, 'INPUT').filter((i) => i.attrs.type !== 'checkbox'), ...byTag(form, 'TEXTAREA'), ...byTag(form, 'SELECT')]; return { title, description, priority, day }; };
+const fieldsOf = (form) => { const [title, description, priority, day] = [...byTag(form, 'INPUT').filter((i) => i.attrs.type !== 'checkbox' && i.attrs.type !== 'time'), ...byTag(form, 'TEXTAREA'), ...byTag(form, 'SELECT')]; return { title, description, priority, day }; };
 const submit = (form) => form.fire('submit');
 
 describe('ابزار ویرایش روی دفترچه', () => {
@@ -121,7 +121,7 @@ describe('افزودن', () => {
     f.title.value = 'تسک تازه'; f.description.value = 'توضیح'; f.priority.value = 'high';
     t.handlers.next = async () => ({ ...model(4), changed: true });
     await submit(form);
-    assert.deepEqual(t.calls, [{ url: '/admin/users/7/plan/tasks', method: 'POST', body: { weekStart: '2026-09-26', title: 'تسک تازه', description: 'توضیح', plannedDate: '2026-09-27', priority: 'high', expectedVersion: 3 } }]);
+    assert.deepEqual(t.calls, [{ url: '/admin/users/7/plan/tasks', method: 'POST', body: { weekStart: '2026-09-26', title: 'تسک تازه', description: 'توضیح', plannedDate: '2026-09-27', priority: 'high', startTime: '', endTime: '', expectedVersion: 3 } }]);
     assert.equal(t.statusAtCall(), 'در حال ذخیره…');
     assert.equal(t.els.status.textContent, '');
     assert.equal(t.st.model.plan.version, 4);
@@ -205,7 +205,7 @@ describe('ویرایش', () => {
     f2.title.value = 'گزارش نهایی'; f2.day.value = '';
     t.handlers.next = async () => ({ ...model(4), changed: true });
     await submit(form2);
-    assert.deepEqual(t.calls[0], { url: '/admin/plan-tasks/1', method: 'PATCH', body: { title: 'گزارش نهایی', description: 'شرح', plannedDate: null, priority: 'high', expectedVersion: 3 } });
+    assert.deepEqual(t.calls[0], { url: '/admin/plan-tasks/1', method: 'PATCH', body: { title: 'گزارش نهایی', description: 'شرح', plannedDate: null, priority: 'high', startTime: '', endTime: '', expectedVersion: 3 } });
     assert.deepEqual(t.toasts[0], { m: 'تغییر ذخیره شد.', isErr: false });
 
     const t3 = setup();
@@ -240,7 +240,7 @@ describe('حذف و واگرد', () => {
     await btnByText(rowOf(t, 1), 'حذف').fire('click');
     t.handlers.next = async () => model(5);
     await btnByText(t.els.undo, 'واگرد').fire('click');
-    assert.deepEqual(t.calls[1], { url: '/admin/users/7/plan/tasks', method: 'POST', body: { weekStart: '2026-09-26', title: 'گزارش', description: 'شرح', plannedDate: '2026-09-26', priority: 'high', expectedVersion: 4 } });
+    assert.deepEqual(t.calls[1], { url: '/admin/users/7/plan/tasks', method: 'POST', body: { weekStart: '2026-09-26', title: 'گزارش', description: 'شرح', plannedDate: '2026-09-26', priority: 'high', startTime: '', endTime: '', expectedVersion: 4 } });
     assert.equal(t.toasts.at(-1).m, 'تسک بازگردانی شد.');
     assert.equal(t.els.undo.children.length, 0);
 

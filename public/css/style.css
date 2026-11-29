@@ -1287,3 +1287,8 @@ textarea.pl-focus-input { resize: vertical; min-height: 72px; }
 .pl-extra-form .pl-sheet-live { min-height: 0; }
 .pl-extra-form .pl-sheet-live:empty { display: none; }
 .pl-extra-save { width: 100%; min-height: 48px; }
+
+/* ساعت اختیاریِ تسک در ویرایشگر برنامه‌ی هفتگی */
+.pl-time-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.pl-time-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.pl-time-input { text-align: center; min-height: 44px; }

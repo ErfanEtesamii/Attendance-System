@@ -68,7 +68,7 @@ const present = (t, extra = {}) => ({
   id: t.id, title: t.title, description: t.description || '', priority: t.priority,
   plannedDate: t.planned_date || null, isSystem: !!t.is_system, systemKey: t.system_key || null,
   outOfPlan: t.system_key === OUT_OF_PLAN_KEY, optional: isOptionalRow(t),
-  isUrgent: !!t.is_urgent, assignedByUserId: t.assigned_by_user_id || null, assignedByName: t.assigned_by_name || null, urgentNote: t.urgent_note || null, urgentDeadlineTime: t.urgent_deadline_time || null,
+  isUrgent: !!t.is_urgent, assignedByUserId: t.assigned_by_user_id || null, assignedByName: t.assigned_by_name || null, urgentNote: t.urgent_note || null, urgentDeadlineTime: t.urgent_deadline_time || null, scheduledStartTime: t.scheduled_start_time || null,
   managerLocked: !!t.manager_locked, // D1 (فاز ۱۵): چیپ «🔒 از طرف سرپرست» در «امروزِ من»
   ...extra,
 });
@@ -244,7 +244,7 @@ function getWeekBoard(user, { week = 'current', now = new Date() } = {}) {
     const tasks = (got.tasksByDate.get(date) || []).map((t) => ({
       id: t.taskId, title: t.title, description: t.description || '', priority: t.priority, plannedDate: t.plannedDate, source: t.source,
       isUrgent: t.isUrgent, assignedByUserId: t.assignedByUserId, assignedByName: t.assignedBy, managerLocked: t.managerLocked,
-      selfAssigned: !!t.isUrgent && t.assignedByUserId === user.id, urgentNote: t.urgentNote, urgentDeadlineTime: t.urgentDeadlineTime,
+      selfAssigned: !!t.isUrgent && t.assignedByUserId === user.id, urgentNote: t.urgentNote, urgentDeadlineTime: t.urgentDeadlineTime, scheduledStartTime: t.scheduledStartTime,
       isSystem: t.isSystem, systemKey: t.systemKey, outOfPlan: t.outOfPlan,
       status: statusOf(t), note: t.note, reasonCode: t.reasonCode, reasonText: t.reasonText, rescheduleTo: t.rescheduleTo,
       answeredAt: t.answeredAt, answeredLate: t.answeredLate, carryCount: carries.get(t.taskId) || 0,

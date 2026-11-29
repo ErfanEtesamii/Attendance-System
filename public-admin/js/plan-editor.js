@@ -48,8 +48,8 @@
       const model = getModel();
       const uid = `npf-${++seq}`;
       const init = values || (task
-        ? { title: task.title, description: task.description || '', priority: task.priority, day: task.plannedDate || '' }
-        : { title: '', description: '', priority: 'normal', day: date || '' });
+        ? { title: task.title, description: task.description || '', priority: task.priority, day: task.plannedDate || '', startTime: task.startTime || '', endTime: task.endTime || '' }
+        : { title: '', description: '', priority: 'normal', day: date || '', startTime: '', endTime: '' });
 
       const errs = {};
       const field = (key, label, control) => {
@@ -64,7 +64,10 @@
         priority: h('select', { class: 'nb-input' }, ...PRIORITY_LABELS.map(([v, l]) => h('option', { attrs: { value: v }, text: l }))),
         day: h('select', { class: 'nb-input' }, h('option', { attrs: { value: '' }, text: 'هر روز' }), ...(model.days || []).map((d) => h('option', { attrs: { value: d.date }, text: nb.dayTitle(d) }))),
       };
+      f.startTime = h('input', { class: 'nb-input', attrs: { type: 'time' } });
+      f.endTime = h('input', { class: 'nb-input', attrs: { type: 'time' } });
       f.title.value = init.title; f.description.value = init.description; f.priority.value = init.priority; f.day.value = init.day;
+      f.startTime.value = init.startTime || ''; f.endTime.value = init.endTime || '';
 
       // تسک چند‌روزه: فقط هنگام افزودنِ تسک روزدار؛ برای هر روزِ کاریِ بازه یک تسک ساخته می‌شود
       const dayOpts = () => (model.days || []).map((d) => h('option', { attrs: { value: d.date }, text: nb.dayTitle(d) }));
@@ -88,7 +91,10 @@
       const cancelBtn = nb.btn('انصراف', { variant: 'ghost', onClick: () => closeActive() });
       const form = h('form', { class: 'nb-form', attrs: { novalidate: true, 'aria-label': mode === 'add' ? (date ? 'افزودن تسک' : 'افزودن روتین') : 'ویرایش تسک' } },
         field('title', 'عنوان', f.title), field('description', 'توضیح (اختیاری)', f.description),
-        field('priority', 'اولویت', f.priority), (mode === 'add' && !date) ? null : field('day', 'روز', f.day), multiBlock, general, // روتین جدید: فقط اولویت؛ خودکار برای همه‌ی روزها
+        field('priority', 'اولویت', f.priority),
+        (mode === 'add' && !date) ? null : field('day', 'روز', f.day),
+        h('div', { class: 'nb-time-row' }, field('startTime', 'ساعت شروع (اختیاری)', f.startTime), field('endTime', 'ساعت پایان (اختیاری)', f.endTime)),
+        multiBlock, general, // روتین جدید: فقط اولویت؛ خودکار برای همه‌ی روزها
         h('div', { class: 'nb-form-actions' }, saveBtn, cancelBtn));
 
       const ctx = { mode, task, date, f, errs, general, saveBtn, cancelBtn };
@@ -101,7 +107,7 @@
       return ctx;
     }
 
-    const read = (f) => ({ title: String(f.title.value || ''), description: String(f.description.value || ''), priority: f.priority.value || 'normal', day: f.day.value || '' });
+    const read = (f) => ({ title: String(f.title.value || ''), description: String(f.description.value || ''), priority: f.priority.value || 'normal', day: f.day.value || '', startTime: f.startTime ? f.startTime.value || '' : '', endTime: f.endTime ? f.endTime.value || '' : '' });
     const clearErrors = (ctx) => { for (const k of Object.keys(ctx.errs)) { ctx.errs[k].textContent = ''; ctx.errs[k].removeAttribute('role'); } ctx.general.textContent = ''; };
     function showFieldError(ctx, key, msg) {
       ctx.errs[key].textContent = msg;
@@ -146,9 +152,11 @@
       clearErrors(ctx);
       const v = read(ctx.f);
       if (!v.title.trim()) { showFieldError(ctx, 'title', 'عنوان تسک الزامی است.'); return; }
+      if (!!v.startTime !== !!v.endTime) { showFieldError(ctx, v.startTime ? 'endTime' : 'startTime', 'ساعت شروع و پایان را با هم وارد کنید (یا هر دو را خالی بگذارید).'); return; }
+      if (v.startTime && v.endTime <= v.startTime) { showFieldError(ctx, 'endTime', 'ساعت پایان باید بعد از شروع باشد.'); return; }
       const model = getModel();
       if (ctx.mode === 'add' && ctx.f.multi && ctx.f.multi.checked) return submitMulti(ctx, v);
-      const body = { title: v.title, description: v.description, plannedDate: v.day || null, priority: v.priority, expectedVersion: model.plan.version };
+      const body = { title: v.title, description: v.description, plannedDate: v.day || null, priority: v.priority, startTime: v.startTime || '', endTime: v.endTime || '', expectedVersion: model.plan.version };
       busy = true; setBusy(ctx, true); setStatus('در حال ذخیره…');
       try {
         const res = ctx.mode === 'add'
@@ -178,7 +186,7 @@
       let done = 0;
       try {
         for (const date of dates) {
-          const res = await AP.api(`/admin/users/${userId}/plan/tasks`, { method: 'POST', body: { weekStart: model.weekStart, title: v.title, description: v.description, plannedDate: date, priority: v.priority, expectedVersion: getModel().plan.version } });
+          const res = await AP.api(`/admin/users/${userId}/plan/tasks`, { method: 'POST', body: { weekStart: model.weekStart, title: v.title, description: v.description, plannedDate: date, priority: v.priority, startTime: v.startTime || '', endTime: v.endTime || '', expectedVersion: getModel().plan.version } });
           done += 1;
           draft = null; active = null;
           applyModel(res);
@@ -225,7 +233,7 @@
       try {
         const res = await AP.api(`/admin/users/${userId}/plan/tasks`, {
           method: 'POST',
-          body: { weekStart: model.weekStart, title: task.title, description: task.description || '', plannedDate: task.plannedDate || null, priority: task.priority, expectedVersion: model.plan.version },
+          body: { weekStart: model.weekStart, title: task.title, description: task.description || '', plannedDate: task.plannedDate || null, priority: task.priority, startTime: task.startTime || '', endTime: task.endTime || '', expectedVersion: model.plan.version },
         });
         applyModel(res);
         AP.toast('تسک بازگردانی شد.');

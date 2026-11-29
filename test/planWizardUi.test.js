@@ -124,7 +124,7 @@ describe('ویزارد (D4)', () => {
     const put = env.calls.find((c) => c.init.method === 'PUT');
     const sub = env.calls.find((c) => c.init.method === 'POST' && c.url.endsWith('/plan/submit'));
     assert.ok(put && sub);
-    assert.deepEqual(JSON.parse(put.init.body), { week: 'next', tasks: [{ title: 'گزارش فروش', description: 'توضیح کوتاه', plannedDate: null, priority: 'normal' }] });
+    assert.deepEqual(JSON.parse(put.init.body), { week: 'next', tasks: [{ title: 'گزارش فروش', description: 'توضیح کوتاه', plannedDate: null, priority: 'normal', startTime: '', endTime: '' }] });
     assert.deepEqual(JSON.parse(sub.init.body), { week: 'next' });
   });
 

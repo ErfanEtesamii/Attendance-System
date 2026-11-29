@@ -97,6 +97,7 @@
       t.isSystem ? AP.badge('blue', '🔒 واجب', true) : '',
       t.isUrgent ? AP.urgentBadge(t) : '',
       t.optional ? AP.badge('', 'اختیاری') : '',
+      (!t.isUrgent || t.selfAssigned) && t.scheduledStartTime && t.urgentDeadlineTime ? AP.badge('', `🕒 ${t.scheduledStartTime}–${t.urgentDeadlineTime}`) : '',
       t.rescheduledFrom ? AP.badge('', `↪ از ${fmt.date(t.rescheduledFrom)}`) : '',
     ].filter(Boolean).join(' ');
     const actions = t.isSystem
@@ -119,7 +120,7 @@
       a.rescheduleTo && !a.dropped ? AP.badge('', `منتقل به ${fmt.date(a.rescheduleTo)}`) : '',
       a.dropped ? AP.badge('', 'کنارگذاشته‌شده') : '',
     ].filter(Boolean).join(' ');
-    const when = a.outOfPlan && a.scheduledStartTime && a.urgentDeadlineTime ? `ساعت <bdi>${esc(a.scheduledStartTime)}–${esc(a.urgentDeadlineTime)}</bdi>` : '';
+    const when = (!a.isUrgent || a.selfAssigned) && a.scheduledStartTime && a.urgentDeadlineTime ? `ساعت <bdi>${esc(a.scheduledStartTime)}–${esc(a.urgentDeadlineTime)}</bdi>` : '';
     const subs = [when, reason ? `علت: ${esc(reason)}` : '', a.note ? `توضیح انجام: ${esc(a.note)}` : ''].filter(Boolean).join(' · ');
     const btns = readOnly ? '' : `<div class="ms-task-actions">
       <button type="button" class="btn ghost small" data-act="undo" data-task="${esc(a.taskId)}">برداشتن تیک</button>
