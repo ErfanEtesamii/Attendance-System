@@ -113,7 +113,7 @@ function mirrorToPlan(user, session, taskRows, { settings = settingsRepository.g
           isUrgent: true, assignedByUserId: user.id, urgentDeadlineTime: timed ? hhmm(end) : null, scheduledStartTime: timed ? hhmm(start) : null,
           systemKey: REMOTE_TASK_KEY, // نشانِ «دورکاری» به‌جای «فوری» در UI (is_system صفر می‌ماند؛ قابل‌ویرایش/حذف نیست چون پاسخ دارد)
         });
-        logsRepo.upsert({ taskId: task.id, userId: user.id, logDate: date, status: 'done', note: `⏱ ${dur} — دورکاری` });
+        // عمداً «بدون پاسخ» می‌ماند: کارمند در «امروز من» خودش تیک می‌زند (انجام‌شد/ناقص/انجام‌نشد) یا به روز دیگر منتقل می‌کند
         repo.setSessionTaskPlanTask(t.id, task.id);
       }
       plansRepo.touch(plan.id);

@@ -69,9 +69,26 @@ describe('گزارش تسک‌های پایان دورکاری', () => {
     assert.equal(t1.planned_date, r.session.work_date);
     assert.equal(t1.system_key, 'remote_work', 'برچسب «دورکاری» (نه فوری) در UI');
     assert.equal(t1.is_system, 0);
-    const log = logsRepo.findByTaskDate(t1.id, r.session.work_date);
-    assert.equal(log.status, 'done');
-    assert.match(log.note, /دورکاری/);
+    assert.equal(logsRepo.findByTaskDate(t1.id, r.session.work_date) || null, null, 'پاسخ‌نداده: کارمند خودش در «امروز من» تیک می‌زند یا منتقل می‌کند');
+  });
+
+  test('پس از تأیید، تسک‌های دورکاریِ امروز «بدون پاسخ» در «امروز من» می‌آیند؛ کارمند تیک می‌زند', () => {
+    const tr = require('../src/services/taskReportService');
+    const adminSvc = require('../src/services/remoteWorkAdminService');
+    const e5 = F.makeUser({ name: 'کارمند امروز', managerId: sup.id });
+    const now = new Date();
+    assert.equal(remote.start(e5, { now: new Date(now - 3 * 3600000), source: 'bot' }).ok, true);
+    const r = svc.endWithTasks(e5, [{ title: 'کار الف', minutes: 120 }, { title: 'کار ب', minutes: 40 }], { now, source: 'bot' });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(adminSvc.approve(sup, r.session.id, {}, { now }).ok, true);
+    const d = tr.getDailyTasks(e5, { now });
+    const mine = d.tasks.filter((x) => x.systemKey === 'remote_work');
+    assert.deepEqual(mine.map((x) => x.title).sort(), ['کار الف', 'کار ب']);
+    assert.equal(d.answered.filter((x) => x.systemKey === 'remote_work').length, 0, 'خودکار done نمی‌شود');
+    const res = tr.submitDailyReport(e5, { answers: [{ taskId: mine[0].id, status: 'done' }] }, { now });
+    assert.equal(res.ok, true, JSON.stringify(res));
+    const d2 = tr.getDailyTasks(e5, { now });
+    assert.equal(d2.answered.filter((x) => x.systemKey === 'remote_work' && x.status === 'done').length, 1);
   });
 
   test('سرپرست در صف بررسی تسک‌ها را می‌بیند', () => {
