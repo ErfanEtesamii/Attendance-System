@@ -2723,18 +2723,18 @@
   // «➕ کار خارج از برنامه»: POST /daily-report با extra (همان لحظه «انجام‌شده»)؛ ساعت شروع/پایان اختیاری و با هم
   function myDayExtraBox() {
     const wrap = planEl('div', { class: 'pl-extra-wrap' });
-    const open = planEl('button', { type: 'button', class: 'pl-btn pl-extra-open', text: myDay.extraOpen ? '✕ بستن' : '➕ افزودن کار خارج از برنامه' });
+    const open = planEl('button', { type: 'button', class: 'dr-extra-add pl-extra-open', text: myDay.extraOpen ? '✕ بستن' : '➕ افزودن کار خارج از برنامه' });
     open.setAttribute('aria-expanded', myDay.extraOpen ? 'true' : 'false');
     open.addEventListener('click', () => { myDay.extraOpen = !myDay.extraOpen; renderMyDay(); });
     wrap.appendChild(open);
     if (!myDay.extraOpen) return wrap;
-    const title = planEl('input', { type: 'text', class: 'dr-extra-input', maxLength: 120, placeholder: 'عنوان کار، مثلاً «پیگیری مشتری»' });
+    const title = planEl('input', { type: 'text', class: 'dr-extra-input', maxLength: 120, autocomplete: 'off', placeholder: 'عنوان کار، مثلاً «پیگیری مشتری»' });
     title.setAttribute('aria-label', 'عنوان کار');
     const desc = planEl('textarea', { class: 'dr-extra-input', rows: 2, maxLength: 500, placeholder: 'توضیح (اختیاری)' });
-    const st = planEl('input', { type: 'time', class: 'dr-extra-input' }); st.setAttribute('aria-label', 'ساعت شروع');
-    const en = planEl('input', { type: 'time', class: 'dr-extra-input' }); en.setAttribute('aria-label', 'ساعت پایان');
+    const st = planEl('input', { type: 'time', class: 'dr-extra-input pl-extra-time' }); st.setAttribute('aria-label', 'ساعت شروع');
+    const en = planEl('input', { type: 'time', class: 'dr-extra-input pl-extra-time' }); en.setAttribute('aria-label', 'ساعت پایان');
     const msg = planEl('div', { class: 'pl-sheet-live is-err', role: 'alert' });
-    const save = planEl('button', { type: 'button', class: 'pl-btn pl-btn-primary', text: 'ثبت (انجام‌شده)' });
+    const save = planEl('button', { type: 'button', class: 'btn primary pl-extra-save', text: 'ثبت به‌عنوان انجام‌شده' });
     save.addEventListener('click', async () => {
       const t = title.value.trim();
       if (!t) { msg.textContent = 'عنوان کار را بنویسید.'; return; }
@@ -2752,7 +2752,10 @@
         renderMyDay();
       } catch (err) { msg.textContent = (err && err.message) || 'ثبت نشد.'; save.disabled = false; } finally { myDay.extraBusy = false; }
     });
-    wrap.appendChild(planEl('div', { class: 'card pl-extra-form' }, title, planEl('div', { class: 'pl-extra-times' }, planEl('label', { class: 'pl-extra-lbl', text: 'از ساعت' }, st), planEl('label', { class: 'pl-extra-lbl', text: 'تا ساعت' }, en)), desc, msg, save));
+    const head = planEl('div', { class: 'dr-extra-head' }, planEl('span', { class: 'dr-extra-num', text: '＋' }), planEl('span', { class: 'dr-extra-label', text: 'کار خارج از برنامه' }));
+    wrap.appendChild(planEl('div', { class: 'dr-extra pl-extra-form is-entering' }, head, title,
+      planEl('div', { class: 'pl-extra-times' }, planEl('label', { class: 'pl-extra-lbl' }, planEl('span', { text: 'از ساعت (اختیاری)' }), st), planEl('label', { class: 'pl-extra-lbl' }, planEl('span', { text: 'تا ساعت (اختیاری)' }), en)),
+      desc, msg, save));
     return wrap;
   }
 

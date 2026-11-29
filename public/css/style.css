@@ -1277,8 +1277,13 @@ textarea.pl-focus-input { resize: vertical; min-height: 72px; }
 .tx-banner-text { min-width: 0; flex: 1; }
 .tx-banner-text p { margin: 0; font-size: var(--fs-sm); line-height: 1.9; color: var(--hint); }
 
-/* امروز من: افزودن کار خارج از برنامه */
-.pl-extra-wrap { margin: 10px 0; }
-.pl-extra-form { display: grid; gap: 8px; margin-top: 8px; }
-.pl-extra-times { display: flex; gap: 8px; }
-.pl-extra-lbl { display: grid; gap: 4px; flex: 1; font-size: var(--fs-sm, 0.85rem); color: var(--muted, inherit); }
+/* امروز من: افزودن کار خارج از برنامه (هم‌سبک کارت‌های «کار خارج از برنامه»ی خروج) */
+.pl-extra-wrap { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-3) 0; }
+.pl-extra-open { width: 100%; }
+.pl-extra-form { gap: var(--space-3); }
+.pl-extra-times { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.pl-extra-lbl { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--hint); }
+.pl-extra-time { min-height: 48px; text-align: center; direction: ltr; appearance: none; -webkit-appearance: none; font-variant-numeric: tabular-nums; }
+.pl-extra-form .pl-sheet-live { min-height: 0; }
+.pl-extra-form .pl-sheet-live:empty { display: none; }
+.pl-extra-save { width: 100%; min-height: 48px; }
