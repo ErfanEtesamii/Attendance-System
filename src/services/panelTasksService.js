@@ -84,4 +84,10 @@ function pendingCount(user) {
   return { ok: true, date: day.date, pending: day.tasks.filter((t) => !t.isSystem && !t.optional).length };
 }
 
-module.exports = { getToday, getBackfill, pendingCount, answer, addExtra, undo, note };
+/** PATCH /admin/me/tasks/time { taskId, date?, startTime?, endTime? } — ساعت انجامِ اختیاری برای تسکِ done. */
+function time(user, body) {
+  const b = body && typeof body === 'object' ? body : {};
+  return guarded(user, b, (taskId) => taskReportService.updateTimes(user, { taskId, date: b.date, startTime: b.startTime, endTime: b.endTime }));
+}
+
+module.exports = { getToday, getBackfill, pendingCount, answer, addExtra, undo, note, time };

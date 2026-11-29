@@ -59,6 +59,13 @@ router.post('/admin/me/tasks/undo', requirePermission('me.read'), (req, res) => 
   return res.json(r);
 });
 
+router.patch('/admin/me/tasks/time', requirePermission('me.read'), (req, res) => {
+  const r = service.time(req.adminUser, req.body);
+  if (!r.ok) return send(res, r);
+  auditRepository.logEvent({ userId: req.adminUser.id, action: 'task_done_time_set', ipAddress: req.ip, details: { source: 'panel', taskId: r.taskId, date: r.date, cleared: r.cleared } });
+  return res.json(r);
+});
+
 router.patch('/admin/me/tasks/note', requirePermission('me.read'), (req, res) => {
   const r = service.note(req.adminUser, req.body);
   if (!r.ok) return send(res, r);

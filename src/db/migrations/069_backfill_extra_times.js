@@ -3,6 +3,10 @@
 module.exports = {
   name: '069_backfill_extra_times',
   up(db) {
+    // اگر 068 هنوز اجرا نشده بود ستون‌ها را همین‌جا می‌سازد (هر دو idempotent)
+    const cols = db.prepare("PRAGMA table_info('task_daily_logs')").all().map((c) => c.name);
+    if (!cols.includes('start_time')) db.exec('ALTER TABLE task_daily_logs ADD COLUMN start_time TEXT');
+    if (!cols.includes('end_time')) db.exec('ALTER TABLE task_daily_logs ADD COLUMN end_time TEXT');
     db.exec(`UPDATE task_daily_logs
       SET start_time = (SELECT t.scheduled_start_time FROM plan_tasks t WHERE t.id = task_daily_logs.task_id),
           end_time = (SELECT t.urgent_deadline_time FROM plan_tasks t WHERE t.id = task_daily_logs.task_id)

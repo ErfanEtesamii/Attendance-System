@@ -51,7 +51,6 @@ const presentTask = (t) => ({
   isUrgent: !!t.is_urgent, assignedByUserId: t.assigned_by_user_id || null, assignedByName: t.assigned_by_name || null, urgentNote: t.urgent_note || null, urgentDeadlineTime: t.urgent_deadline_time || null,
   // A3-۱: علامت «قفل‌شده‌ی مدیر» (migration ۰۳۳) برای Mini App؛ مستقل از isUrgent
   managerLocked: !!t.manager_locked, editedByUserId: t.edited_by_user_id || null, editedAt: t.edited_at || null,
-  startTime: t.scheduled_start_time || null, endTime: t.urgent_deadline_time || null, // ساعت اختیاریِ تسک (شروع/پایان)
 });
 
 // آخرین پاسخ هر تسک (برای «ناتمام»)
@@ -189,13 +188,7 @@ function validateTask(t, label, weekStart) {
     if (typeof plannedDate !== 'string' || dayNumber(plannedDate) === null) return { error: fail('INVALID_DATE', `تاریخ ${label} نامعتبر است.`) };
     if (plannedDate < weekStart || plannedDate > weekEnd) return { error: fail('DATE_OUT_OF_WEEK', `تاریخ ${label} باید داخل همین هفته باشد.`) };
   }
-  const st = t.startTime == null ? '' : String(t.startTime).trim(); const en = t.endTime == null ? '' : String(t.endTime).trim();
-  if (st || en) {
-    const ok = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-    if (!ok(st) || !ok(en)) return { error: fail('INVALID_TIME', `ساعت شروع و پایان ${label} باید هر دو و به‌صورت HH:MM باشد.`) };
-    if (en <= st) return { error: fail('INVALID_TIME', `ساعت پایان ${label} باید بعد از شروع باشد.`) };
-  }
-  return { task: { title, description: description || null, plannedDate, priority, startTime: st || null, endTime: en || null } };
+  return { task: { title, description: description || null, plannedDate, priority } };
 }
 
 function validateTasks(input, weekStart, user) {
@@ -271,8 +264,7 @@ function saveDraft(user, which, tasksInput, { now } = {}) {
   const removes = userTasks.filter((t) => !keepIds.has(t.id));
   for (const t of v.tasks.filter((x) => x.id !== null)) {
     const cur = byId.get(t.id);
-    const changedMeta = cur.title !== t.title || (cur.description || null) !== t.description || cur.priority !== t.priority
-      || (cur.scheduled_start_time || null) !== t.startTime || (cur.urgent_deadline_time || null) !== t.endTime;
+    const changedMeta = cur.title !== t.title || (cur.description || null) !== t.description || cur.priority !== t.priority;
     const changedDate = (cur.planned_date || null) !== t.plannedDate;
     if (changedMeta || changedDate) edits.push({ cur, t });
   }
@@ -280,8 +272,8 @@ function saveDraft(user, which, tasksInput, { now } = {}) {
   const { getDb } = require('../db/connection');
   getDb().transaction(() => {
     for (const r of removes) plansRepo.softDeleteTask(r.id);
-    for (const { cur, t } of edits) plansRepo.updateTask(cur.id, { title: t.title, description: t.description, plannedDate: t.plannedDate, priority: t.priority, scheduledStartTime: t.startTime, urgentDeadlineTime: t.endTime });
-    for (const t of adds) plansRepo.addTask(plan.id, { title: t.title, description: t.description, plannedDate: t.plannedDate, priority: t.priority, carriedFromTaskId: t.carriedFromTaskId, scheduledStartTime: t.startTime, urgentDeadlineTime: t.endTime });
+    for (const { cur, t } of edits) plansRepo.updateTask(cur.id, { title: t.title, description: t.description, plannedDate: t.plannedDate, priority: t.priority });
+    for (const t of adds) plansRepo.addTask(plan.id, { title: t.title, description: t.description, plannedDate: t.plannedDate, priority: t.priority, carriedFromTaskId: t.carriedFromTaskId });
     plansRepo.touch(plan.id);
   })();
   if (plan.status === 'submitted' && (adds.length || edits.length || removes.length)) {

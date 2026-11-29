@@ -230,7 +230,7 @@ describe('M3: فهرست تعاملی تسک‌های امروز', () => {
     const { html } = await setup().def.render();
     assert.match(html, /1 از 3 \(33٪\)/);
     assert.match(html, /data-act="undo" data-task="3"/);
-    assert.match(html, /data-act="note" data-task="3"[^>]*>ویرایش توضیح/);
+    assert.match(html, /data-act="note" data-task="3"[^>]*>ویرایش ساعت\/توضیح/);
     assert.doesNotMatch(html, /data-act="(undo|note)" data-task="4"/); // تسک سیستمی پاسخ‌داده‌شده
     assert.match(html, /پاسخ دیرهنگام/);
     assert.match(html, /علت: وقت نشد/); assert.match(html, /توضیح انجام: یادداشت/);
@@ -238,7 +238,7 @@ describe('M3: فهرست تعاملی تسک‌های امروز', () => {
   test('فقط «انجام‌شده» دکمه‌ی توضیح دارد؛ بدون توضیح ⇒ «افزودن توضیح»', async () => {
     const daily = DAILY({ answered: [{ taskId: 8, title: 'الف', status: 'done', canUndo: true }, { taskId: 9, title: 'ب', status: 'partial', reasonCode: 'other', reasonText: 'متن علت', canUndo: true }] });
     const { html } = await setup({ daily }).def.render();
-    assert.match(html, /data-act="note" data-task="8"[^>]*>افزودن توضیح/);
+    assert.match(html, /data-act="note" data-task="8"[^>]*>افزودن ساعت\/توضیح/);
     assert.doesNotMatch(html, /data-act="note" data-task="9"/);
     assert.match(html, /data-act="undo" data-task="9"/);
     assert.match(html, /علت: متن علت/);
@@ -357,7 +357,7 @@ describe('M3: اکشن‌ها (سرور فقط با نشست؛ بدنه بدون
     const { s, note } = await mounted();
     note.click(); await flush();
     const m = s.modals[0];
-    assert.match(m.def.title, /^توضیح انجام: /);
+    assert.match(m.def.title, /^ساعت و توضیح انجام: /);
     assert.match(m.def.body, />یادداشت<\/textarea>/);
     assert.match(m.def.body, /maxlength="500"/);
     const form = { values: { note: '' }, listeners: {}, addEventListener(ev, fn) { this.listeners[ev] = fn; }, querySelector: (q) => (q === '[data-cancel]' ? makeEl() : (q === 'button[type=submit]' ? {} : null)) };

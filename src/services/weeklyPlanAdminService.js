@@ -180,14 +180,13 @@ function addTask(actor, employeeId, weekStartInput, input, { now, expectedVersio
   let task; let plan;
   getDb().transaction(() => {
     plan = existing || plansRepo.getOrCreate(gate.target.id, gate.weekStart);
-    const { startTime, endTime, ...base } = v.task;
-    task = plansRepo.addTask(plan.id, { ...base, scheduledStartTime: startTime, urgentDeadlineTime: endTime, managerLocked: true, editedByUserId: actor.id });
+    task = plansRepo.addTask(plan.id, { ...v.task, managerLocked: true, editedByUserId: actor.id });
     plansRepo.touch(plan.id);
   })();
   return { ok: true, changed: true, task: presentTask(task), after: presentTask(task), plan: presentPlan(plansRepo.findById(plan.id)) };
 }
 
-const PATCH_KEYS = ['title', 'description', 'plannedDate', 'priority', 'startTime', 'endTime'];
+const PATCH_KEYS = ['title', 'description', 'plannedDate', 'priority'];
 
 /** ویرایش بخشی از تسک (title/description/plannedDate/priority). فیلدِ نیامده دست‌نخورده می‌ماند؛ plannedDate=null یعنی «هر روز». */
 function updateTask(actor, employeeId, taskId, patch, { now, expectedVersion } = {}) {
@@ -202,8 +201,6 @@ function updateTask(actor, employeeId, taskId, patch, { now, expectedVersion } =
     description: p.description !== undefined ? p.description : (cur.description || ''),
     plannedDate: p.plannedDate !== undefined ? p.plannedDate : cur.planned_date,
     priority: p.priority !== undefined ? p.priority : cur.priority,
-    startTime: p.startTime !== undefined ? p.startTime : cur.scheduled_start_time,
-    endTime: p.endTime !== undefined ? p.endTime : cur.urgent_deadline_time,
   };
   const v = weeklyPlan.validateTask(merged, 'تسک', plan.week_start_date);
   if (v.error) return withStatus(v.error);
@@ -211,13 +208,12 @@ function updateTask(actor, employeeId, taskId, patch, { now, expectedVersion } =
   const before = presentTask(cur);
   const n = v.task;
   const unchanged = cur.title === n.title && (cur.description || null) === n.description
-    && (cur.planned_date || null) === n.plannedDate && cur.priority === n.priority
-    && (cur.scheduled_start_time || null) === n.startTime && (cur.urgent_deadline_time || null) === n.endTime;
+    && (cur.planned_date || null) === n.plannedDate && cur.priority === n.priority;
   if (unchanged) return { ok: true, changed: false, task: before, before, after: before, plan: presentPlan(plan) }; // بدون نوشتن/علامت‌گذاری
 
   let row;
   getDb().transaction(() => {
-    plansRepo.updateTask(cur.id, { title: n.title, description: n.description, plannedDate: n.plannedDate, priority: n.priority, scheduledStartTime: n.startTime, urgentDeadlineTime: n.endTime });
+    plansRepo.updateTask(cur.id, { title: n.title, description: n.description, plannedDate: n.plannedDate, priority: n.priority });
     row = plansRepo.markManagerEdited(cur.id, actor.id);
     plansRepo.touch(plan.id);
   })();

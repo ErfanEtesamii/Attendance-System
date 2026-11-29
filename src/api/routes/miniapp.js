@@ -834,6 +834,14 @@ router.patch('/miniapp/daily-report/note', (req, res) => {
   auditRepository.logEvent({ userId: req.miniAppUser.id, action: 'task_done_note_edited', ipAddress: req.ip, details: { source: 'miniapp', taskId: r.taskId, date: r.date, cleared: r.cleared } });
   return res.json(r);
 });
+// ساعتِ انجام (اختیاری) برای تسکِ done — { taskId, date?, startTime?, endTime? }؛ هر دو خالی ⇒ پاک‌شدن
+router.patch('/miniapp/daily-report/time', (req, res) => {
+  const body = req.body || {};
+  const r = taskReportService.updateTimes(req.miniAppUser, { taskId: body.taskId, date: body.date, startTime: body.startTime, endTime: body.endTime });
+  if (!r.ok) return sendReportError(res, r);
+  auditRepository.logEvent({ userId: req.miniAppUser.id, action: 'task_done_time_set', ipAddress: req.ip, details: { source: 'miniapp', taskId: r.taskId, date: r.date, cleared: r.cleared } });
+  return res.json(r);
+});
 // روزهایی که هنوز گزارشِ دیرهنگام می‌پذیرند (بنر Mini App)
 router.get('/miniapp/report-backfill', (req, res) => {
   res.json(taskReportService.getBackfillStatus(req.miniAppUser));
