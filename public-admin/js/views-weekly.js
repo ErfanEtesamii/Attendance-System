@@ -163,7 +163,7 @@
       t.rescheduleTo ? AP.badge('', `منتقل به ${esc(fmt.date(t.rescheduleTo))}`) : '',
       t.dropped ? AP.badge('', 'کنارگذاشته‌شده') : '',
       t.answeredLate ? AP.badge('orange', 'پاسخ دیرهنگام') : '',
-      t.status === 'done' && t.startTime && t.endTime ? AP.badge('blue', `🕒 ${t.startTime}–${t.endTime}`, true) : (t.outOfPlan ? AP.badge('', 'خارج از برنامه') : ''),
+      t.outOfPlan && !(t.status === 'done' && t.startTime && t.endTime) ? AP.badge('', 'خارج از برنامه') : '',
     ].filter(Boolean).join('');
     const kind = taskKind(t);
     const kindPill = kind === 'daily' && t.source === 'rescheduled' ? `<span class="tk-pill tk-pill-daily">↪ منتقل‌شده به این روز</span>` : '';
@@ -176,16 +176,22 @@
       ${meta ? `<div class="day-task-meta">${meta}</div>` : ''}
       ${reasonText ? `<div class="reason">${esc(reasonText)}</div>` : ''}
       ${t.note ? `<div class="reason">توضیح انجام: ${esc(t.note)}</div>` : ''}
+      ${doneTimeRow(t, opts)}
       ${selfUrgentTaskActions(t, opts)}
-      ${editReportAction(t, opts)}
       </div>
     </li>`;
   }
 
   // admin/owner: ویرایش ساعت/توضیحِ انجامِ تسکِ انجام‌شده‌ی کارمند (سرور دوباره مجوز/ماه بسته/مالکیت را چک می‌کند)
-  function editReportAction(t, opts) {
-    if (!(opts && opts.editReport && t.status === 'done' && t.taskId && opts.date)) return '';
-    return `<div class="tk-actions"><button type="button" class="btn ghost small" data-act="edit-report" data-task="${esc(t.taskId)}" data-date="${esc(opts.date)}" data-title="${esc(t.title)}" data-start="${esc(t.startTime || '')}" data-end="${esc(t.endTime || '')}" data-note="${esc(t.note || '')}">✎ ویرایش ساعت/توضیح</button></div>`;
+  // ردیف ساعتِ انجام: چیپ فشرده‌ی «🕒 ۰۹:۴۵–۱۰:۱۵» + (برای admin/owner) دکمه‌ی گردِ کوچکِ ✎؛ بدون ساعت: فقط «＋ ساعت» برای ویرایشگر
+  function doneTimeRow(t, opts) {
+    if (t.status !== 'done') return '';
+    const timed = !!(t.startTime && t.endTime);
+    const canEdit = !!(opts && opts.editReport && t.taskId && opts.date);
+    if (!timed && !canEdit) return '';
+    const chip = timed ? `<span class="tk-time" title="ساعت انجام"><span aria-hidden="true">🕒</span><bdi dir="ltr">${esc(t.startTime)}–${esc(t.endTime)}</bdi></span>` : '';
+    const edit = canEdit ? `<button type="button" class="tk-time-edit${timed ? '' : ' is-add'}" data-act="edit-report" aria-label="${timed ? 'ویرایش ساعت و توضیح انجام' : 'افزودن ساعت انجام'}" title="${timed ? 'ویرایش ساعت/توضیح' : 'افزودن ساعت'}" data-task="${esc(t.taskId)}" data-date="${esc(opts.date)}" data-title="${esc(t.title)}" data-start="${esc(t.startTime || '')}" data-end="${esc(t.endTime || '')}" data-note="${esc(t.note || '')}">${timed ? '✎' : '＋ ساعت'}</button>` : '';
+    return `<div class="tk-time-row">${chip}${edit}</div>`;
   }
 
   // تسک فوریِ خودِ کاربر در «وضعیت من»: ویرایش/حذف فقط برای فوریِ خودش و تا وقتی پاسخی ندارد (سرور دوباره چک می‌کند: NOT_SELF_URGENT / HAS_ANSWERS)

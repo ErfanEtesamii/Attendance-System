@@ -324,6 +324,15 @@ function getPlanState(actor, employeeId, startInput, { now } = {}) {
   }));
   // B1-a: مدل روزبه‌روز (همان شیء‌های tasks؛ کپی نیست) + تغییرهای اطلاع‌داده‌نشده به کارمند
   const { days, anyDay } = buildDays(target, weekStart, tasks, ctx.settings);
+  // ساعتِ انجامِ ثبت‌شده (هنگام تیک) برای هر تسکِ انجام‌شده در هر روز: days[i].doneTimes = { [taskId]: { startTime, endTime } }
+  // (تسک روتین برای هر روز ساعت جدا دارد؛ به‌همین‌دلیل روی خودِ شیء تسک نمی‌آید.)
+  const timesByDate = new Map();
+  for (const l of require('../repositories/taskLogRepository').listByUserRange(target.id, weekStart, addDays(weekStart, 6))) {
+    if (l.status !== 'done' || !l.start_time || !l.end_time) continue;
+    if (!timesByDate.has(l.log_date)) timesByDate.set(l.log_date, {});
+    timesByDate.get(l.log_date)[l.task_id] = { startTime: l.start_time, endTime: l.end_time };
+  }
+  for (const d of days) d.doneTimes = timesByDate.get(d.date) || {};
   const pending = plan
     ? summarizeEdits(auditRepository.listPlanEditEventsPending(plan.id, { editAction: AUDIT_EDIT_ACTION, notifyAction: AUDIT_NOTIFY_ACTION }))
     : null;

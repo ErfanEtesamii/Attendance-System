@@ -46,4 +46,16 @@ describe('ویرایش گزارش تسک توسط admin/owner', () => {
     logs.upsert({ taskId: task.id, userId: emp.id, logDate: date, status: 'partial', reasonCode: 'no_time' });
     assert.equal(svc.editDoneReport(admin, emp.id, task.id, { date, startTime: '09:00', endTime: '10:00' }).code, 'TIME_ONLY_FOR_DONE');
   });
+
+  test('دفترچه‌ی برنامه (getPlanState): ساعتِ انجام روزبه‌روز در days[i].doneTimes می‌آید', () => {
+    const planAdmin = require('../src/services/weeklyPlanAdminService'); const cal = require('../src/engine/calendarService');
+    logs.upsert({ taskId: task.id, userId: emp.id, logDate: date, status: 'done' });
+    const er = svc.editDoneReport(admin, emp.id, task.id, { date, startTime: '13:15', endTime: '14:00' }); assert.equal(er.ok, true, JSON.stringify(er));
+    const ws = cal.weekStartOf(date, 6);
+    const st = planAdmin.getPlanState(admin, emp.id, ws);
+    assert.equal(st.ok, true, JSON.stringify(st).slice(0, 200));
+    const day = st.days.find((d) => d.date === date); assert.ok(day, 'day');
+    assert.deepEqual(day.doneTimes[task.id], { startTime: '13:15', endTime: '14:00' });
+    assert.deepEqual(st.days.find((d) => d.date !== date).doneTimes, {}, 'روزهای دیگر خالی');
+  });
 });
