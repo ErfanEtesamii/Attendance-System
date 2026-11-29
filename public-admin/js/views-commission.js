@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const AP = window.AP;
-  const { esc, fmt } = AP;
+  const { $, $$, esc, fmt } = AP;
 
   const RULES_DISCOUNT = [['۰٪ تخفیف', '۵٪'], ['۱ تا ۷٪', '۴٪'], ['۸ تا ۱۵٪', '۳٪'], ['۱۶ تا ۲۳٪', '۲٪'], ['۲۴ تا ۳۰٪', '۱٪'], ['بیش از ۳۰٪', 'بدون پورسانت']];
   const RULES_AMOUNT = [['تا ۱۵۰ میلیون', '۱٪'], ['تا ۲۵۰ میلیون', '۲٪'], ['تا ۳۵۰ میلیون', '۳٪'], ['تا ۴۵۰ میلیون', '۴٪'], ['بالاتر از ۴۵۰ میلیون', '۵٪']];
@@ -297,6 +297,56 @@
       } catch (err) { AP.toast((err && err.message) || 'ذخیره انجام نشد.', true); if (btn) btn.disabled = false; }
     });
   }
+
+  // ---------- «رشد من»: روند ۶ ماه اخیر نسبت به خودِ کاربر ----------
+  const GR_TABS = [
+    { id: 'sales', label: 'فروش', unit: 'تومان', field: 'salesToman', auto: true },
+    { id: 'deals', label: 'معامله‌ی موفق', unit: 'معامله', field: 'dealsCount', auto: true },
+  ];
+  const grShort = (tab, v) => (tab.id === 'sales' ? (v >= 1e6 ? fmt.num(Math.round(v / 1e5) / 10) : fmt.num(v)) : fmt.num(v));
+  function grChart(rows, tab) {
+    const W = 600; const H = 210; const padT = 26; const padB = 30; const n = rows.length; const slot = W / n;
+    const vals = rows.map((r) => r[tab.field]); const max = Math.max(1, ...vals);
+    const bh = (v) => Math.round(((H - padT - padB) * v) / max);
+    // سمت راست = قدیمی‌ترین ماه (جهت راست‌به‌چپ)
+    const xc = (i) => W - slot * i - slot / 2;
+    const bars = rows.map((r, i) => {
+      const h = bh(vals[i]); const last = i === n - 1; const w = Math.round(slot * 0.46);
+      return `<rect class="gr-bar${last ? ' is-cur' : ''}" x="${Math.round(xc(i) - w / 2)}" y="${H - padB - h}" width="${w}" height="${Math.max(h, 2)}" rx="8"/>
+        <text class="gr-val${last ? ' is-cur' : ''}" x="${Math.round(xc(i))}" y="${H - padB - h - 8}" text-anchor="middle">${grShort(tab, vals[i])}</text>
+        <text class="gr-mon${last ? ' is-cur' : ''}" x="${Math.round(xc(i))}" y="${H - 8}" text-anchor="middle">${esc(r.label)}</text>`;
+    }).join('');
+    const pts = rows.map((r, i) => `${Math.round(xc(i))},${H - padB - bh(vals[i])}`).join(' ');
+    return `<svg class="gr-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="نمودار ${esc(tab.label)} در ۶ ماه اخیر"><line class="gr-base" x1="0" y1="${H - padB}" x2="${W}" y2="${H - padB}"/>${bars}<polyline class="gr-line" points="${pts}"/></svg>`;
+  }
+  function grDelta(d) {
+    if (d === null) return '<span class="gr-delta is-flat">ماه قبلی برای مقایسه نیست</span>';
+    if (d === 'new') return '<span class="gr-delta is-up">▲ شروع رشد؛ ماه قبل صفر بود</span>';
+    if (d === 0) return '<span class="gr-delta is-flat">بدون تغییر نسبت به ماه قبل</span>';
+    return `<span class="gr-delta ${d > 0 ? 'is-up' : 'is-down'}">${d > 0 ? '▲' : '▼'} ${fmt.num(Math.abs(d))}٪ ${d > 0 ? 'رشد' : 'کاهش'} نسبت به ماه قبل</span>`;
+  }
+  function growthHtml(g, tabId) {
+    const tabs = GR_TABS.filter((t) => !t.auto || g.hasSales);
+    const tab = tabs.find((t) => t.id === tabId) || tabs[0];
+    const sm = g.summary[tab.id]; const cur = g.months[g.months.length - 1];
+    const curTxt = tab.id === 'sales' ? `${million(sm.current)} <small>تومان</small>` : `${fmt.num(sm.current)} <small>${tab.unit}</small>`;
+    return `<section class="card gr-card" data-growth-card aria-label="رشد من">
+      <header class="gr-head"><div><h3>رشد من</h3><div class="sub">خودت را با ماه‌های قبلِ خودت مقایسه کن · ۶ ماه اخیر</div></div></header>
+      <div class="gr-tabs" role="tablist">${tabs.map((t) => `<button type="button" role="tab" class="gr-tab${t.id === tab.id ? ' is-on' : ''}" aria-selected="${t.id === tab.id}" data-gr-tab="${t.id}">${t.label}</button>`).join('')}</div>
+      <div class="gr-sum"><div class="gr-now"><em>${esc(cur.label)}</em><b>${curTxt}</b></div><div class="gr-chips">${grDelta(sm.delta)}${sm.isBest ? '<span class="gr-best">🏆 بهترین ماه ۶ ماه اخیر</span>' : ''}</div></div>
+      ${grChart(g.months, tab)}</section>`;
+  }
+  async function mountGrowth(host) {
+    if (!host) return;
+    let g; try { g = await AP.api('/admin/me/growth'); } catch (_) { return; }
+    if (!g || !g.hasSales) return; // بدون ایمیل دیدار داده‌ای برای نمودار نیست
+    let tabId = null;
+    const draw = () => {
+      host.innerHTML = growthHtml(g, tabId);
+      $$('[data-gr-tab]', host).forEach((b) => b.addEventListener('click', () => { tabId = b.dataset.grTab; draw(); }));
+    };
+    draw();
+  }
   AP.view('commission', {
     skeleton: 'plan',
     perm: 'me.read',
@@ -306,10 +356,10 @@
       let data = mine && mine.commission;
       const demo = !data && AP.isOwnerMe(); if (demo) data = sampleData();
       if (!data) return { html: '<div class="view-header"><div><h2>پورسانت من</h2></div></div><div class="card"><div class="empty">پورسانت فقط برای تیم فروش است (یا ایمیل دیدار شما هنوز ثبت نشده).</div></div>', mount() {} };
-      if (demo) return { html: `<div class="cm-demo-banner">${demoTag} این صفحه فقط یک نمونه برای دیدن ظاهر است؛ داده‌ی واقعی نیست.</div>${commissionHtml(data)}`, mount() {} };
+      if (demo) return { html: `<div class="cm-demo-banner">${demoTag} این صفحه فقط یک نمونه برای دیدن ظاهر است؛ داده‌ی واقعی نیست.</div>${commissionHtml(data)}<div data-growth></div>`, mount(page) { mountGrowth(page.querySelector('[data-growth]')); } };
       return {
-        html: `${rangeShell(['admin', 'owner'].includes(AP.state.me.role) || !!AP.state.salesTeam, ['month', 'lastMonth', 'season'])}<div data-sales-body>${commissionHtml(data, undefined, { canSetTarget: mine.canSetTarget })}</div>`,
-        mount(page) { if (mine.canSetTarget) bindTarget(page, { userId: mine.userId, url: (f, t) => `/admin/me/commission?${qs(f, t)}`, title: undefined }); mountRange(page, async (from, to) => { const x = await AP.api(`/admin/me/commission?${qs(from, to)}`); return x && x.commission ? commissionHtml(x.commission, undefined, { canSetTarget: x.canSetTarget }) : EMPTY_TEAM; }); },
+        html: `${rangeShell(['admin', 'owner'].includes(AP.state.me.role) || !!AP.state.salesTeam, ['month', 'lastMonth', 'season'])}<div data-sales-body>${commissionHtml(data, undefined, { canSetTarget: mine.canSetTarget })}</div><div data-growth></div>`,
+        mount(page) { mountGrowth(page.querySelector('[data-growth]')); if (mine.canSetTarget) bindTarget(page, { userId: mine.userId, url: (f, t) => `/admin/me/commission?${qs(f, t)}`, title: undefined }); mountRange(page, async (from, to) => { const x = await AP.api(`/admin/me/commission?${qs(from, to)}`); return x && x.commission ? commissionHtml(x.commission, undefined, { canSetTarget: x.canSetTarget }) : EMPTY_TEAM; }); },
       };
     },
   });

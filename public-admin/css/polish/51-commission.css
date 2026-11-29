@@ -333,3 +333,30 @@
 @media (prefers-reduced-motion: reduce) { .gl-ring-fg, .gl-bar { animation: none; } }
 
 @container (max-width: 640px) { .ms-money { grid-template-columns: 1fr; } }
+
+/* «رشد من»: نمودار ۶ ماه اخیر (SVG با کلاس؛ بدون style درون‌خطی) */
+.gr-card { margin-top: var(--space-4); display: grid; gap: var(--space-3); }
+.gr-head h3 { margin: 0; }
+.gr-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 4px; border-radius: 999px; background: var(--card-2); width: fit-content; max-width: 100%; }
+.gr-tab { border: 0; background: transparent; color: var(--hint); font: inherit; font-size: var(--fs-sm); font-weight: 700; padding: 6px 14px; border-radius: 999px; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.gr-tab:hover { color: var(--brand); }
+.gr-tab.is-on { background: var(--card); color: var(--brand); box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 14%, transparent); }
+.gr-sum { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
+.gr-now { display: grid; gap: 2px; }
+.gr-now em { font-style: normal; font-size: var(--fs-xs); color: var(--hint); }
+.gr-now b { font-size: 1.7rem; font-weight: 900; color: var(--text); font-variant-numeric: tabular-nums; }
+.gr-now small { font-size: var(--fs-xs); font-weight: 700; color: var(--hint); }
+.gr-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.gr-delta, .gr-best { display: inline-flex; align-items: center; gap: 4px; padding: 3px 11px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 800; }
+.gr-delta.is-up { color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
+.gr-delta.is-down { color: var(--red-text); background: color-mix(in srgb, var(--red-text) 12%, transparent); }
+.gr-delta.is-flat { color: var(--hint); background: var(--card-2); }
+.gr-best { color: var(--brand); background: var(--brand-soft); }
+.gr-chart { width: 100%; height: auto; display: block; }
+.gr-base { stroke: var(--border); stroke-width: 1; }
+.gr-bar { fill: color-mix(in srgb, var(--brand) 28%, transparent); }
+.gr-bar.is-cur { fill: var(--brand); }
+.gr-line { fill: none; stroke: var(--accent, var(--brand)); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; opacity: .85; }
+.gr-val, .gr-mon { font-size: 12px; fill: var(--hint); font-weight: 700; font-variant-numeric: tabular-nums; }
+.gr-val.is-cur, .gr-mon.is-cur { fill: var(--text); font-weight: 900; }
+@media (max-width: 520px) { .gr-now b { font-size: 1.4rem; } .gr-val, .gr-mon { font-size: 14px; } }

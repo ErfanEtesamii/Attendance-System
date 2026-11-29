@@ -13,6 +13,7 @@ const auditRepository = require('../../../repositories/auditRepository');
 const { sendSheets, exportAuditFields } = require('../../../utils/xlsx');
 const { buildCommissionSheets } = require('../../../services/commissionExportService');
 
+const growth = require('../../../services/growthService');
 const router = express.Router();
 const intOrUndef = (v) => { const n = Number(v); return Number.isInteger(n) ? n : undefined; };
 const qOf = (req) => ({ jy: intOrUndef(req.query.year), jm: intOrUndef(req.query.month), from: String(req.query.from || ''), to: String(req.query.to || '') });
@@ -25,6 +26,12 @@ router.get('/admin/me/commission', requirePermission('me.read'), (req, res) => {
   const commission = service.myCommission({ ...req.adminUser, didar_email: row && row.didar_email }, qOf(req), { floor });
   const canSetTarget = !!commission && service.canSetTarget(req.adminUser, { id: req.adminUser.id, manager_id: req.adminUser.manager_id });
   return res.json({ commission, canViewTeam: service.canViewTeam(req.adminUser), canSetTarget, userId: req.adminUser.id });
+});
+
+// «رشد من»: روند ۶ ماه اخیرِ فروشِ خودِ کاربر (فقط داده‌ی خودش)
+router.get('/admin/me/growth', requirePermission('me.read'), (req, res) => {
+  const row = getDb().prepare('SELECT didar_email FROM users WHERE id = ?').get(req.adminUser.id);
+  return res.json(growth.myGrowth({ ...req.adminUser, didar_email: row && row.didar_email }));
 });
 
 const NOT_SALES = { error: 'این بخش مخصوص تیم فروش است.', code: 'NOT_SALES_TEAM' };
