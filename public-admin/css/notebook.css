@@ -493,7 +493,7 @@
   .nb .nb-menu__item[disabled] { opacity: .4; }
   .nb .nb-menu__item::before { display: inline-block; width: 1.1em; text-align: center; color: var(--hint); font-weight: 400; }
   .nb .nb-menu__item--up::before { content: "↑"; }
-  .nb .nb-menu__item--down::before { content: "↓"; }
+  .nb .nb-menu__item--down { display: none; } /* «بردن پایین» در منو نمایش داده نمی‌شود؛ «بردن بالا» و «انتقال…» کافی‌اند */
   .nb .nb-menu__item--move::before { content: "⇄"; }
   .nb .nb-menu__item--edit::before { content: "✎"; }
   .nb .nb-menu__item--del::before { content: "×"; font-size: 1.1em; }
