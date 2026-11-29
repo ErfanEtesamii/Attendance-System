@@ -97,7 +97,6 @@
       t.isSystem ? AP.badge('blue', '🔒 واجب', true) : '',
       t.isUrgent ? AP.urgentBadge(t) : '',
       t.optional ? AP.badge('', 'اختیاری') : '',
-      (!t.isUrgent || t.selfAssigned) && t.scheduledStartTime && t.urgentDeadlineTime ? AP.badge('', `🕒 ${t.scheduledStartTime}–${t.urgentDeadlineTime}`) : '',
       t.rescheduledFrom ? AP.badge('', `↪ از ${fmt.date(t.rescheduledFrom)}`) : '',
     ].filter(Boolean).join(' ');
     const actions = t.isSystem
@@ -116,15 +115,14 @@
       a.isSystem ? AP.badge('blue', '🔒 واجب', true) : '',
       a.isUrgent ? AP.urgentBadge(a) : '',
       a.answeredLate ? AP.badge('orange', 'پاسخ دیرهنگام') : '',
-      a.outOfPlan ? AP.badge('', 'خارج از برنامه') : '',
+      a.status === 'done' && a.startTime && a.endTime ? AP.badge('blue', `🕒 ${a.startTime}–${a.endTime}`, true) : (a.outOfPlan ? AP.badge('', 'خارج از برنامه') : ''),
       a.rescheduleTo && !a.dropped ? AP.badge('', `منتقل به ${fmt.date(a.rescheduleTo)}`) : '',
       a.dropped ? AP.badge('', 'کنارگذاشته‌شده') : '',
     ].filter(Boolean).join(' ');
-    const when = (!a.isUrgent || a.selfAssigned) && a.scheduledStartTime && a.urgentDeadlineTime ? `ساعت <bdi>${esc(a.scheduledStartTime)}–${esc(a.urgentDeadlineTime)}</bdi>` : '';
-    const subs = [when, reason ? `علت: ${esc(reason)}` : '', a.note ? `توضیح انجام: ${esc(a.note)}` : ''].filter(Boolean).join(' · ');
+    const subs = [reason ? `علت: ${esc(reason)}` : '', a.note ? `توضیح انجام: ${esc(a.note)}` : ''].filter(Boolean).join(' · ');
     const btns = readOnly ? '' : `<div class="ms-task-actions">
       <button type="button" class="btn ghost small" data-act="undo" data-task="${esc(a.taskId)}">برداشتن تیک</button>
-      ${a.status === 'done' ? `<button type="button" class="btn ghost small" data-act="note" data-task="${esc(a.taskId)}">${a.note ? 'ویرایش توضیح' : 'افزودن توضیح'}</button>` : ''}</div>`;
+      ${a.status === 'done' ? `<button type="button" class="btn ghost small" data-act="note" data-task="${esc(a.taskId)}">${a.note || a.startTime ? 'ویرایش ساعت/توضیح' : 'افزودن ساعت/توضیح'}</button>` : ''}</div>`;
     return `<li class="ms-task ms-task-edit" data-task="${esc(a.taskId)}"><span class="ms-task-title">${chips ? `${chips} ` : ''}${esc(a.title)}</span>${AP.badge(cls, label)}${subs ? `<div class="ms-task-sub muted">${subs}</div>` : ''}${btns}</li>`;
   }
 
@@ -484,9 +482,15 @@
 
       function openNoteForm(page, t) {
         AP.modal({
-          title: `توضیح انجام: ${t.title}`,
+          title: `ساعت و توضیح انجام: ${t.title}`,
           body: `<form class="form" id="ms-note-form">
+            <p class="muted">چقدر زمان گرفت؟ ساعت انجام را مشخص کنید (اختیاری؛ هر دو را خالی بگذارید تا ثبت نشود).</p>
+            <div class="form-grid">
+              <label class="field"><span>از ساعت</span><input type="time" name="startTime" value="${esc(t.startTime || '')}" /></label>
+              <label class="field"><span>تا ساعت</span><input type="time" name="endTime" value="${esc(t.endTime || '')}" /></label>
+            </div>
             <label class="field"><span>توضیح (اختیاری؛ خالی ⇒ پاک می‌شود)</span><textarea name="note" rows="3" maxlength="${MAX_NOTE}">${esc(t.note || '')}</textarea></label>
+            <div class="form-msg" role="alert"></div>
             <div class="modal-actions"><button class="btn primary" type="submit">ذخیره</button><button class="btn ghost" type="button" data-cancel>انصراف</button></div>
           </form>`,
           onMount(body, m) {
@@ -495,7 +499,18 @@
             form.addEventListener('submit', async (e) => {
               e.preventDefault();
               const f = AP.formData(form);
-              const ok = await act(page, () => post('note', { taskId: Number(t.id), date: data.daily.date, note: f.note || '' }, 'PATCH'), MSG.note, $('button[type=submit]', form), t.id);
+              const st = f.startTime || ''; const en = f.endTime || '';
+              if (!!st !== !!en) { $('.form-msg', form).textContent = 'ساعت شروع و پایان را با هم وارد کنید (یا هر دو را خالی بگذارید).'; return; }
+              if (st && en <= st) { $('.form-msg', form).textContent = 'ساعت پایان باید بعد از شروع باشد.'; return; }
+              const timeChanged = st !== (t.startTime || '') || en !== (t.endTime || '');
+              const noteChanged = String(f.note || '') !== String(t.note || '');
+              if (!timeChanged && !noteChanged) { m.close(); return; }
+              const ok = await act(page, async () => {
+                let r = null;
+                if (timeChanged) r = await post('time', { taskId: Number(t.id), date: data.daily.date, startTime: st, endTime: en }, 'PATCH');
+                if (noteChanged) r = await post('note', { taskId: Number(t.id), date: data.daily.date, note: f.note || '' }, 'PATCH');
+                return r;
+              }, MSG.note, $('button[type=submit]', form), t.id);
               if (ok) m.close();
             });
           },
@@ -575,7 +590,13 @@
         $$('[data-act="answer"]', root).forEach((b) => b.addEventListener('click', () => {
           const t = taskOf(b.dataset.task);
           if (!t || !data.daily || !data.daily.ok) return;
-          if (b.dataset.status === 'done') { act(page, () => post('answer', answerBody(t.id, 'done', data.daily.date)), MSG.done, b, t.id); return; }
+          if (b.dataset.status === 'done') {
+            act(page, () => post('answer', answerBody(t.id, 'done', data.daily.date)), MSG.done, b, t.id).then((ok) => {
+              const a = ok && data.daily && data.daily.ok ? (data.daily.answered || []).find((x) => Number(x.taskId) === Number(t.id)) : null;
+              if (a) openNoteForm(page, { ...a, id: a.taskId }); // بعد از تیک: ساعت و توضیح (اختیاری) را می‌پرسد
+            });
+            return;
+          }
           openReasonForm(page, t, b.dataset.status);
         }));
         $$('[data-act="undo"]', root).forEach((b) => b.addEventListener('click', () => {

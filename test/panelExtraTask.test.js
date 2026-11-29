@@ -11,7 +11,7 @@ describe('مینی‌اپ: extra با ساعت از مسیر /daily-report', () 
     const out = tr.submitDailyReport(u, { answers: [], extra: [{ title: 'کار ساعتی', startTime: '09:00', endTime: '10:00' }] });
     assert.equal(out.ok, true, JSON.stringify(out));
     const t = out.answered.find((x) => x.title === 'کار ساعتی');
-    assert.equal(t.scheduledStartTime, '09:00'); assert.equal(t.urgentDeadlineTime, '10:00');
+    assert.equal(t.startTime, '09:00'); assert.equal(t.endTime, '10:00');
   });
 });
 
@@ -51,7 +51,7 @@ describe('پنل: افزودن کار خارج از برنامه', () => {
     const r = svc.addExtra(emp, { title: 'جلسه‌ی ساعتی', startTime: '10:00', endTime: '11:30' });
     assert.equal(r.ok, true, JSON.stringify(r));
     const t = tr.getDailyTasks(emp, {}).answered.find((x) => x.title === 'جلسه‌ی ساعتی');
-    assert.equal(t.scheduledStartTime, '10:00'); assert.equal(t.urgentDeadlineTime, '11:30');
+    assert.equal(t.startTime, '10:00'); assert.equal(t.endTime, '11:30');
     assert.equal(svc.addExtra(emp, { title: 'الف', startTime: '10:00' }).code, 'INVALID_TIME');
     assert.equal(svc.addExtra(emp, { title: 'ب', startTime: '12:00', endTime: '11:00' }).code, 'INVALID_TIME');
     assert.equal(svc.addExtra(emp, { title: 'ج', startTime: '25:00', endTime: '26:00' }).code, 'INVALID_TIME');
@@ -69,5 +69,41 @@ describe('پنل: افزودن کار خارج از برنامه', () => {
     assert.equal(out.code, 200); assert.equal(out.body.ok, true);
     const row = require('../src/db/connection').getDb().prepare("SELECT details FROM audit_log WHERE action = 'daily_report_submitted' ORDER BY id DESC LIMIT 1").get();
     assert.match(row.details, /panel/); assert.doesNotMatch(row.details, /کار از API/);
+  });
+});
+
+describe('ساعت انجام هنگام تیک (اختیاری)', () => {
+  let tr; let svc; let F; let u; let plans; let other;
+  const { before, after, test } = require('node:test');
+  before(() => {
+    const { resetDb } = require('./helpers/testEnv'); resetDb();
+    F = require('./helpers/factories'); tr = require('../src/services/taskReportService'); svc = require('../src/services/panelTasksService');
+    plans = require('../src/repositories/weeklyPlanRepository'); u = F.makeUser({ name: 'ساعتی' }); other = F.makeUser({ name: 'دیگر' });
+  });
+  after(() => require('./helpers/testEnv').cleanup());
+
+  test('تسک عادی: بدون ساعت tick می‌شود؛ بعد ساعت ثبت، ویرایش و پاک می‌شود؛ تسک دیگران دست‌نخورده', () => {
+    const cal = require('../src/engine/calendarService');
+    const date = tr.getDailyTasks(u, {}).date;
+    const plan = plans.getOrCreate(u.id, cal.weekStartOf(date, 6));
+    const t = plans.addTask(plan.id, { title: 'گزارش', plannedDate: date });
+    assert.equal(tr.updateTimes(u, { taskId: t.id, startTime: '09:00', endTime: '10:00' }).code, 'TASK_NOT_FOUND', 'قبل از تیک نمی‌شود');
+    assert.equal(svc.answer(u, { taskId: t.id, status: 'done' }).ok, true);
+    let r = svc.time(u, { taskId: t.id, startTime: '09:00', endTime: '10:30' });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.answered.find((x) => x.taskId === t.id).startTime, '09:00');
+    assert.equal(svc.time(u, { taskId: t.id, startTime: '09:00' }).code, 'INVALID_TIME');
+    assert.equal(svc.time(u, { taskId: t.id, startTime: '11:00', endTime: '10:00' }).code, 'INVALID_TIME');
+    assert.equal(svc.time(other, { taskId: t.id, startTime: '09:00', endTime: '10:00' }).ok, false, 'مالکیت');
+    r = svc.time(u, { taskId: t.id, startTime: '', endTime: '' });
+    assert.equal(r.ok, true); assert.equal(r.cleared, true);
+    svc.time(u, { taskId: t.id, startTime: '12:00', endTime: '13:00' });
+    const board = tr.getWeekBoard(u, { week: 'current' });
+    const found = [];
+    (function walk(o) { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') { if (o.id === t.id && o.title === 'گزارش') found.push(o); Object.values(o).forEach(walk); } }(board));
+    assert.ok(found.length, 'تسک در نمای هفته هست');
+    assert.equal(found[0].startTime, '12:00'); assert.equal(found[0].endTime, '13:00');
+    assert.equal(svc.undo(u, { taskId: t.id }).ok, true);
+    assert.equal(svc.answer(u, { taskId: t.id, status: 'done' }).answered.find((x) => x.taskId === t.id).startTime, null, 'بعد از واگرد ساعت قبلی نمی‌ماند');
   });
 });

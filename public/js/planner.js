@@ -72,7 +72,9 @@
         : { key: 'urgent', label: '⚡ فوری', cls: 'pl-chip-urgent' });
     }
     if (t.managerLocked && !t.isUrgent && !t.isSystem) out.push({ key: 'manager', label: '🔒 از طرف سرپرست', cls: 'pl-chip-manager' });
-    if (t.outOfPlan) out.push({ key: 'extra', label: 'خارج از برنامه', cls: 'pl-chip-extra' });
+    const timed = t.status === 'done' && t.startTime && t.endTime; // ساعت انجام (اختیاری): اگر هست جای نشان «خارج از برنامه» می‌نشیند
+    if (timed) out.push({ key: 'time', label: `🕒 ${fa(t.startTime)}–${fa(t.endTime)}`, cls: 'pl-chip-time' });
+    else if (t.outOfPlan) out.push({ key: 'extra', label: 'خارج از برنامه', cls: 'pl-chip-extra' });
     if (!t.isSystem && !t.isUrgent) {
       out.push({ key: 'priority', label: `اولویت ${PRIORITY[t.priority] || PRIORITY.normal}`, cls: `pl-chip-prio pl-prio-${PRIORITY[t.priority] ? t.priority : 'normal'}` });
     }
@@ -210,7 +212,7 @@
     const answered = (d.answered || []).map((a) => ({
       id: a.taskId, title: a.title || '', description: a.description || '', priority: a.priority || 'normal', plannedDate: null, source: 'answered',
       isUrgent: !!a.isUrgent, assignedByUserId: a.assignedByUserId || null, selfAssigned: !!a.selfAssigned, managerLocked: !!a.managerLocked,
-      urgentNote: a.urgentNote || null, urgentDeadlineTime: a.urgentDeadlineTime || null, scheduledStartTime: a.scheduledStartTime || null,
+      urgentNote: a.urgentNote || null, urgentDeadlineTime: a.urgentDeadlineTime || null, startTime: a.startTime || null, endTime: a.endTime || null,
       isSystem: !!a.isSystem, systemKey: a.systemKey || null, outOfPlan: !!a.outOfPlan,
       status: answerStatus(a), note: a.note || null, reasonCode: a.reasonCode || null, reasonText: a.reasonText || null, rescheduleTo: a.rescheduleTo || null,
       answeredAt: a.answeredAt || null, answeredLate: !!a.answeredLate, carryCount: Number(a.carryCount) || 0, canUndo: a.canUndo !== false,

@@ -68,7 +68,7 @@ const present = (t, extra = {}) => ({
   id: t.id, title: t.title, description: t.description || '', priority: t.priority,
   plannedDate: t.planned_date || null, isSystem: !!t.is_system, systemKey: t.system_key || null,
   outOfPlan: t.system_key === OUT_OF_PLAN_KEY, optional: isOptionalRow(t),
-  isUrgent: !!t.is_urgent, assignedByUserId: t.assigned_by_user_id || null, assignedByName: t.assigned_by_name || null, urgentNote: t.urgent_note || null, urgentDeadlineTime: t.urgent_deadline_time || null, scheduledStartTime: t.scheduled_start_time || null,
+  isUrgent: !!t.is_urgent, assignedByUserId: t.assigned_by_user_id || null, assignedByName: t.assigned_by_name || null, urgentNote: t.urgent_note || null, urgentDeadlineTime: t.urgent_deadline_time || null,
   managerLocked: !!t.manager_locked, // D1 (فاز ۱۵): چیپ «🔒 از طرف سرپرست» در «امروزِ من»
   ...extra,
 });
@@ -182,7 +182,7 @@ function getDailyTasks(user, { now, date: forcedDate, requestedDate } = {}) {
       priority: t.priority, description: t.description || '', note: l.note || null, answeredAt: l.answered_at || null, answeredLate: !!l.answered_late,
       canUndo: systemKey !== teamReview.REVIEW_KEY, isUrgent: !!t.is_urgent, assignedByUserId: t.assigned_by_user_id || null, isSystem: !!t.is_system, systemKey,
       carryCount: carries.get(l.task_id) || 0, dropped: l.reschedule_to === DROP, selfAssigned: !!t.is_urgent && t.assigned_by_user_id === user.id,
-      managerLocked: !!t.manager_locked, urgentNote: t.urgent_note || null, urgentDeadlineTime: t.urgent_deadline_time || null, scheduledStartTime: t.scheduled_start_time || null, // D1: شیت جزئیات برای تسک پاسخ‌داده‌شده
+      managerLocked: !!t.manager_locked, urgentNote: t.urgent_note || null, urgentDeadlineTime: t.urgent_deadline_time || null, startTime: l.start_time || null, endTime: l.end_time || null, // D1: شیت جزئیات برای تسک پاسخ‌داده‌شده
     };
   }).filter(Boolean);
   const maxUrgent = Number(settings.selfUrgentMaxPerDay) || 0;
@@ -244,8 +244,8 @@ function getWeekBoard(user, { week = 'current', now = new Date() } = {}) {
     const tasks = (got.tasksByDate.get(date) || []).map((t) => ({
       id: t.taskId, title: t.title, description: t.description || '', priority: t.priority, plannedDate: t.plannedDate, source: t.source,
       isUrgent: t.isUrgent, assignedByUserId: t.assignedByUserId, assignedByName: t.assignedBy, managerLocked: t.managerLocked,
-      selfAssigned: !!t.isUrgent && t.assignedByUserId === user.id, urgentNote: t.urgentNote, urgentDeadlineTime: t.urgentDeadlineTime, scheduledStartTime: t.scheduledStartTime,
-      isSystem: t.isSystem, systemKey: t.systemKey, outOfPlan: t.outOfPlan,
+      selfAssigned: !!t.isUrgent && t.assignedByUserId === user.id, urgentNote: t.urgentNote, urgentDeadlineTime: t.urgentDeadlineTime,
+      isSystem: t.isSystem, systemKey: t.systemKey, outOfPlan: t.outOfPlan, startTime: t.startTime || null, endTime: t.endTime || null,
       status: statusOf(t), note: t.note, reasonCode: t.reasonCode, reasonText: t.reasonText, rescheduleTo: t.rescheduleTo,
       answeredAt: t.answeredAt, answeredLate: t.answeredLate, carryCount: carries.get(t.taskId) || 0,
       canUndo: t.status !== 'no_answer' && t.systemKey !== teamReview.REVIEW_KEY,
@@ -461,9 +461,9 @@ function applyReport(user, date, settings, { answers, extras }, { late = false }
   if (extras.length) {
     const plan = plansRepo.getOrCreate(user.id, calendarService.weekStartOf(date, settings.weekStartDay));
     extras.forEach((e, j) => {
-      const t = plansRepo.addTask(plan.id, { title: e.title, description: e.description, plannedDate: date, priority: 'normal', systemKey: OUT_OF_PLAN_KEY, scheduledStartTime: e.startTime, urgentDeadlineTime: e.endTime });
+      const t = plansRepo.addTask(plan.id, { title: e.title, description: e.description, plannedDate: date, priority: 'normal', systemKey: OUT_OF_PLAN_KEY });
       const text = texts[answers.length + j];
-      logsRepo.upsert({ taskId: t.id, userId: user.id, logDate: date, status: 'done', encouragementText: text, answeredLate: late });
+      logsRepo.upsert({ taskId: t.id, userId: user.id, logDate: date, status: 'done', encouragementText: text, answeredLate: late, startTime: e.startTime, endTime: e.endTime });
       out.push({ taskId: t.id, status: 'done', text });
     });
   }
@@ -541,6 +541,35 @@ function updateNote(user, { taskId, date: requestedDate, note, now } = {}) {
   return { ...(fresh.ok ? fresh : {}), ok: true, taskId: own.taskId, date, note: updated.note || null, cleared: !updated.note };
 }
 
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** اعتبارسنجی ساعت اختیاری: هر دو خالی ⇒ {start:null,end:null}؛ هر دو باید HH:MM باشند و پایان بعد از شروع. */
+function validateTimes(startRaw, endRaw) {
+  const s = startRaw == null ? '' : String(startRaw).trim(); const e = endRaw == null ? '' : String(endRaw).trim();
+  if (!s && !e) return { start: null, end: null };
+  if (!HHMM.test(s) || !HHMM.test(e)) return { error: fail('INVALID_TIME', 'ساعت شروع و پایان هر دو لازم است و باید به‌صورت HH:MM باشد.') };
+  if (e <= s) return { error: fail('INVALID_TIME', 'ساعت پایان باید بعد از ساعت شروع باشد.') };
+  return { start: s, end: e };
+}
+
+/**
+ * PATCH /miniapp/daily-report/time  { taskId, date?, startTime?, endTime? } — ثبت/ویرایش/پاک‌کردن ساعتِ انجامِ یک تسکِ «انجام‌شده» (اختیاری).
+ * هر دو خالی ⇒ پاک می‌شود. مالکیت و تاریخ مثل updateNote.
+ */
+function updateTimes(user, { taskId, date: requestedDate, startTime, endTime, now } = {}) {
+  const settings = settingsRepository.getAll();
+  const resolved = resolveReportDate(user, { now, requestedDate }, settings);
+  if (!resolved.ok) return resolved;
+  const { date } = resolved;
+  const own = ownedLog(user, taskId, date);
+  if (!own.ok) return own;
+  if (own.log.status !== 'done') return fail('TIME_ONLY_FOR_DONE', 'ساعت انجام فقط برای تسکِ «انجام‌شده» ثبت می‌شود.');
+  const v = validateTimes(startTime, endTime);
+  if (v.error) return v.error;
+  const updated = logsRepo.setTimes(own.taskId, date, v.start, v.end);
+  const fresh = getDailyTasks(user, { now, date });
+  return { ...(fresh.ok ? fresh : {}), ok: true, taskId: own.taskId, date, startTime: updated.start_time || null, endTime: updated.end_time || null, cleared: !updated.start_time };
+}
+
 // ---------- گیت خروج (D7) ----------
 // تصمیم برای /check-out بر پایه‌ی dailyReportGateMode:
 //   enforce ⇒ اگر بعد از اعمال پاسخ‌های همین درخواست هنوز تسکِ پاسخ‌نداده مانده باشد: block (چیزی ذخیره نمی‌شود)
@@ -605,4 +634,4 @@ function commitAtomic(user, gate, fn) {
   })();
 }
 
-module.exports = { getWeekBoard, progressOf, undoAnswer, updateNote, getDailyTasks, submitDailyReport, resolveReportDate, getBackfillStatus, checkoutGate, commitAtomic, blockMessage, buildList, reportDateFor, REASON_CODES, OUT_OF_PLAN_KEY, DROP };
+module.exports = { getWeekBoard, progressOf, undoAnswer, updateNote, updateTimes, getDailyTasks, submitDailyReport, resolveReportDate, getBackfillStatus, checkoutGate, commitAtomic, blockMessage, buildList, reportDateFor, REASON_CODES, OUT_OF_PLAN_KEY, DROP };

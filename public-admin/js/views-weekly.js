@@ -163,7 +163,7 @@
       t.rescheduleTo ? AP.badge('', `منتقل به ${esc(fmt.date(t.rescheduleTo))}`) : '',
       t.dropped ? AP.badge('', 'کنارگذاشته‌شده') : '',
       t.answeredLate ? AP.badge('orange', 'پاسخ دیرهنگام') : '',
-      t.outOfPlan ? AP.badge('', 'خارج از برنامه') : '',
+      t.status === 'done' && t.startTime && t.endTime ? AP.badge('blue', `🕒 ${t.startTime}–${t.endTime}`, true) : (t.outOfPlan ? AP.badge('', 'خارج از برنامه') : ''),
     ].filter(Boolean).join('');
     const kind = taskKind(t);
     const kindPill = kind === 'daily' && t.source === 'rescheduled' ? `<span class="tk-pill tk-pill-daily">↪ منتقل‌شده به این روز</span>` : '';
