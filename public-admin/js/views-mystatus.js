@@ -119,7 +119,8 @@
       a.rescheduleTo && !a.dropped ? AP.badge('', `منتقل به ${fmt.date(a.rescheduleTo)}`) : '',
       a.dropped ? AP.badge('', 'کنارگذاشته‌شده') : '',
     ].filter(Boolean).join(' ');
-    const subs = [reason ? `علت: ${esc(reason)}` : '', a.note ? `توضیح انجام: ${esc(a.note)}` : ''].filter(Boolean).join(' · ');
+    const when = a.outOfPlan && a.scheduledStartTime && a.urgentDeadlineTime ? `ساعت <bdi>${esc(a.scheduledStartTime)}–${esc(a.urgentDeadlineTime)}</bdi>` : '';
+    const subs = [when, reason ? `علت: ${esc(reason)}` : '', a.note ? `توضیح انجام: ${esc(a.note)}` : ''].filter(Boolean).join(' · ');
     const btns = readOnly ? '' : `<div class="ms-task-actions">
       <button type="button" class="btn ghost small" data-act="undo" data-task="${esc(a.taskId)}">برداشتن تیک</button>
       ${a.status === 'done' ? `<button type="button" class="btn ghost small" data-act="note" data-task="${esc(a.taskId)}">${a.note ? 'ویرایش توضیح' : 'افزودن توضیح'}</button>` : ''}</div>`;
@@ -507,6 +508,10 @@
           body: `<form class="form" id="ms-extra-form">
             <p class="muted">کاری که امروز انجام داده‌ای ولی در برنامه نبود؛ همین لحظه «انجام‌شده» ثبت می‌شود.</p>
             <label class="field"><span>عنوان</span><input name="title" required maxlength="120" placeholder="مثلاً: پیگیری مرجوعی مشتری" /></label>
+            <div class="form-grid">
+              <label class="field"><span>ساعت شروع (اختیاری)</span><input type="time" name="startTime" /></label>
+              <label class="field"><span>ساعت پایان (اختیاری)</span><input type="time" name="endTime" /></label>
+            </div>
             <label class="field"><span>توضیح (اختیاری)</span><textarea name="description" rows="3" maxlength="500"></textarea></label>
             <div class="form-msg" role="alert"></div>
             <div class="modal-actions"><button class="btn primary" type="submit">ثبت</button><button class="btn ghost" type="button" data-cancel>انصراف</button></div>
@@ -518,7 +523,9 @@
               e.preventDefault();
               const f = AP.formData(form);
               if (!String(f.title || '').trim()) { $('.form-msg', form).textContent = 'عنوان الزامی است.'; return; }
-              const ok = await act(page, () => post('extra', { title: f.title, description: f.description || '', date: data.daily.date }), 'کار ثبت شد.', $('button[type=submit]', form), null);
+              if (!!f.startTime !== !!f.endTime) { $('.form-msg', form).textContent = 'ساعت شروع و پایان باید با هم وارد شوند.'; return; }
+              if (f.startTime && f.endTime <= f.startTime) { $('.form-msg', form).textContent = 'ساعت پایان باید بعد از شروع باشد.'; return; }
+              const ok = await act(page, () => post('extra', { title: f.title, description: f.description || '', startTime: f.startTime || '', endTime: f.endTime || '', date: data.daily.date }), 'کار ثبت شد.', $('button[type=submit]', form), null);
               if (ok) m.close();
             });
           },

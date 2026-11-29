@@ -91,7 +91,7 @@ function addTask(planId, { title, description = null, plannedDate = null, priori
   const res = db.prepare(`INSERT INTO plan_tasks (plan_id, title, description, planned_date, priority, sort_order, is_system, system_key, carried_from_task_id,
       is_urgent, assigned_by_user_id, urgent_note, urgent_deadline_time, scheduled_start_time, manager_locked, edited_by_user_id, edited_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${managerLocked ? NOW : 'NULL'})`).run(planId, title, description, plannedDate, priority, order, isSystem ? 1 : 0, systemKey, carriedFromTaskId,
-    isUrgent ? 1 : 0, isUrgent ? assignedByUserId : null, isUrgent ? urgentNote : null, isUrgent ? urgentDeadlineTime : null, isUrgent ? scheduledStartTime : null,
+    isUrgent ? 1 : 0, isUrgent ? assignedByUserId : null, isUrgent ? urgentNote : null, urgentDeadlineTime || null, scheduledStartTime || null,
     managerLocked ? 1 : 0, managerLocked ? editedByUserId : null);
   return findTask(res.lastInsertRowid);
 }

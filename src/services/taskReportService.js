@@ -182,7 +182,7 @@ function getDailyTasks(user, { now, date: forcedDate, requestedDate } = {}) {
       priority: t.priority, description: t.description || '', note: l.note || null, answeredAt: l.answered_at || null, answeredLate: !!l.answered_late,
       canUndo: systemKey !== teamReview.REVIEW_KEY, isUrgent: !!t.is_urgent, assignedByUserId: t.assigned_by_user_id || null, isSystem: !!t.is_system, systemKey,
       carryCount: carries.get(l.task_id) || 0, dropped: l.reschedule_to === DROP, selfAssigned: !!t.is_urgent && t.assigned_by_user_id === user.id,
-      managerLocked: !!t.manager_locked, urgentNote: t.urgent_note || null, urgentDeadlineTime: t.urgent_deadline_time || null, // D1: شیت جزئیات برای تسک پاسخ‌داده‌شده
+      managerLocked: !!t.manager_locked, urgentNote: t.urgent_note || null, urgentDeadlineTime: t.urgent_deadline_time || null, scheduledStartTime: t.scheduled_start_time || null, // D1: شیت جزئیات برای تسک پاسخ‌داده‌شده
     };
   }).filter(Boolean);
   const maxUrgent = Number(settings.selfUrgentMaxPerDay) || 0;
@@ -355,7 +355,13 @@ function validateExtras(input, maxExtra = MAX_EXTRA) {
     if (title.length > 120) return { error: fail('TITLE_TOO_LONG', `عنوان کار خارج از برنامه ${i + 1} حداکثر ۱۲۰ نویسه است.`) };
     const description = clean(e.description, 500);
     if (description.length > 500) return { error: fail('DESCRIPTION_TOO_LONG', `توضیح کار خارج از برنامه ${i + 1} حداکثر ۵۰۰ نویسه است.`) };
-    extras.push({ title, description: description || null });
+    const st = e.startTime ? String(e.startTime).trim() : ''; const en = e.endTime ? String(e.endTime).trim() : '';
+    if (st || en) {
+      const ok = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+      if (!ok(st) || !ok(en)) return { error: fail('INVALID_TIME', `ساعت شروع و پایان کار ${i + 1} باید هر دو و به‌صورت HH:MM باشد.`) };
+      if (en <= st) return { error: fail('INVALID_TIME', `ساعت پایان کار ${i + 1} باید بعد از شروع باشد.`) };
+    }
+    extras.push({ title, description: description || null, startTime: st || null, endTime: en || null });
   }
   return { extras };
 }
@@ -455,7 +461,7 @@ function applyReport(user, date, settings, { answers, extras }, { late = false }
   if (extras.length) {
     const plan = plansRepo.getOrCreate(user.id, calendarService.weekStartOf(date, settings.weekStartDay));
     extras.forEach((e, j) => {
-      const t = plansRepo.addTask(plan.id, { title: e.title, description: e.description, plannedDate: date, priority: 'normal', systemKey: OUT_OF_PLAN_KEY });
+      const t = plansRepo.addTask(plan.id, { title: e.title, description: e.description, plannedDate: date, priority: 'normal', systemKey: OUT_OF_PLAN_KEY, scheduledStartTime: e.startTime, urgentDeadlineTime: e.endTime });
       const text = texts[answers.length + j];
       logsRepo.upsert({ taskId: t.id, userId: user.id, logDate: date, status: 'done', encouragementText: text, answeredLate: late });
       out.push({ taskId: t.id, status: 'done', text });

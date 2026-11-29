@@ -35,6 +35,16 @@ describe('پنل: افزودن کار خارج از برنامه', () => {
     assert.equal(tr.getDailyTasks(other, {}).answered.filter((t) => t.outOfPlan).length, 0);
   });
 
+  test('ساعت شروع/پایان: ذخیره و نمایش؛ ناقص یا معکوس رد می‌شود', () => {
+    const r = svc.addExtra(emp, { title: 'جلسه‌ی ساعتی', startTime: '10:00', endTime: '11:30' });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const t = tr.getDailyTasks(emp, {}).answered.find((x) => x.title === 'جلسه‌ی ساعتی');
+    assert.equal(t.scheduledStartTime, '10:00'); assert.equal(t.urgentDeadlineTime, '11:30');
+    assert.equal(svc.addExtra(emp, { title: 'الف', startTime: '10:00' }).code, 'INVALID_TIME');
+    assert.equal(svc.addExtra(emp, { title: 'ب', startTime: '12:00', endTime: '11:00' }).code, 'INVALID_TIME');
+    assert.equal(svc.addExtra(emp, { title: 'ج', startTime: '25:00', endTime: '26:00' }).code, 'INVALID_TIME');
+  });
+
   test('مسیر API: POST /admin/me/tasks/extra با نشست کاربر؛ audit بدون عنوان', async () => {
     const router = require('../src/api/routes/admin/myTasks');
     const layer = router.stack.find((l) => l.route && l.route.path === '/admin/me/tasks/extra' && l.route.methods.post);

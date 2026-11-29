@@ -41,7 +41,7 @@ function answer(user, body) {
  */
 function addExtra(user, body) {
   const b = body && typeof body === 'object' ? body : {};
-  return taskReportService.submitDailyReport(user, { answers: [], extra: [{ title: b.title, description: b.description }] }, { requestedDate: b.date });
+  return taskReportService.submitDailyReport(user, { answers: [], extra: [{ title: b.title, description: b.description, startTime: b.startTime, endTime: b.endTime }] }, { requestedDate: b.date });
 }
 
 // تسکِ سیستمیِ «پاسخ‌داده‌شده‌ی خودِ کاربر» (برای واگرد/توضیح). پاسخ دیگران را لو نمی‌دهیم: فقط وقتی ردیف مالِ همین کاربر باشد.
