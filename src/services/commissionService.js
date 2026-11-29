@@ -252,6 +252,17 @@ function memberCommission(viewer, id, ym) {
   return u ? { name: u.full_name, userId: u.id, canSetTarget: canSetTarget(viewer, u), commission: myCommission(u, ym) } : null;
 }
 
+// کارمندی که این بیننده حق دیدن رشدش را دارد (همان اسکوپ memberCommission): { name, didar_email } یا null
+function memberForGrowth(viewer, id) {
+  if (String(id).startsWith('f:')) {
+    if (!canViewTeam(viewer)) return null;
+    const f = formerOwners().find((x) => `f:${x.key}` === String(id));
+    return f ? { name: f.name, didar_email: f.key } : null;
+  }
+  const u = visibleMembers(viewer).find((m) => m.id === Number(id));
+  return u ? { name: u.full_name, didar_email: u.didar_email } : null;
+}
+
 /** تعیین/ویرایش هدف ماهانه‌ی یک کارمند: ادمین/مالک یا مدیر مستقیمِ همان کارمند. */
 const MAX_AMOUNT = 1e12;
 const intAmount = (v) => (typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v.trim())) ? Math.round(Number(v)) : NaN);
@@ -302,4 +313,4 @@ function hasSalesAccess(viewer) {
   return !!(r && r.didar_email);
 }
 
-module.exports = { canSetTarget, setTarget, removeTarget, targetInfo, targetMonthOf, rangeOf, dealsOfMonth, hasSalesAccess, floorFor, formerOwners, visibleMembers, membersSummary, memberCommission, canViewTeam, sync, syncIfStale, myCommission, leaderboard, normalizeDeal, AMOUNT_TIERS };
+module.exports = { memberForGrowth, canSetTarget, setTarget, removeTarget, targetInfo, targetMonthOf, rangeOf, dealsOfMonth, hasSalesAccess, floorFor, formerOwners, visibleMembers, membersSummary, memberCommission, canViewTeam, sync, syncIfStale, myCommission, leaderboard, normalizeDeal, AMOUNT_TIERS };

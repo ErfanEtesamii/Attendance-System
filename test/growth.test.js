@@ -28,4 +28,14 @@ describe('رشد من (growthService)', () => {
     assert.equal(g.months.length, 6); assert.equal(g.demo, true); assert.equal(g.hasSales, true);
     assert.equal(g.summary.sales.delta, Math.round(((780 - 560) / 560) * 100)); assert.equal(g.summary.sales.isBest, true);
   });
+
+  test('memberForGrowth: ادمین همه را می‌بیند؛ کارمند عادی هیچ‌کس را', () => {
+    const cs = require('../src/services/commissionService'); const { getDb } = require('../src/db/connection');
+    const admin = F.makeUser({ role: 'admin' }); const rep = F.makeUser({ role: 'employee' }); const plain = F.makeUser({ role: 'employee' });
+    getDb().prepare('UPDATE users SET didar_email = ? WHERE id = ?').run('rep@x.com', rep.id);
+    const m = cs.memberForGrowth(admin, rep.id);
+    assert.equal(m.didar_email, 'rep@x.com');
+    assert.equal(cs.memberForGrowth(plain, rep.id), null);
+    assert.equal(cs.memberForGrowth(admin, 999999), null);
+  });
 });

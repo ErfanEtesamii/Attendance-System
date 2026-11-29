@@ -47,6 +47,12 @@ router.get('/admin/sales-team/members', requirePermission('me.read'), (req, res)
   service.syncIfStale();
   return res.json(service.membersSummary(req.adminUser, qOf(req)));
 });
+// رشد ۶ ماهه‌ی یک عضو برای ادمین/مالک/سرپرستِ فروش (اسکوپ مثل کارت پورسانتِ همان عضو)
+router.get('/admin/sales-team/members/:id/growth', requirePermission('me.read'), (req, res) => {
+  const m = service.memberForGrowth(req.adminUser, req.params.id);
+  if (!m) return res.status(404).json({ error: 'این همکار پیدا نشد یا اجازه‌ی دیدنش را ندارید.', code: 'NOT_FOUND' });
+  return res.json(growth.myGrowth({ didar_email: m.didar_email }));
+});
 router.get('/admin/sales-team/members/:id', requirePermission('me.read'), (req, res) => {
   const r = service.memberCommission(req.adminUser, req.params.id, qOf(req));
   if (!r) return res.status(404).json({ error: 'این همکار پیدا نشد یا اجازه‌ی دیدنش را ندارید.', code: 'NOT_FOUND' });

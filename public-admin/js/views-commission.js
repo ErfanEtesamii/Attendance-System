@@ -352,9 +352,9 @@
       </div>
       ${grChart(g.months, tab)}</div></section>`;
   }
-  async function mountGrowth(host, demo) {
+  async function mountGrowth(host, url = '/admin/me/growth') {
     if (!host) return;
-    let g; try { g = await AP.api(demo ? '/admin/me/growth?demo=1' : '/admin/me/growth'); } catch (_) { return; }
+    let g; try { g = await AP.api(url); } catch (_) { return; }
     if (!g || !g.hasSales) return; // بدون ایمیل دیدار داده‌ای برای نمودار نیست
     let tabId = null;
     const draw = () => {
@@ -372,7 +372,7 @@
       let data = mine && mine.commission;
       const demo = !data && AP.isOwnerMe(); if (demo) data = sampleData();
       if (!data) return { html: '<div class="view-header"><div><h2>پورسانت من</h2></div></div><div class="card"><div class="empty">پورسانت فقط برای تیم فروش است (یا ایمیل دیدار شما هنوز ثبت نشده).</div></div>', mount() {} };
-      if (demo) return { html: `<div class="cm-demo-banner">${demoTag} این صفحه فقط یک نمونه برای دیدن ظاهر است؛ داده‌ی واقعی نیست.</div>${commissionHtml(data)}<div data-growth></div>`, mount(page) { mountGrowth(page.querySelector('[data-growth]'), true); } };
+      if (demo) return { html: `<div class="cm-demo-banner">${demoTag} این صفحه فقط یک نمونه برای دیدن ظاهر است؛ داده‌ی واقعی نیست.</div>${commissionHtml(data)}<div data-growth></div>`, mount(page) { mountGrowth(page.querySelector('[data-growth]'), '/admin/me/growth?demo=1'); } };
       return {
         html: `${rangeShell(['admin', 'owner'].includes(AP.state.me.role) || !!AP.state.salesTeam, ['month', 'lastMonth', 'season'])}<div data-sales-body>${commissionHtml(data, undefined, { canSetTarget: mine.canSetTarget })}</div><div data-growth></div>`,
         mount(page) { mountGrowth(page.querySelector('[data-growth]')); if (mine.canSetTarget) bindTarget(page, { userId: mine.userId, url: (f, t) => `/admin/me/commission?${qs(f, t)}`, title: undefined }); mountRange(page, async (from, to) => { const x = await AP.api(`/admin/me/commission?${qs(from, to)}`); return x && x.commission ? commissionHtml(x.commission, undefined, { canSetTarget: x.canSetTarget }) : EMPTY_TEAM; }); },
@@ -405,8 +405,9 @@
       if (!r || !r.commission) return { html: `${back}<div class="card"><div class="empty">این همکار پیدا نشد یا اجازه‌ی دیدنش را ندارید.</div></div>`, mount() {} };
       const title = `پورسانت ${r.name}${r.isFormer ? ' (سابق)' : ''}`;
       return {
-        html: `${back}${rangeShell(true)}<div data-sales-body>${commissionHtml(r.commission, title, { canSetTarget: r.canSetTarget })}</div>`,
+        html: `${back}${rangeShell(true)}<div data-sales-body>${commissionHtml(r.commission, title, { canSetTarget: r.canSetTarget })}</div><div data-growth></div>`,
         mount(page) {
+          mountGrowth(page.querySelector('[data-growth]'), `/admin/sales-team/members/${encodeURIComponent(pid)}/growth`);
           mountRange(page, async (from, to) => { const x = await AP.api(url(from, to)); return x && x.commission ? commissionHtml(x.commission, title, { canSetTarget: x.canSetTarget }) : EMPTY_TEAM; });
           if (r.canSetTarget) bindTarget(page, { userId: r.userId, url, title });
         },
