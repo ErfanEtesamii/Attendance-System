@@ -177,8 +177,15 @@
       ${reasonText ? `<div class="reason">${esc(reasonText)}</div>` : ''}
       ${t.note ? `<div class="reason">توضیح انجام: ${esc(t.note)}</div>` : ''}
       ${selfUrgentTaskActions(t, opts)}
+      ${editReportAction(t, opts)}
       </div>
     </li>`;
+  }
+
+  // admin/owner: ویرایش ساعت/توضیحِ انجامِ تسکِ انجام‌شده‌ی کارمند (سرور دوباره مجوز/ماه بسته/مالکیت را چک می‌کند)
+  function editReportAction(t, opts) {
+    if (!(opts && opts.editReport && t.status === 'done' && t.taskId && opts.date)) return '';
+    return `<div class="tk-actions"><button type="button" class="btn ghost small" data-act="edit-report" data-task="${esc(t.taskId)}" data-date="${esc(opts.date)}" data-title="${esc(t.title)}" data-start="${esc(t.startTime || '')}" data-end="${esc(t.endTime || '')}" data-note="${esc(t.note || '')}">✎ ویرایش ساعت/توضیح</button></div>`;
   }
 
   // تسک فوریِ خودِ کاربر در «وضعیت من»: ویرایش/حذف فقط برای فوریِ خودش و تا وقتی پاسخی ندارد (سرور دوباره چک می‌کند: NOT_SELF_URGENT / HAS_ANSWERS)
@@ -240,7 +247,8 @@
 
   function weekGrid(r) {
     const isSelf = AP.state.me && r.user.id === AP.state.me.id;
-    return `<div class="week-grid">${r.days.map((d) => dayCard(d, isSelf)).join('')}</div>`;
+    const canEdit = !isSelf && AP.can('tasks.edit_report');
+    return `<div class="week-grid">${r.days.map((d) => dayCard(d, isSelf, canEdit ? { editReport: true, date: d.date } : undefined)).join('')}</div>`;
   }
 
   function kpiRow(r) {
@@ -314,6 +322,36 @@
               if (!day) { AP.toast('اطلاعات این روز یافت نشد.', true); return; }
               AP.scheduleTab.editModal({ id: userId, fullName: r.user.fullName }, day, () => AP.refresh());
             } catch (err) { AP.toast(err.message, true); }
+          }));
+          $$('[data-act="edit-report"]', page).forEach((b) => b.addEventListener('click', () => {
+            AP.modal({
+              title: `ویرایش ساعت و توضیح: ${b.dataset.title}`,
+              body: `<form class="form" id="wk-edit-report">
+                <p class="muted">ساعتی که این تسک انجام شده (اختیاری؛ هر دو را خالی بگذارید تا پاک شود). تغییر در گزارش ثبت (audit) می‌ماند.</p>
+                <div class="form-grid">
+                  <label class="field"><span>از ساعت</span><input type="time" name="startTime" value="${esc(b.dataset.start)}" /></label>
+                  <label class="field"><span>تا ساعت</span><input type="time" name="endTime" value="${esc(b.dataset.end)}" /></label>
+                </div>
+                <label class="field"><span>توضیح انجام (اختیاری)</span><textarea name="note" rows="3" maxlength="500">${esc(b.dataset.note)}</textarea></label>
+                <label class="field"><span>دلیل ویرایش (اختیاری)</span><input name="reason" maxlength="300" /></label>
+                <div class="form-msg" role="alert"></div>
+                <div class="modal-actions"><button class="btn primary" type="submit">ذخیره</button><button class="btn ghost" type="button" data-cancel>انصراف</button></div>
+              </form>`,
+              onMount(body, m) {
+                const form = $('#wk-edit-report', body);
+                $('[data-cancel]', form).addEventListener('click', () => m.close());
+                form.addEventListener('submit', async (e) => {
+                  e.preventDefault();
+                  const f = AP.formData(form);
+                  const st = f.startTime || ''; const en = f.endTime || '';
+                  const msg = $('.form-msg', form);
+                  if (!!st !== !!en) { msg.textContent = 'ساعت شروع و پایان را با هم وارد کنید (یا هر دو را خالی بگذارید).'; return; }
+                  if (st && en <= st) { msg.textContent = 'ساعت پایان باید بعد از شروع باشد.'; return; }
+                  const ok = await AP.attempt(() => AP.api(`/admin/users/${userId}/tasks/${b.dataset.task}/report`, { method: 'PATCH', body: { date: b.dataset.date, startTime: st, endTime: en, note: f.note || '', reason: f.reason || '' } }), 'ذخیره شد.', $('button[type=submit]', form));
+                  if (ok !== false && ok) { m.close(); AP.refresh(); }
+                });
+              },
+            });
           }));
           $$('[data-act="seen"]', page).forEach((b) => b.addEventListener('click', async () => {
             const res = await AP.askReason({ title: 'مشاهده‌ی گزارش روز', label: 'کامنت برای کارمند (اختیاری)', confirmText: 'ثبت «مشاهده شد»', required: false });

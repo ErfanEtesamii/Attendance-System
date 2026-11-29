@@ -634,4 +634,4 @@ function commitAtomic(user, gate, fn) {
   })();
 }
 
-module.exports = { getWeekBoard, progressOf, undoAnswer, updateNote, updateTimes, getDailyTasks, submitDailyReport, resolveReportDate, getBackfillStatus, checkoutGate, commitAtomic, blockMessage, buildList, reportDateFor, REASON_CODES, OUT_OF_PLAN_KEY, DROP };
+module.exports = { getWeekBoard, progressOf, undoAnswer, updateNote, updateTimes, validateTimes, getDailyTasks, submitDailyReport, resolveReportDate, getBackfillStatus, checkoutGate, commitAtomic, blockMessage, buildList, reportDateFor, REASON_CODES, OUT_OF_PLAN_KEY, DROP };
