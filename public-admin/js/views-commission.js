@@ -314,11 +314,12 @@
     let d = `M${pts[0][0]},${pts[0][1]}`;
     for (let i = 1; i < pts.length; i += 1) { const mx = Math.round((pts[i - 1][0] + pts[i][0]) / 2); d += ` C${mx},${pts[i - 1][1]} ${mx},${pts[i][1]} ${pts[i][0]},${pts[i][1]}`; }
     const area = `${d} L${pts[pts.length - 1][0]},${H} L${pts[0][0]},${H} Z`;
-    const grid = [0.25, 0.5, 0.75].map((f) => `<line class="gr-grid" x1="0" x2="${W}" y1="${Math.round(top + (H - top - bot) * f)}" y2="${Math.round(top + (H - top - bot) * f)}"/>`).join('');
+    const grid = [0, 0.5, 1].map((f) => { const y = Math.round(top + (H - top - bot) * f); const v = Math.round(max * (1 - f)); return `<line class="gr-grid" x1="0" x2="${W}" y1="${y}" y2="${y}"/>${f < 1 ? `<text class="gr-yl" x="6" y="${y - 6}">${grShort(tab, v)}</text>` : ''}`; }).join('');
+    const pk = vals.indexOf(max); const peak = max > 0 && pk !== n - 1 ? `<text class="gr-peak" x="${X(pk)}" y="${Y(max) - 14}" text-anchor="middle">🏆 اوج</text>` : '';
     const dots = vals.map((v, i) => `<circle class="gr-dot${i === n - 1 ? ' is-cur' : ''}" cx="${X(i)}" cy="${Y(v)}" r="${i === n - 1 ? 7 : 4.5}"><title>${esc(rows[i].label)}: ${grShort(tab, v)}${tab.id === 'sales' ? ' میلیون تومان' : ` ${tab.unit}`}</title></circle>`).join('');
     const avg = vals.reduce((t, v) => t + v, 0) / n; const ay = Y(avg); const cx = X(n - 1); const cy = Y(vals[n - 1]);
     const guide = `<line class="gr-guide" x1="${cx}" x2="${cx}" y1="${cy}" y2="${H}"/><line class="gr-avg" x1="0" x2="${W}" y1="${ay}" y2="${ay}"/><circle class="gr-halo" cx="${cx}" cy="${cy}" r="16"/>`;
-    const svg = `<svg class="gr-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="نمودار ${esc(tab.label)} در ۶ ماه اخیر"><defs><linearGradient id="grline" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="gr-l1"/><stop offset="1" class="gr-l2"/></linearGradient><linearGradient id="grfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gr-s1"/><stop offset="1" class="gr-s2"/></linearGradient></defs>${grid}<path class="gr-area" d="${area}"/>${guide}<path class="gr-line" d="${d}"/>${dots}</svg>`;
+    const svg = `<svg class="gr-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="نمودار ${esc(tab.label)} در ۶ ماه اخیر"><defs><linearGradient id="grline" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="gr-l1"/><stop offset="1" class="gr-l2"/></linearGradient><linearGradient id="grfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="gr-s1"/><stop offset="1" class="gr-s2"/></linearGradient></defs>${grid}<path class="gr-area" d="${area}"/>${guide}<path class="gr-line" pathLength="1" d="${d}"/>${dots}${peak}</svg>`;
     const axis = rows.map((r, i) => {
       const dl = i > 0 ? delta(vals[i], vals[i - 1]) : null; const cur = i === n - 1;
       const tag = dl === null ? '' : (dl === 'new' ? '<i class="gr-tag is-up">جدید</i>' : (dl === 0 ? '' : `<i class="gr-tag ${dl > 0 ? 'is-up' : 'is-down'}">${dl > 0 ? '▲' : '▼'} ${fmt.num(Math.abs(dl))}٪</i>`));
@@ -335,14 +336,19 @@
   function growthHtml(g, tabId) {
     const tabs = GR_TABS.filter((t) => !t.auto || g.hasSales);
     const tab = tabs.find((t) => t.id === tabId) || tabs[0];
-    const sm = g.summary[tab.id]; const cur = g.months[g.months.length - 1]; const bestRow = g.months.reduce((m, r) => (r[tab.field] >= m[tab.field] ? r : m), g.months[0]);
+    const sm = g.summary[tab.id]; const cur = g.months[g.months.length - 1]; const vv = g.months.map((r) => r[tab.field]); const first = vv[0]; const last = vv[vv.length - 1];
+    const tot = first > 0 ? Math.round(((last - first) / first) * 100) : null;
+    const trendRow = tot === null ? '' : `<div><em>رشد از ${esc(g.months[0].label)}</em><b class="gr-trend ${tot >= 0 ? 'is-up' : 'is-down'}">${tot >= 0 ? '▲' : '▼'} ${fmt.num(Math.abs(tot))}٪</b></div>`;
+    let jb = null; vv.forEach((v, i) => { if (i > 0 && v > vv[i - 1] && (jb === null || v - vv[i - 1] > vv[jb] - vv[jb - 1])) jb = i; });
+    const jumpRow = jb === null ? '' : `<div><em>بیشترین جهش</em><b>${esc(g.months[jb].label)}</b></div>`;
+    const bestRow = g.months.reduce((m, r) => (r[tab.field] >= m[tab.field] ? r : m), g.months[0]);
     const curTxt = tab.id === 'sales' ? `${million(sm.current)} <small>تومان</small>` : `${fmt.num(sm.current)} <small>${tab.unit}</small>`;
     return `<section class="card gr-card" data-growth-card aria-label="رشد من">
       <header class="gr-head"><div><h3>رشد من</h3><div class="sub">خودت را با ماه‌های قبلِ خودت مقایسه کن · ۶ ماه اخیر</div></div></header>
       <div class="gr-tabs" role="tablist">${tabs.map((t) => `<button type="button" role="tab" class="gr-tab${t.id === tab.id ? ' is-on' : ''}" aria-selected="${t.id === tab.id}" data-gr-tab="${t.id}">${t.label}</button>`).join('')}</div>
       <div class="gr-body"><div class="gr-stats">
         <div class="gr-now"><em>${esc(cur.label)}</em><b>${curTxt}</b>${grDelta(sm.delta)}${sm.isBest ? '<span class="gr-best">🏆 بهترین ماه ۶ ماه اخیر</span>' : ''}</div>
-        <div class="gr-mini"><div><em>میانگین ماهانه</em><b>${grFull(tab, Math.round(sm.total / g.months.length))}</b></div><div><em>بهترین ماه</em><b>${esc(bestRow.label)}</b></div><div><em>مجموع ۶ ماه</em><b>${grFull(tab, sm.total)}</b></div></div>
+        <div class="gr-mini"><div><em>میانگین ماهانه</em><b>${grFull(tab, Math.round(sm.total / g.months.length))}</b></div><div><em>بهترین ماه</em><b>${esc(bestRow.label)}</b></div><div><em>مجموع ۶ ماه</em><b>${grFull(tab, sm.total)}</b></div>${jumpRow}${trendRow}</div>
       </div>
       ${grChart(g.months, tab)}</div></section>`;
   }

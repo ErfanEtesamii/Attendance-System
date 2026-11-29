@@ -392,3 +392,16 @@
 .gr-tag.is-up { color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
 .gr-tag.is-down { color: var(--red-text); background: color-mix(in srgb, var(--red-text) 12%, transparent); }
 @media (max-width: 760px) { .gr-body { grid-template-columns: 1fr; } .gr-now b { font-size: 1.4rem; } .gr-val { font-size: 11px; } }
+
+/* جزئیات: برچسب محور، اوج، رشد کل، و انیمیشن رسم خط (با احترام به reduced-motion) */
+.gr-yl { font-size: 13px; fill: var(--hint); font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
+.gr-peak { font-size: 14px; font-weight: 800; fill: var(--brand); paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
+.gr-trend.is-up { color: var(--green); }
+.gr-trend.is-down { color: var(--red-text); }
+.gr-ax { transition: transform .15s ease; }
+.gr-ax:hover { transform: translateY(-2px); }
+@keyframes gr-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes gr-fade { from { opacity: 0; } to { opacity: 1; } }
+.gr-line { stroke-dasharray: 1; animation: gr-draw 1.1s ease-out both; }
+.gr-area, .gr-dot, .gr-halo, .gr-peak { animation: gr-fade .9s ease-out .25s both; }
+@media (prefers-reduced-motion: reduce) { .gr-line, .gr-area, .gr-dot, .gr-halo, .gr-peak { animation: none; } }
