@@ -352,41 +352,31 @@
 .gr-delta.is-down { color: var(--red-text); background: color-mix(in srgb, var(--red-text) 12%, transparent); }
 .gr-delta.is-flat { color: var(--hint); background: var(--card-2); }
 .gr-best { color: var(--brand); background: var(--brand-soft); }
-/* ستون‌ها: ۶ ستون هم‌عرض؛ در صفحه‌ی RTL ستونِ اول (جدیدترین) سمت راست می‌نشیند */
-.gr-cols { list-style: none; margin: 0; padding: var(--space-3) 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-3); }
-.gr-col { display: grid; grid-template-rows: auto 170px auto auto; justify-items: center; gap: 6px; min-width: 0; }
-.gr-val { font-size: 1.05rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.2; }
-.gr-track { width: 100%; max-width: 64px; height: 100%; display: flex; align-items: flex-end; border-bottom: 1px solid var(--border); }
-.gr-bar { display: block; width: 100%; min-height: 3px; border-radius: 10px 10px 0 0; background: color-mix(in srgb, var(--brand) 30%, transparent); transition: background .2s ease; }
-.gr-col:hover .gr-bar { background: color-mix(in srgb, var(--brand) 55%, transparent); }
-.gr-col.is-cur .gr-bar { background: linear-gradient(180deg, var(--accent-hi, var(--accent, var(--brand))), var(--brand)); }
-.gr-col.is-cur .gr-val { color: var(--brand); font-size: 1.2rem; }
-.gr-mon { font-size: var(--fs-sm); font-weight: 700; color: var(--hint); }
-.gr-col.is-cur .gr-mon { color: var(--text); font-weight: 900; }
-.gr-tag { font-style: normal; font-size: var(--fs-xs); font-weight: 800; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+/* چیدمان: خلاصه‌ی اعداد سمت راست + نمودار مساحتی سمت چپ (بدون فضای خالی) */
+.gr-body { display: grid; grid-template-columns: minmax(200px, 270px) minmax(0, 1fr); gap: var(--space-4); align-items: stretch; }
+.gr-stats { display: grid; align-content: space-between; gap: var(--space-3); padding: var(--space-3); border-radius: 16px; background: linear-gradient(160deg, var(--brand-soft), transparent); border: 1px solid color-mix(in srgb, var(--brand) 14%, var(--border)); }
+.gr-now { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.gr-mini { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px dashed var(--border); }
+.gr-mini > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+.gr-mini em { font-style: normal; font-size: var(--fs-xs); color: var(--hint); }
+.gr-mini b { font-size: var(--fs-sm); font-weight: 800; color: var(--text); }
+.gr-mini small { font-size: 10px; color: var(--hint); font-weight: 700; }
+.gr-plot { min-width: 0; display: grid; gap: var(--space-2); align-content: end; }
+.gr-svg { width: 100%; height: auto; display: block; max-height: 220px; }
+.gr-grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 4 6; }
+.gr-s1 { stop-color: var(--brand); stop-opacity: .34; }
+.gr-s2 { stop-color: var(--brand); stop-opacity: 0; }
+.gr-area { fill: url(#grfill); stroke: none; }
+.gr-line { fill: none; stroke: var(--brand); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.gr-dot { fill: var(--card); stroke: var(--brand); stroke-width: 3; }
+.gr-dot.is-cur { fill: var(--accent, var(--brand)); stroke: var(--card); stroke-width: 4; }
+.gr-axis { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-1); }
+.gr-ax { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+.gr-val { font-size: var(--fs-sm); font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.gr-mon { font-size: var(--fs-xs); font-weight: 700; color: var(--hint); }
+.gr-ax.is-cur .gr-val { color: var(--brand); }
+.gr-ax.is-cur .gr-mon { color: var(--text); font-weight: 900; }
+.gr-tag { font-style: normal; font-size: 10px; font-weight: 800; padding: 0 6px; border-radius: 999px; white-space: nowrap; }
 .gr-tag.is-up { color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
 .gr-tag.is-down { color: var(--red-text); background: color-mix(in srgb, var(--red-text) 12%, transparent); }
-.gr-tag.is-flat { color: var(--hint); background: var(--card-2); }
-.gr-unit { margin: 0; text-align: center; font-size: var(--fs-xs); color: var(--hint); }
-@media (max-width: 520px) { .gr-now b { font-size: 1.4rem; } .gr-cols { gap: var(--space-2); } .gr-col { grid-template-rows: auto 130px auto auto; } .gr-val { font-size: .85rem; } .gr-col.is-cur .gr-val { font-size: .95rem; } .gr-tag { padding: 1px 5px; font-size: 10px; } }
-.gr-h-0 { height: 0%; }
-.gr-h-1 { height: 5%; }
-.gr-h-2 { height: 10%; }
-.gr-h-3 { height: 15%; }
-.gr-h-4 { height: 20%; }
-.gr-h-5 { height: 25%; }
-.gr-h-6 { height: 30%; }
-.gr-h-7 { height: 35%; }
-.gr-h-8 { height: 40%; }
-.gr-h-9 { height: 45%; }
-.gr-h-10 { height: 50%; }
-.gr-h-11 { height: 55%; }
-.gr-h-12 { height: 60%; }
-.gr-h-13 { height: 65%; }
-.gr-h-14 { height: 70%; }
-.gr-h-15 { height: 75%; }
-.gr-h-16 { height: 80%; }
-.gr-h-17 { height: 85%; }
-.gr-h-18 { height: 90%; }
-.gr-h-19 { height: 95%; }
-.gr-h-20 { height: 100%; }
+@media (max-width: 760px) { .gr-body { grid-template-columns: 1fr; } .gr-now b { font-size: 1.4rem; } .gr-val { font-size: 11px; } }
