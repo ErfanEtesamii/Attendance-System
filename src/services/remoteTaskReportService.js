@@ -3,7 +3,7 @@
 // چرا: کارمندِ بیرون از شرکت دورکاری را بی‌دلیل ثبت/طولانی می‌کرد. حالا برای بستن نشست باید «چه کاری، چقدر طول کشید» را
 // یکی‌یکی بنویسد. مبنای اعتبارسنجی (همه سمت سرور، مستقل از بات/Mini App):
 //   • حداقل یک تسک؛ حداکثر MAX_TASKS؛ عنوان ۱ تا ۱۲۰ نویسه؛ مدت هر تسک عدد صحیحِ دقیقه (۱ تا ۱۴۴۰).
-//   • جمعِ مدت‌ها نمی‌تواند از «ساعت خالصِ دورکاری» (کل − استراحت) بیشتر باشد (تلورانس TOLERANCE دقیقه).
+//   • جمعِ مدت‌ها نمی‌تواند از «ساعت خالصِ دورکاری» (کل − استراحت) بیشتر باشد (تلورانس TOLERANCE = ۱۰ دقیقه؛ برای حد پایینِ پوشش هم همین تلورانس اعمال می‌شود).
 //   • جمعِ مدت‌ها باید دست‌کم remoteTaskCoveragePercent درصدِ ساعت خالص را پوشش دهد (۰ = بدون الزام).
 // بعد از بسته‌شدنِ نشست، هر تسک به «برنامه امروز» همان کارمند (روز کاریِ نشست) با ساعت شروع/پایان و وضعیت «انجام شد» اضافه می‌شود
 // (همان مدل تسک فوریِ شخصی: plan_tasks با is_urgent=1 و assigned_by = خودش؛ بعد از پاسخ دیگر قابل ویرایش/حذف نیست).
@@ -21,7 +21,7 @@ const remoteWork = require('./remoteWorkService');
 
 const REMOTE_TASK_KEY = 'remote_work'; // system_key تسک‌های ثبت‌شده از گزارش پایان دورکاری
 const MAX_TASKS = 20;
-const TOLERANCE = 5; // دقیقه
+const TOLERANCE = 10; // دقیقه؛ اختلاف تا ۱۰ دقیقه (هم بیشتر هم کمتر از ساعت خالص/حد پوشش) مجاز است
 const TITLE_MAX = 120;
 const fail = (status, code, error, extra = {}) => ({ ok: false, status, code, error, ...extra });
 
@@ -81,7 +81,7 @@ function validate(rawTasks, net, settings = settingsRepository.getAll()) {
     return fail(409, 'REMOTE_TASKS_OVER', `جمع زمان تسک‌ها (${faDuration(total)}) از ساعت خالص دورکاری (${faDuration(net)}) بیشتر است؛ مدت‌ها را اصلاح کنید.`, { total, net });
   }
   const need = Math.ceil((net * (Number(settings.remoteTaskCoveragePercent) || 0)) / 100);
-  if (total < need) {
+  if (total + TOLERANCE < need) {
     return fail(409, 'REMOTE_TASKS_UNDER', `جمع زمان تسک‌ها (${faDuration(total)}) کمتر از حد لازم است؛ دست‌کم ${faDuration(need)} از ${faDuration(net)} دورکاری باید با تسک توضیح داده شود.`, { total, net, need });
   }
   return { ok: true, tasks, total };

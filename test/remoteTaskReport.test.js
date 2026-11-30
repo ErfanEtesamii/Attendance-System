@@ -42,6 +42,12 @@ describe('گزارش تسک‌های پایان دورکاری', () => {
     const ok = svc.validate([{ title: 'الف', minutes: 120 }, { title: 'ب', minutes: '1:00' }], 240, cfg);
     assert.equal(ok.ok, true); assert.equal(ok.total, 180);
     assert.equal(svc.validate([{ title: 'الف', minutes: 10 }], 240, { remoteTaskCoveragePercent: 0 }).ok, true, 'پوشش ۰ = بدون الزام');
+    // تلورانس ۱۰ دقیقه: تا ۱۰ دقیقه بیشتر از ساعت خالص و تا ۱۰ دقیقه کمتر از حد پوشش مجاز است
+    assert.equal(svc.TOLERANCE, 10);
+    assert.equal(svc.validate([{ title: 'الف', minutes: 250 }], 240, cfg).ok, true, '۱۰ دقیقه بیشتر مجاز');
+    assert.equal(svc.validate([{ title: 'الف', minutes: 251 }], 240, cfg).code, 'REMOTE_TASKS_OVER');
+    assert.equal(svc.validate([{ title: 'الف', minutes: 158 }], 240, cfg).ok, true, 'حد پوشش ۱۶۸؛ ۱۰ دقیقه کمتر مجاز');
+    assert.equal(svc.validate([{ title: 'الف', minutes: 157 }], 240, cfg).code, 'REMOTE_TASKS_UNDER');
   });
 
   test('پایان با تسک: نشست بسته می‌شود، گزارش ذخیره، تسک‌ها با ساعت در برنامه امروز و «انجام‌شده»', () => {

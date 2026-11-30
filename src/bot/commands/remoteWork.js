@@ -129,7 +129,9 @@ async function handleRemoteEndText(bot, msg, sess) {
     session.update(chatId, { step: 2, data: { ...sess.data, title } });
     const rows = [QUICK.slice(0, 3), QUICK.slice(3)].map((r) => r.map((m) => button(report.faDuration(m), `rw:t:${m}`, 'primary')));
     rows.push([button('↩️ انصراف (ادامه‌ی کار)', 'rw:ec')]);
-    return bot.sendMessage(chatId, `⏱ «${title}» چقدر از وقتت را گرفت؟\nیکی از دکمه‌ها را بزن یا مدت را بنویس (مثلاً ۴۰ یا ۱:۳۰ یا ۲ ساعت).`, { reply_markup: { inline_keyboard: rows } });
+    await bot.sendMessage(chatId, `⏱ «${title}» چقدر از وقتت را گرفت؟\n\n👇 یکی از دکمه‌های آماده را بزن،\n✍️ یا همین‌جا هر عددی خواستی بنویس و بفرست؛ مثلاً ۴۰ (دقیقه) یا ۱:۳۰ یا ۲ ساعت.\n\n(اختلاف تا ۱۰ دقیقه با ساعت دورکاری اشکالی ندارد.)`, { reply_markup: { inline_keyboard: rows } });
+    // پیام کوتاهِ force_reply: کیبوردِ گوشی خودکار باز می‌شود و جای نوشتن عدد با «مثلاً ۴۰» مشخص است
+    return bot.sendMessage(chatId, '✍️ مدت دلخواه را اینجا بنویس:', { reply_markup: { force_reply: true, input_field_placeholder: 'مثلاً ۴۰ یا ۱:۳۰' } });
   }
   if (sess.step === 2) { // مدت (متنی)
     const minutes = report.parseMinutes(text);
