@@ -320,9 +320,9 @@ function disputeUserMessage(dispute, message, { reopened = false } = {}) {
 }
 
 /** firstSeenAt شروع «همین دوره‌ی» هشدار است؛ بازگشت/ادامه‌ی همان دوره اعلان دوباره نمی‌سازد. */
-function systemAlert({ key, title, detail = null, firstSeenAt }) {
+function systemAlert({ key, title, detail = null, firstSeenAt, ownerOnly = false }) {
   return guard('systemAlert', () =>
-    activeAdmins().map((a) =>
+    activeAdmins().filter((a) => !ownerOnly || a.role === 'owner').map((a) =>
       send('systemAlert', a.id, {
         type: 'system_alert',
         title: `هشدار سیستم: ${title}`,
