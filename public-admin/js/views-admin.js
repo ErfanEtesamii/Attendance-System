@@ -1269,6 +1269,49 @@
   const TABLE_LABEL = { users: 'کاربران', attendance_records: 'رکوردهای تردد', break_records: 'استراحت‌ها', leave_requests: 'مرخصی/مأموریت', holidays: 'تعطیلات', record_disputes: 'اعتراض‌ها', audit_log: 'رویدادها', settings: 'تنظیمات ذخیره‌شده' };
   const yn = (v, yes, no) => (v ? AP.badge('green', yes) : AP.badge('red', no));
 
+  // ---------- «اپ آلارم اندروید»: ارسال آلارم یک‌باره + دستگاه‌های وصل‌شده (فقط مالک؛ برای مالکِ بدون دستگاه، نمونه نشان داده می‌شود) ----------
+  const DEMO_DEVICES = [
+    { id: 0, userName: 'همکار نمونه ۱', deviceName: 'Samsung A54', lastSeenAt: null }, { id: 0, userName: 'همکار نمونه ۲', deviceName: 'Xiaomi Redmi Note 12', lastSeenAt: null },
+  ];
+  async function mountAppAlarm(host) {
+    if (!host) return;
+    const load = async () => {
+      let data; try { data = await AP.api('/admin/app-alarm'); } catch (_) { host.innerHTML = ''; return; }
+      const demo = !data.devices.length && AP.isOwnerMe();
+      const devs = demo ? DEMO_DEVICES : data.devices;
+      const bRows = data.broadcasts.length ? data.broadcasts.map((b) => `<div class="kv-row"><span><b>${esc(b.title)}</b>${b.body ? ` <span class="muted">${esc(b.body)}</span>` : ''}</span><span class="aa-row-end"><span class="ltr">${esc(fmt.date(b.date))} · ${esc(b.time)}</span><button type="button" class="btn ghost small" data-aa-cancel="${b.id}">لغو</button></span></div>`).join('') : '<div class="muted">آلارم یک‌باره‌ی برنامه‌ریزی‌شده‌ای نیست.</div>';
+      const dRows = devs.map((d) => `<div class="kv-row"><span><b>${esc(d.userName)}</b> <span class="muted ltr">${esc(d.deviceName || '—')}</span></span><span class="aa-row-end"><span class="muted">${d.lastSeenAt ? `آخرین اتصال ${esc(fmt.dateTime(d.lastSeenAt))}` : ''}</span>${demo ? '' : `<button type="button" class="btn ghost small" data-aa-revoke="${d.id}" data-name="${esc(d.userName)}">قطع دستگاه</button>`}</span></div>`).join('');
+      host.innerHTML = `<div class="card aa-card"><h3>📱 اپ آلارم اندروید</h3>
+        <div class="sub">آلارم یک‌باره برای همکارانی که همان لحظه در شرکت هستند؛ و دستگاه‌های وصل‌شده</div>
+        <form class="aa-form" id="aa-form"><input name="title" maxlength="60" placeholder="عنوان؛ مثلاً جلسه‌ی هماهنگی" aria-label="عنوان آلارم" required />
+          <input name="body" maxlength="120" placeholder="توضیح کوتاه (اختیاری)" aria-label="توضیح آلارم" />
+          <select name="dayOffset" aria-label="روز"><option value="0">امروز</option><option value="1">فردا</option><option value="2">پس‌فردا</option></select>
+          <input type="time" name="time" dir="ltr" aria-label="ساعت" required /><button class="btn primary" type="submit">ارسال آلارم</button></form>
+        <div class="form-msg" role="alert"></div>
+        <h4>آلارم‌های برنامه‌ریزی‌شده</h4><div class="kv">${bRows}</div>
+        <h4>دستگاه‌های وصل‌شده ${demo ? '<span class="aa-demo">نمونه</span>' : `<span class="muted">(${fmt.num(devs.length)})</span>`}</h4>
+        ${devs.length ? `<div class="kv">${dRows}</div>` : '<div class="muted">هنوز دستگاهی وصل نشده است.</div>'}
+        ${demo ? '<p class="muted text-xs">این بخش فقط نمونه‌ی ظاهری است؛ وقتی همکاران اپ را نصب و وارد شوند، دستگاه‌های واقعی اینجا می‌آید.</p>' : ''}</div>`;
+      const form = $('#aa-form', host); const msg = $('.form-msg', host);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); const f = AP.formData(form); msg.textContent = '';
+        const ok = await AP.attempt(() => AP.api('/admin/app-alarm/broadcasts', { method: 'POST', body: { title: f.title, body: f.body || '', dayOffset: Number(f.dayOffset), time: f.time } }), 'آلارم ثبت شد.');
+        if (ok !== false && ok) load();
+      });
+      $$('[data-aa-cancel]', host).forEach((b) => b.addEventListener('click', async () => {
+        if (!(await AP.confirmBox({ title: 'لغو آلارم', message: 'این آلارم لغو شود؟', confirmText: 'لغو آلارم', danger: true }))) return;
+        const ok = await AP.attempt(() => AP.api(`/admin/app-alarm/broadcasts/${b.dataset.aaCancel}`, { method: 'DELETE' }), 'لغو شد.');
+        if (ok !== false) load();
+      }));
+      $$('[data-aa-revoke]', host).forEach((b) => b.addEventListener('click', async () => {
+        if (!(await AP.confirmBox({ title: 'قطع دستگاه', message: `دستگاه «${b.dataset.name}» از اپ آلارم خارج شود؟ برای ورود دوباره کد تازه لازم است.`, confirmText: 'قطع دستگاه', danger: true }))) return;
+        const ok = await AP.attempt(() => AP.api(`/admin/app-alarm/devices/${b.dataset.aaRevoke}`, { method: 'DELETE' }), 'دستگاه قطع شد.');
+        if (ok !== false) load();
+      }));
+    };
+    load();
+  }
+
   AP.view('system', {
     skeleton: 'list', // شکل skeleton هنگام بارگذاری (S5-9c)
     perm: 'system.read',
@@ -1301,10 +1344,12 @@
             ${Object.entries(s.database.tables).map(([k, v]) => `<div class="kv-row"><span>${esc(TABLE_LABEL[k] || k)}</span><span>${fmt.num(v)}</span></div>`).join('')}</div></div>
           <div class="card"><h3>زمان‌بندی کارها (Cron)</h3><div class="kv">
             ${Object.entries(s.cron || {}).map(([k, v]) => `<div class="kv-row"><span class="ltr muted">${esc(k)}</span><span class="ltr">${esc(v)}</span></div>`).join('')}</div></div>
-        </div>`;
+        </div>
+        ${AP.can('system.manage') ? '<div id="aa-card" class="mt"></div>' : ''}`;
       return {
         html,
         mount(root) {
+          mountAppAlarm($('#aa-card', root));
           const btn = $('#sys-revoke-all', root);
           if (!btn) return;
           btn.addEventListener('click', async () => {

@@ -60,5 +60,6 @@ router.use(require('./ai')); // ایجنت هوش مصنوعی (فقط admin؛ �
 router.use(require('./avatar')); // عکس پروفایل (خودِ کاربر)
 router.use(require('./notifications'));
 router.use(require('./system'));
+router.use(require('./appAlarm')); // اپ آلارم اندروید: دستگاه‌ها و آلارم یک‌باره (system.manage)
 
 module.exports = router;

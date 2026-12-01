@@ -257,3 +257,12 @@
   color: var(--hint); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }
 .tk-time-edit:hover, .tk-time-edit:focus-visible { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); }
 .tk-time-edit.is-add { border-style: dashed; }
+
+/* کارت «اپ آلارم اندروید» در صفحه‌ی سیستم */
+.aa-card h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-sm); }
+.aa-form { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.aa-form input, .aa-form select { height: 38px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; }
+.aa-form input[name="title"] { flex: 1 1 200px; }
+.aa-form input[name="body"] { flex: 2 1 240px; }
+.aa-row-end { display: inline-flex; align-items: center; gap: var(--space-2); }
+.aa-demo { font-size: var(--fs-xs); font-weight: 800; color: var(--brand); background: var(--brand-soft); padding: 1px 9px; border-radius: 999px; }
