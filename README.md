@@ -11,6 +11,9 @@ Employee check-in / check-out / break tracking through a **Telegram bot** and a 
 - [Payroll and Payslips](#payroll-and-payslips)
 - [Date-Effective Settings](#date-effective-settings)
 - [Automatic Reports](#automatic-reports)
+- [Sales Commission and Growth](#sales-commission-and-growth)
+- [AI Assistant](#ai-assistant)
+- [Android Alarm App](#android-alarm-app)
 - [Tech Stack](#tech-stack)
 - [Installation and Running](#installation-and-running)
 - [Environment Variables](#environment-variables)
@@ -59,6 +62,7 @@ Employee check-in / check-out / break tracking through a **Telegram bot** and a 
 - Next-week plan written by the employee, with a priority-based check-out gate and a lock once the week starts (`PLAN_LOCKED`)
 - Daily task report (done / partial / not done, note, task carry-over and undo), the "My Day" page, and the weekly board
 - Urgent tasks (assigned by a supervisor/admin or created personally) with deadline reminders; a mandatory "review yesterday's report" task for supervisors
+- **Remote-work task report**: tasks are marked done with the exact time (quick buttons or a typed time); the end-of-session time is accepted within a 10-minute tolerance, and admins can correct a task's time (`PATCH /admin/users/:id/tasks/:taskId/report`)
 - Admins/supervisors can edit employees' next-week plans in a "notebook"-style UI, with concurrency control (`PLAN_CONFLICT`)
 - Nightly task report for supervisors/admins and task KPIs
 - Admin-configurable supervisor capability matrix (Settings → Supervisors): each supervisor capability (leave approval, record edits, urgent tasks, …) can be switched off for all supervisors; scope rules are unchanged
@@ -71,6 +75,7 @@ Employee check-in / check-out / break tracking through a **Telegram bot** and a 
 - Daily / weekly / monthly reports (Jalali calendar), CSV export (and `.xlsx` if `exceljs` is installed), print view; one consolidated "Excel exports" page in the panel
 - Scheduled Telegram delivery of the monthly report and of a **per-employee Excel zip** — see [Automatic Reports](#automatic-reports)
 - Analytics: lateness trend and comparison, rankings, attendance rate, check-in distribution, patterns; calendar; leave balances
+- Performance pages (team and per-employee, with a day drill-down and export) and a **growth chart** per sales employee (monthly sales, deals and best month; see [Sales Commission and Growth](#sales-commission-and-growth))
 - Month closing (checklist, adjustments, reopening), suspicious events (anti-fraud: same IP, device change), a non-editable Audit Log with archiving
 - Record disputes with a two-way conversation (messages, reopening up to `disputeMaxReopens`, closing)
 
@@ -78,10 +83,12 @@ Employee check-in / check-out / break tracking through a **Telegram bot** and a 
 - **Employee Mini App** (`public/`): navy/orange palette, "Today" progress ring, Jalali history grid, SVG charts, Telegram WebApp integration (BackButton, Haptic, safe-area, Telegram theme)
 - **Admin panel** (`public-admin/`): dashboard, "My Status" for all four roles, grouped settings page, responsive tables, bottom-sheet, command palette (`Ctrl/Cmd+K`), accessible charts, light/dark theme
 - **Telegram bot**: role-based "📂 Menu" (the only keyboard button)
+- Owner-only alerts: the polling-failure watchdog alert goes to the owner only (admins do not receive it)
 
 **Administration and operations**
 - Application reset (double confirmation, backup, Go-Live lock), broadcast messages, daily backup, Audit archive, database maintenance
 - A watchdog that sends Telegram alerts to admins (disk, polling, Jobs, backup) and records Job runs
+- **Android alarm app** (separate project, see [Android Alarm App](#android-alarm-app)): a synchronized break / lunch / end-of-work alarm on the phones of employees who are in the office, plus one-off alarms and device management from the panel
 
 ## Payroll and Payslips
 
@@ -117,6 +124,33 @@ On the first day of each Jalali month the `monthlyReport` job sends the previous
 | **Zip of one Excel per employee** (entry, exit, presence, total breaks, unpaid-break remainder, remote work, useful hours; a banner notes policy changes from `settings_history`) | `employeeZipEnabled`, `employeeZipRecipientIds` (e.g. `1,22`) | off |
 
 A failure for one recipient does not stop the others; the run is recorded as failed in `job_runs`. To build the zip by hand: `node scripts/export-employee-zip.js 1405 8 out.zip`.
+
+## Sales Commission and Growth
+
+The sales team's commission is calculated from **successful deals in Didar** (read-only sync of the sales pipeline; migrations 063–065).
+
+- **Calculation**: the commission percentage = the sum of a *discount table* and an *amount table* (`src/utils/commission.js`); deals without an invoice count as zero amount. A monthly target (with a reward) can be set per member.
+- **"My commission"** (every sales employee): hero card with a progress ring to the next step, the deal list, month / last month / season chips and a custom range. A sales employee sees only their own numbers.
+- **Growth chart**: 6 months of sales or successful-deal counts as an area chart with a stats panel (best month, average, total, growth since the first month). Sales employees see their own; the owner, the sales supervisor and admins see each member's chart on that member's commission card (`GET /admin/sales-team/members/:id/growth`). Only the Didar-based metric exists for now.
+- **Team status** (owner, admin, sales supervisor): leaderboard (monthly / seasonal / all time, by invoice count and amount), podium, member cards (former sales experts are included), accountant Excel export, a manual sync button.
+- The owner, when not mapped to a Didar email, sees an **owner demo** (sample data with a "sample" badge) of the commission and growth pages.
+- A congratulation message is sent on Telegram for each new deal with an invoice (`salesNotifyService`).
+- Setup: `DIDAR_API_KEY` in the server `.env` (empty = the feature is off), and the employee's Didar email in the profile (`PUT /admin/users/:id/didar-email`). Never put the key in chat or in git.
+
+## AI Assistant
+
+The panel has an admin-only assistant (a round floating button) that answers questions about the data through read-only tools (`src/services/aiAgent/`), and can *propose* actions that run only after an explicit confirmation (`POST /admin/ai/actions/:id/(confirm|cancel)`). Questions are written to the Audit Log. Providers: an OpenAI-compatible endpoint (e.g. a local model) or Anthropic; see the `AI_*` variables. A morning AI digest is optional (`AI_DIGEST_ENABLED`).
+
+## Android Alarm App
+
+An Android app (a separate Kotlin / Jetpack Compose project, **FarazAlarm**, minSdk 26, no Google services) that rings all the phones of the employees who are **currently in the office** at break, lunch and end-of-work time, like a prayer-time alarm app. It is installed locally from an APK (not published in any store).
+
+- **Login**: the employee gets the one-time 8-digit code from the bot ("🖥 Panel") and types it in the app; the server returns a long-lived Bearer token (stored hashed in `app_devices`, migration 070). Revoking a device in the panel logs it out.
+- **Schedule**: the app downloads today and the next 2 days (`GET /api/app/schedule`) — break / lunch times come from the "automatic break and lunch message" settings, the end of work from the employee's calendar day. Alarms use `AlarmManager.setAlarmClock` (exact, no special permission) and are refreshed about every 6 hours and after boot.
+- **Presence check**: at ring time the app asks `GET /api/app/presence` (attendance record with check-in, no check-out, not on an approved mission); offline, it uses the last known state.
+- **App features**: pre-alarm notice (off / 2 / 5 / 10 minutes), a separate ringtone per alarm type, "no alarms today" switch, a home-screen widget with the next alarm, full-screen ringing screen with a stop button, Vazirmatn font, light/dark theme.
+- **Panel** (System and backup → "Android alarm app", owner only, `system.manage`): send a **one-off alarm** (e.g. "meeting at 11") to employees who are present at that moment, list / cancel scheduled ones, and list / disconnect connected devices (`/admin/app-alarm*`, migration 071). The owner sees a sample device list until a real device connects.
+- iOS is not supported (no exact background alarms without the App Store).
 
 ## Tech Stack
 
@@ -192,6 +226,8 @@ The full reference is in [`PROJECT_STATUS.md`](PROJECT_STATUS.md) (section 7), a
 | `RATE_LIMIT_STORE` | `sqlite` (default, persistent) or `memory` |
 | `WATCHDOG_ENABLED` / `ALERT_THROTTLE_MINUTES` / `MONITOR_*` | Monitoring and Telegram alerts |
 | `CRON_DAILY_BACKUP` / `BACKUP_KEEP_DAILY` / `BACKUP_KEEP_MONTHLY` | Automatic backup and retention |
+| `DIDAR_API_KEY` / `DIDAR_BASE_URL` / `DIDAR_SALES_PIPELINE_ID` / `DIDAR_SYNC_TTL_SECONDS` | Sales commission data (Didar); empty key = feature off |
+| `AI_PROVIDER` / `AI_BASE_URL` / `AI_MODEL` / `AI_API_KEY` / `ANTHROPIC_API_KEY` / `AI_*` | AI assistant provider, limits and rate limit; `AI_DIGEST_ENABLED` for the morning digest |
 | `FRAUD_*` | Thresholds for suspicious-event detection |
 | `CSP_PANEL_UNSAFE_EVAL` / `HSTS_MAX_AGE_SECONDS` / `CSRF_EXTRA_ORIGINS` | Advanced web security settings |
 
@@ -201,7 +237,7 @@ Most business rules (lunch, breaks, lateness limit, remote work, plan/report gat
 
 ## Database and Migrations
 
-Database schema changes are made **only** through migrations (`src/db/migrations/`, numbered files; currently `001` to `059`):
+Database schema changes are made **only** through migrations (`src/db/migrations/`, numbered files; currently `001` to `071`):
 
 ```bash
 npm run migrate           # apply pending migrations (takes a backup first)
@@ -240,6 +276,8 @@ src/
   utils/                   workHours, jalali, csv, session, serverTime, telegramInitData, telegramLoginAuth,
                            fraudDetection, jobRunner, backupRetention ...
   scripts/                 createAdmin, seedEmployees, pushPanelButton
+  (appAlarmService.js + api/routes/appAlarm.js + admin/appAlarm.js: Android alarm app server side;
+   commissionService / growthService / didarClient: sales commission and growth; services/aiAgent/: AI assistant)
 public/                    employee Mini App (no build): app.js, planner.js, dailyReport.js, css/tokens.css (shared theme tokens)
 public-admin/              web admin panel (no build), under /admin/; views in js/views-*.js
                            "notebook" design system: css/notebook.css + js/notebook.js; demo page /admin/nb-demo.html
@@ -308,6 +346,14 @@ All routes are under `/api`. The list below is a grouped summary; the exact refe
 | `GET team-review`; `POST report-reviews` | View the team's reports (supervisor) |
 | `GET/POST dispute`, `GET dispute/:id`, `POST dispute/:id/(messages\|reopen\|close)` | Dispute and its conversation |
 
+### Android alarm app (`/app/*`, Bearer token, outside the cookie/CSRF area)
+| Route | Description |
+|---|---|
+| `POST login` | `{code, deviceName}` with the 8-digit bot code (rate-limited) ⇒ `{token, user}` |
+| `GET schedule` | Today + 2 days of alarms: `break_start/end`, `lunch_start/end`, `work_end`, `custom` (one-off) |
+| `GET presence` | `{present, serverTime}` — whether the employee is in the office now |
+| `POST logout` | Revoke this device's token |
+
 ### Admin panel (`/admin/*`)
 | Area | Routes |
 |---|---|
@@ -328,6 +374,9 @@ All routes are under `/api`. The list below is a grouped summary; the exact refe
 | Control and notifications | `GET suspicious`, `POST suspicious/:id/review`; `GET notifications`, `notifications/unread-count`; `POST notifications/read-all`, `notifications/:id/read` |
 | Holidays and settings | `GET/POST/DELETE holidays`; `GET/PATCH settings`, `GET settings/items`, `PUT settings/:key` (+ reason), `POST settings/:key/reset`; optional `effectiveFrom` (`YYYY-MM-DD`) on PATCH/PUT |
 | Payroll (`payroll.read`) | `GET payroll`, `payroll/:id`, `payroll/export`; `GET users/:id/hourly-rate` (rate + insurance deduction), `PATCH users/:id` to change them; printable page `/admin/payslip.html` |
+| Performance and sales | `GET performance/team`, `performance/employee/:id`, `performance/employee/:id/day`, `performance/export`; `GET me/commission`, `me/growth`, `sales-team/(leaderboard\|members\|members/:id\|members/:id/growth\|export)`; `PUT/DELETE sales-team/members/:id/target`; `POST commission/sync`; `GET/PUT users/:id/didar-email` |
+| AI assistant (admin) | `GET ai/status`; `POST ai/chat`; `POST ai/actions/:id/(confirm\|cancel)`; `GET ai/export/:token` |
+| Android alarm app (`system.manage`) | `GET app-alarm`; `POST app-alarm/broadcasts`; `DELETE app-alarm/broadcasts/:id`, `app-alarm/devices/:id` |
 | System (admin only) | `GET audit-log`, `audit-log/export`, `audit-actions`; `POST broadcast`; `GET system`, `system/status`, `system/backup`; reset: `GET system/reset/options`, `POST system/reset/preview`, `POST system/reset` |
 
 ## Telegram Bot and Jobs
@@ -350,7 +399,8 @@ In multi-step flows, dates are picked with an inline Jalali calendar, times with
 | Calculation and maintenance | Marking holidays/leave, closing incomplete records, daily backup, Audit archive, database maintenance |
 | Reports | Daily / weekly / monthly (Jalali month), morning digest, nightly review, nightly task report, monthly xlsx report, **monthly per-employee Excel zip** (`employeeZip.js`) |
 | Supervisors | Automatic creation of the mandatory "review yesterday's report" task (every day at 00:10, `CRON_TEAM_REVIEW_ENSURE`) |
-| Monitoring | **watchdog** (Telegram alert to admins) |
+| Break notices | `scheduledBreakNotice` — automatic Telegram message before / at break and lunch (same times the Android alarm app uses) |
+| Monitoring | **watchdog** (Telegram alert to admins; polling failures go to the owner only) |
 
 Every Job run is recorded in the `job_runs` table and shown in the panel (Admin → "System status"). The `CRON_*` expressions in `.env` (and some in the panel settings) are configurable; **the defaults assume Saturday to Wednesday — adjust them to your actual working days.**
 
@@ -384,6 +434,7 @@ Phase upgrades (additive only; no mandatory `.env` change except where noted):
 | 15 | 039 | "My Day", task completion note |
 | 16–19 | 040–042 | UI redesign, lunch / breaks / re-entry; the main change is on the front-end side |
 | Unreleased | 055–059 | Idle minutes, temporary check-out, insurance deduction (sensitive column), date-effective settings and rate/insurance history; new dependency `jszip`; new settings `employeeZipEnabled` / `employeeZipRecipientIds` (off by default) |
+| Unreleased | 060–071 | Date-effective settings for Aban, hourly leave types, payroll adjustments, Didar sales cache / targets / announcements, remote-session task times (`066`–`069`), Android alarm app devices (`070`) and one-off broadcasts (`071`) |
 
 Commands and the manual-test checklist for each phase: [`docs/DOCUMENTATION.md`](docs/DOCUMENTATION.md) (section "Phases").
 
@@ -403,7 +454,7 @@ npm run secret-scan  # search the project for tokens/keys/secrets (exit code 1 =
 npm run package      # delivery zip without .env/.ssl/data/node_modules/.git → dist/
 ```
 
-The tests are hermetic: a temporary database, fake tokens and secrets, and the real `.env` is never read. Last recorded run: 3,032 tests in 604 suites, no failures. Coverage areas:
+The tests are hermetic: a temporary database, fake tokens and secrets, and the real `.env` is never read. Last recorded run: 3,129 tests, no failures. Coverage areas:
 
 - **Core and security:** migrations, `initData` and Login Widget, session, `networkRestriction`, the role × route access matrix and route ordering, headers/CSP, cookie, CSRF, session revocation, secret checks and scanner, release packager
 - **Operations and monitoring:** Job run recording, polling heartbeat, watchdog with a mocked bot, `/api/health` and `/api/admin/system/status`
@@ -411,15 +462,17 @@ The tests are hermetic: a temporary database, fake tokens and secrets, and the r
 - **Attendance and calculation:** the `computeDay` engine, breaks and paid breaks, lunch, re-entry/segments, shifts and day-by-day schedule, lateness limit and check-in permission, remote work
 - **Leave and mission:** validation, effect on working hours, nightly confirmation, balances, approval chain
 - **Plan and tasks:** weekly plan and check-out gates (`PLAN_LOCKED`), daily report, urgent tasks, "My Day", manager view, nightly report, the supervisor's mandatory task
+- **Sales and alarm app:** commission calculator, growth series and permissions, Didar sync, alarm-app login / schedule / presence / broadcasts / device revoke
 - **Bot:** role-based menu, button pickers, typeable time input
 - **UI:** static CSS / accessibility / contrast tests, state coverage of each page (per the "UI states" table in `docs/DOCUMENTATION.md`), Jalali dates and panel regression
 
 ## Current Status and Open Items
 
-Phases 1 to 19 are complete in code and automated tests. Open items (details in [`PROJECT_STATUS.md`](PROJECT_STATUS.md)):
+Phases 1 to 19 and the later additions (sales commission and growth, AI assistant, Android alarm app API, performance pages) are complete in code and automated tests. Open items (details in [`PROJECT_STATUS.md`](PROJECT_STATUS.md)):
 
 - **Manual testing in the real environment:** the polling bot and `initData`/Login Widget on real Telegram, HTTPS/DNS-01, the NSSM/win-acme scripts, and the panel and Mini App UI in a browser/Telegram (320/390/768/1440px, both themes, RTL, screen reader, iOS/Android)
 - **Before every deployment:** `npm test && npm run smoke && npm run secret-scan` on the target system (some development environments lacked a native `better-sqlite3`)
+- **Android app**: it has been built in Android Studio but not yet field-tested on real phones (ringing in lock screen, battery optimization, widget); iOS is out of scope
 - **Official overtime rules** (cap, multiplier, rounding) have not yet been finalized with the employer
 - **Lazy-loading of panel views** has been deferred to a separate architecture phase
 - **Choosing the domain's DNS provider** so that SSL renewal can be fully automated
