@@ -145,7 +145,7 @@ The panel has an admin-only assistant (a round floating button) that answers que
 
 An Android app (a separate Kotlin / Jetpack Compose project, **FarazAlarm**, minSdk 26, no Google services) that rings all the phones of the employees who are **currently in the office** at break, lunch and end-of-work time, like a prayer-time alarm app. It is installed locally from an APK (not published in any store).
 
-- **Login**: the employee gets the one-time 8-digit code from the bot ("🖥 Panel") and types it in the app; the server returns a long-lived Bearer token (stored hashed in `app_devices`, migration 070). Revoking a device in the panel logs it out.
+- **Login**: the employee gets the one-time 8-digit code from the bot ("🖥 Panel") and types it in the app; the server returns a long-lived Bearer token (stored hashed in `app_devices`, migration 072). Revoking a device in the panel logs it out.
 - **Schedule**: the app downloads today and the next 2 days (`GET /api/app/schedule`) — break / lunch times come from the "automatic break and lunch message" settings, the end of work from the employee's calendar day. Alarms use `AlarmManager.setAlarmClock` (exact, no special permission) and are refreshed about every 6 hours and after boot.
 - **Presence check**: at ring time the app asks `GET /api/app/presence` (attendance record with check-in, no check-out, not on an approved mission); offline, it uses the last known state.
 - **App features**: pre-alarm notice (off / 2 / 5 / 10 minutes), a separate ringtone per alarm type, "no alarms today" switch, a home-screen widget with the next alarm, full-screen ringing screen with a stop button, Vazirmatn font, light/dark theme.
@@ -237,7 +237,7 @@ Most business rules (lunch, breaks, lateness limit, remote work, plan/report gat
 
 ## Database and Migrations
 
-Database schema changes are made **only** through migrations (`src/db/migrations/`, numbered files; currently `001` to `071`):
+Database schema changes are made **only** through migrations (`src/db/migrations/`, numbered files; currently `001` to `072`):
 
 ```bash
 npm run migrate           # apply pending migrations (takes a backup first)
@@ -434,7 +434,7 @@ Phase upgrades (additive only; no mandatory `.env` change except where noted):
 | 15 | 039 | "My Day", task completion note |
 | 16–19 | 040–042 | UI redesign, lunch / breaks / re-entry; the main change is on the front-end side |
 | Unreleased | 055–059 | Idle minutes, temporary check-out, insurance deduction (sensitive column), date-effective settings and rate/insurance history; new dependency `jszip`; new settings `employeeZipEnabled` / `employeeZipRecipientIds` (off by default) |
-| Unreleased | 060–071 | Date-effective settings for Aban, hourly leave types, payroll adjustments, Didar sales cache / targets / announcements, remote-session task times (`066`–`069`), Android alarm app devices (`070`) and one-off broadcasts (`071`) |
+| Unreleased | 060–072 | Date-effective settings for Aban, hourly leave types, payroll adjustments, Didar sales cache / targets / announcements, remote-session task times (`066`–`069`), Android alarm app one-off broadcasts (`071`) and devices (`072`) |
 
 Commands and the manual-test checklist for each phase: [`docs/DOCUMENTATION.md`](docs/DOCUMENTATION.md) (section "Phases").
 

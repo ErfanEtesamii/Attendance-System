@@ -104,7 +104,9 @@ describe('migration ۰۳۶/۰۳۷ — ارتقا و idempotent (R1-ج)', () => {
 
   test('شماره‌گذاری: migrationها پیوسته‌اند و ۰۳۶، ۰۳۷ و ۰۳۸ پشت‌سرهم‌اند، با کلید خارجی روشن', () => {
     const list = loadMigrations(MIGRATIONS_DIR);
-    assert.deepEqual(list.map((m) => m.id), list.map((_, i) => i + 1), 'شماره‌ها بدون جا افتادگی');
+    // شماره‌ی ۷۰ عمداً خالی است (روی سرور واقعی migration ۷۱ پیش از ۷۰ اعمال شد؛ migration دستگاه‌های اپ آلارم به ۷۲ رفت)
+    const expected = list.map((_, i) => (i + 1 >= 70 ? i + 2 : i + 1));
+    assert.deepEqual(list.map((m) => m.id), expected, 'شماره‌ها بدون جا افتادگی (جز ۷۰ که خالی است)');
     const i36 = list.findIndex((m) => m.name === '036_remote_work_sessions');
     assert.ok(i36 >= 0 && list[i36 + 1] && list[i36 + 1].name === '037_remote_work_breaks');
     assert.equal(list[i36].foreignKeys, true);
