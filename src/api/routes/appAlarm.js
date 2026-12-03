@@ -2,6 +2,8 @@
 const express = require('express');
 const service = require('../../services/appAlarmService');
 const config = require('../../config');
+const tasks = require('../../services/appTasksService');
+const { statusOfReportError } = require('../../utils/reportErrors');
 const avatarService = require('../../services/avatarService');
 const { failedLoginLimiter } = require('../../middleware/rateLimiter');
 
@@ -43,9 +45,13 @@ function requireDevice(req, res, next) {
 }
 
 router.get('/app/schedule', requireDevice, (req, res) => res.json({
-  user: { name: req.appUser.full_name, canRing: service.canRing(req.appUser), hasAvatar: service.avatarOf(req.appUser) },
+  user: { name: req.appUser.full_name, canRing: service.canRing(req.appUser), hasAvatar: service.avatarOf(req.appUser), isOwner: req.appUser.role === 'owner' },
   ...service.schedule(req.appUser),
 }));
+router.get('/app/tasks', requireDevice, (req, res) => res.json(tasks.today(req.appUser)));
+const taskReply = (res, r) => (r.ok ? res.json({ ok: true }) : res.status(statusOfReportError(r.code)).json({ error: r.error, code: r.code }));
+router.post('/app/tasks/done', requireDevice, (req, res) => taskReply(res, tasks.answerDone(req.appUser, Number(req.body && req.body.taskId))));
+router.post('/app/tasks/undo', requireDevice, (req, res) => taskReply(res, tasks.undo(req.appUser, Number(req.body && req.body.taskId))));
 router.get('/app/avatar', requireDevice, (req, res) => avatarService.send(res, req.appUser.id));
 
 // زنگ فوری (فقط مالک/ادمین) و دریافت آن (long-poll؛ حداکثر ۲۵ ثانیه نگه می‌دارد)

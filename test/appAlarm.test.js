@@ -62,6 +62,15 @@ describe('اپ آلارم اندروید (appAlarmService)', () => {
     assert.ok(svc.presence(emp).checkInAt, 'ساعت ورود برای اپ برمی‌گردد');
   });
 
+  test('تسک‌های اپ: مالکِ بدون تسک نمونه‌ی ظاهری می‌گیرد؛ کارمند بدون تسک خالی (بدون نمونه)', () => {
+    const tasks = require('../src/services/appTasksService');
+    const owner = F.makeUser({ role: 'owner' }); const emp = F.makeUser({ role: 'employee' });
+    const o = tasks.today(owner);
+    assert.equal(o.demo, true); assert.ok(o.open.length >= 3 && o.done.length >= 1); assert.ok(o.open.every((t) => t.id < 0));
+    const e = tasks.today(emp);
+    assert.equal(e.demo, false); assert.deepEqual(e.open, []);
+  });
+
   test('schedule: ۳ روز با ساختار درست؛ eventsOfDay رویدادهای تنظیمات را به ترتیب ساعت می‌دهد', () => {
     const r = svc.schedule(user, { now: new Date('2026-05-02T08:00:00Z') });
     assert.equal(r.days.length, 3); assert.ok(r.timezone); assert.match(r.days[0].date, /^\d{4}-\d{2}-\d{2}$/);
