@@ -108,7 +108,7 @@ function onAudit(userId, action) {
 }
 
 const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-const KEYBOARD = { reply_markup: { keyboard: [[{ text: '📋 گزارش امروز' }], [{ text: '🔔 فعال‌سازی گزارش‌ها' }, { text: '❓ راهنما' }]], resize_keyboard: true, is_persistent: true } };
+const KEYBOARD = { reply_markup: { keyboard: [[{ text: '📋 گزارش امروز' }]], resize_keyboard: true, is_persistent: true } };
 
 async function viewer(msg) {
   const user = usersRepository.findByTelegramId(String(msg.from.id));
@@ -159,9 +159,9 @@ function start() {
   const TelegramBot = require('node-telegram-bot-api');
   bot = new TelegramBot(config.reportBotToken, { polling: true });
   const safe = (fn) => (msg) => { fn(msg).catch((e) => console.error('[reportBot]', e.message)); };
-  bot.onText(/^(\/start|🔔 فعال‌سازی گزارش‌ها)/, safe(handleStart));
+  bot.onText(/^\/start/, safe(handleStart));
   bot.onText(/^(\/today|📋 گزارش امروز)/, safe(handleToday));
-  bot.onText(/^(\/help|❓ راهنما)/, safe(handleHelp));
+  bot.onText(/^\/help/, safe(handleHelp));
   decorate();
   bot.on('polling_error', (e) => console.error('[reportBot] polling_error:', e && e.message));
   console.log('[reportBot] بات گزارش روزانه راه‌اندازی شد.');
