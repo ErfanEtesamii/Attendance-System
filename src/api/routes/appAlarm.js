@@ -1,6 +1,7 @@
 // مسیرهای اپ آلارم اندروید (/api/app/*): احراز هویت Bearer (نه کوکی)؛ بنابراین مشمول CSRF پنل نیست.
 const express = require('express');
 const service = require('../../services/appAlarmService');
+const config = require('../../config');
 const { failedLoginLimiter } = require('../../middleware/rateLimiter');
 
 const router = express.Router();
@@ -14,6 +15,22 @@ router.post('/app/login', (req, res) => {
     return res.status(401).json({ error: 'کد نامعتبر یا منقضی شده است. در بات «🖥 پنل» را بزنید و کد تازه بگیرید.', code: 'INVALID_CODE' });
   }
   return res.json(r);
+});
+
+// ورود بدون کد: شروع جفت‌سازی ⇒ لینک بات؛ سپس اپ وضعیت را poll می‌کند.
+router.post('/app/pair/start', (req, res) => {
+  const bot = String(config.telegramBotUsername || '').replace(/^@/, '');
+  if (!bot) return res.status(503).json({ error: 'یوزرنیم بات روی سرور تنظیم نشده است؛ با کد ورود کنید.', code: 'NO_BOT' });
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const r = service.startPair(b.deviceName);
+  if (!r) return res.status(429).json({ error: 'درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'BUSY' });
+  return res.json({ ...r, link: `https://t.me/${bot}?start=app_${r.pairId}`, bot });
+});
+
+router.get('/app/pair/status', (req, res) => {
+  const id = String(req.query.id || '');
+  if (!/^[A-Za-z0-9_-]{10,64}$/.test(id)) return res.status(400).json({ status: 'expired' });
+  return res.json(service.pairStatus(id));
 });
 
 function requireDevice(req, res, next) {

@@ -145,7 +145,8 @@ The panel has an admin-only assistant (a round floating button) that answers que
 
 An Android app (a separate Kotlin / Jetpack Compose project, **FarazAlarm**, minSdk 26, no Google services) that rings all the phones of the employees who are **currently in the office** at break, lunch and end-of-work time, like a prayer-time alarm app. It is installed locally from an APK (not published in any store).
 
-- **Login**: the employee gets the one-time 8-digit code from the bot ("🖥 Panel") and types it in the app; the server returns a long-lived Bearer token (stored hashed in `app_devices`, migration 072). Revoking a device in the panel logs it out.
+- **Login (no code)**: the app's "Login with Telegram" button calls `POST /api/app/pair/start`, opens the bot link (`?start=app_<id>`), the employee presses Start, the bot approves the pairing and the app (polling `GET /api/app/pair/status`) logs in automatically. Pairings live in memory for 5 minutes; requires `TELEGRAM_BOT_USERNAME`.
+- **Login (code, fallback)**: the employee gets the one-time 8-digit code from the bot ("🖥 Panel") and types it in the app; the server returns a long-lived Bearer token (stored hashed in `app_devices`, migration 072). Revoking a device in the panel logs it out.
 - **Schedule**: the app downloads today and the next 2 days (`GET /api/app/schedule`) — break / lunch times come from the "automatic break and lunch message" settings, the end of work from the employee's calendar day. Alarms use `AlarmManager.setAlarmClock` (exact, no special permission) and are refreshed about every 6 hours and after boot.
 - **Presence check**: at ring time the app asks `GET /api/app/presence` (attendance record with check-in, no check-out, not on an approved mission); offline, it uses the last known state.
 - **App features**: pre-alarm notice (off / 2 / 5 / 10 minutes), a separate ringtone per alarm type, "no alarms today" switch, a home-screen widget with the next alarm, full-screen ringing screen with a stop button, Vazirmatn font, light/dark theme.
@@ -349,6 +350,8 @@ All routes are under `/api`. The list below is a grouped summary; the exact refe
 ### Android alarm app (`/app/*`, Bearer token, outside the cookie/CSRF area)
 | Route | Description |
 |---|---|
+| `POST pair/start` | `{deviceName}` ⇒ `{pairId, link, expiresIn}` (Telegram deep link; 503 if no bot username) |
+| `GET pair/status?id=` | `pending` / `approved {token,user}` (one-time) / `expired` |
 | `POST login` | `{code, deviceName}` with the 8-digit bot code (rate-limited) ⇒ `{token, user}` |
 | `GET schedule` | Today + 2 days of alarms: `break_start/end`, `lunch_start/end`, `work_end`, `custom` (one-off) |
 | `GET presence` | `{present, serverTime}` — whether the employee is in the office now |

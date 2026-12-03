@@ -1,6 +1,7 @@
 const { getRegisteredUser, notRegisteredMessage } = require('../auth');
 const { persistentKeyboard } = require('../panelLinks');
 const { sendMenu } = require('../menu/menuRouter');
+const appAlarmService = require('../../services/appAlarmService');
 
 async function handleStart(bot, msg) {
   const chatId = msg.chat.id;
@@ -10,6 +11,16 @@ async function handleStart(bot, msg) {
     await bot.sendMessage(chatId, `به ربات حضور و غیاب فرازهنر خوش آمدید.\n\n${notRegisteredMessage(msg.from.id)}`, {
       parse_mode: 'Markdown',
     });
+    return;
+  }
+
+  // ورود اپ آلارم: پارامتر start با پیشوند app_ (لینکی که اپ باز می‌کند)
+  const pair = /^\S+\s+app_([A-Za-z0-9_-]{10,64})\s*$/.exec(String(msg.text || ''));
+  if (pair) {
+    const ok = appAlarmService.approvePair(pair[1], msg.from.id);
+    await bot.sendMessage(chatId, ok
+      ? `✅ اپ آلارم به حساب شما وصل شد، ${user.full_name}.\nحالا به اپ برگردید؛ خودکار وارد می‌شود.`
+      : '⌛ این درخواست ورود منقضی شده است. در اپ دوباره «ورود با تلگرام» را بزنید.');
     return;
   }
 

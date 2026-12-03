@@ -27,6 +27,22 @@ describe('اپ آلارم اندروید (appAlarmService)', () => {
     assert.equal(svc.authenticate(r.token), null, 'بعد از خروج باطل است');
   });
 
+  test('ورود بدون کد: start ⇒ pending ⇒ تأیید بات ⇒ approved (یک‌بارمصرف)، منقضی و نامعتبر', () => {
+    const t0 = Date.now();
+    const p = svc.startPair('Pixel', { now: t0 });
+    assert.ok(p && p.pairId && p.expiresIn === 300);
+    assert.deepEqual(svc.pairStatus(p.pairId, { now: t0 }), { status: 'pending' });
+    assert.equal(svc.approvePair(p.pairId, '999000111', { now: t0 }), false, 'تلگرام ناشناس تأیید نمی‌شود');
+    assert.equal(svc.approvePair('nope-nope-nope', user.telegram_user_id, { now: t0 }), false);
+    assert.equal(svc.approvePair(p.pairId, user.telegram_user_id, { now: t0 }), true);
+    const st = svc.pairStatus(p.pairId, { now: t0 });
+    assert.equal(st.status, 'approved'); assert.equal(st.user.id, user.id);
+    assert.equal(svc.authenticate(st.token).user.id, user.id);
+    assert.deepEqual(svc.pairStatus(p.pairId, { now: t0 }), { status: 'expired' }, 'نتیجه فقط یک‌بار تحویل می‌شود');
+    const q = svc.startPair('x', { now: t0 });
+    assert.deepEqual(svc.pairStatus(q.pairId, { now: t0 + 301000 }), { status: 'expired' });
+  });
+
   test('schedule: ۳ روز با ساختار درست؛ eventsOfDay رویدادهای تنظیمات را به ترتیب ساعت می‌دهد', () => {
     const r = svc.schedule(user, { now: new Date('2026-05-02T08:00:00Z') });
     assert.equal(r.days.length, 3); assert.ok(r.timezone); assert.match(r.days[0].date, /^\d{4}-\d{2}-\d{2}$/);

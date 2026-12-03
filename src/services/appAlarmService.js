@@ -26,15 +26,56 @@ const TEXT = {
   work_end: () => ({ title: 'پایان کار', body: 'خسته نباشید! یادتان نرود خروج را ثبت کنید' }),
 };
 
+function issueToken(user, deviceName) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  getDb().prepare('INSERT INTO app_devices (user_id, token_hash, device_name, last_seen_at) VALUES (?, ?, ?, datetime(\'now\'))')
+    .run(user.id, sha(token), String(deviceName || '').slice(0, 60) || null);
+  return token;
+}
+
 /** ورود با کد ۸ رقمی بات ⇒ توکن دستگاه؛ نامعتبر ⇒ null. */
 function login(code, deviceName) {
   const userId = consumeCode(code);
   const user = userId ? usersRepository.findById(userId) : null;
   if (!usable(user)) return null;
-  const token = crypto.randomBytes(32).toString('base64url');
-  getDb().prepare('INSERT INTO app_devices (user_id, token_hash, device_name, last_seen_at) VALUES (?, ?, ?, datetime(\'now\'))')
-    .run(user.id, sha(token), String(deviceName || '').slice(0, 60) || null);
-  return { token, user: { id: user.id, name: user.full_name } };
+  return { token: issueToken(user, deviceName), user: { id: user.id, name: user.full_name } };
+}
+
+// ورود بدون کد: اپ یک «درخواست جفت‌سازی» می‌سازد، لینک t.me را باز می‌کند، بات با /start app_<id> تأیید می‌کند و اپ نتیجه را می‌گیرد.
+// فقط در حافظه (۵ دقیقه)؛ با ری‌استارت سرور پاک می‌شود و کاربر دوباره تلاش می‌کند.
+const PAIR_TTL_MS = 5 * 60 * 1000;
+const PAIR_MAX = 500;
+const pairs = new Map();
+const prunePairs = (now) => { for (const [k, p] of pairs) if (now - p.at > PAIR_TTL_MS) pairs.delete(k); };
+
+function startPair(deviceName, { now = Date.now() } = {}) {
+  prunePairs(now);
+  if (pairs.size >= PAIR_MAX) return null;
+  const id = crypto.randomBytes(18).toString('base64url');
+  pairs.set(id, { at: now, deviceName: String(deviceName || '').slice(0, 60) });
+  return { pairId: id, expiresIn: PAIR_TTL_MS / 1000 };
+}
+
+/** تأیید از سمت بات؛ true وقتی درخواست معتبر بود. */
+function approvePair(id, telegramUserId, { now = Date.now() } = {}) {
+  prunePairs(now);
+  const p = pairs.get(String(id));
+  if (!p || p.token) return false;
+  const user = usersRepository.findByTelegramId(String(telegramUserId));
+  if (!usable(user)) return false;
+  p.token = issueToken(user, p.deviceName);
+  p.user = { id: user.id, name: user.full_name };
+  return true;
+}
+
+/** وضعیت برای اپ: pending | approved (یک‌بار مصرف) | expired. */
+function pairStatus(id, { now = Date.now() } = {}) {
+  prunePairs(now);
+  const p = pairs.get(String(id));
+  if (!p) return { status: 'expired' };
+  if (!p.token) return { status: 'pending' };
+  pairs.delete(String(id));
+  return { status: 'approved', token: p.token, user: p.user };
 }
 
 /** توکن Bearer ⇒ کاربر فعال یا null (last_seen به‌روز می‌شود). */
@@ -128,4 +169,4 @@ function presence(user, { now = new Date() } = {}) {
   return { present, serverTime: now.toISOString() };
 }
 
-module.exports = { login, authenticate, logout, schedule, presence, eventsOfDay, createBroadcast, listBroadcasts, cancelBroadcast, listDevices, revokeDevice };
+module.exports = { login, startPair, approvePair, pairStatus, authenticate, logout, schedule, presence, eventsOfDay, createBroadcast, listBroadcasts, cancelBroadcast, listDevices, revokeDevice };
