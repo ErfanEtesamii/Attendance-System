@@ -107,20 +107,62 @@ function onAudit(userId, action) {
   setImmediate(() => { try { sync(userId); } catch (_) { /* اختیاری */ } });
 }
 
-async function handleStart(msg) {
+const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const KEYBOARD = { reply_markup: { keyboard: [[{ text: '📋 گزارش امروز' }], [{ text: '🔔 فعال‌سازی گزارش‌ها' }, { text: '❓ راهنما' }]], resize_keyboard: true, is_persistent: true } };
+
+async function viewer(msg) {
   const user = usersRepository.findByTelegramId(String(msg.from.id));
   if (!user || !user.is_active || !VIEWER_ROLES.includes(user.role)) {
-    return bot.sendMessage(msg.chat.id, 'این بات فقط برای مالک و ادمین‌های سیستم حضور و غیاب است.');
+    await bot.sendMessage(msg.chat.id, '🔒 این بات فقط برای مالک و ادمین‌های سیستم حضور و غیاب است.');
+    return null;
   }
+  return user;
+}
+
+async function handleStart(msg) {
+  const user = await viewer(msg); if (!user) return null;
   getDb().prepare('INSERT OR REPLACE INTO report_bot_chats (telegram_id, user_id) VALUES (?, ?)').run(String(msg.from.id), user.id);
-  return bot.sendMessage(msg.chat.id, `✅ ثبت شد، ${user.full_name}.\nاز این به بعد با ورود هر همکار یک «گزارش روزانه» اینجا می‌آید و بعد از خروج‌اش خودکار تکمیل می‌شود.`);
+  try { await bot.sendPhoto(msg.chat.id, require('path').join(__dirname, '../assets/report-bot-logo.png')); } catch (_) { /* لوگو اختیاری */ }
+  return bot.sendMessage(msg.chat.id,
+    `🌿 <b>سلام ${esc(user.full_name)}، خوش آمدید</b>\n\n✅ از همین حالا گزارش روزانه‌ی همکاران اینجا می‌رسد:\n• 🟢 با هر ورود، یک گزارش تازه\n• ✏️ بعد از خروج، همان پیام با ساعت خروج و «مفید» کامل می‌شود\n\nبرای دیدن وضعیت امروز دکمه‌ی «📋 گزارش امروز» را بزنید.`,
+    { parse_mode: 'HTML', ...KEYBOARD });
+}
+
+async function handleHelp(msg) {
+  if (!(await viewer(msg))) return null;
+  return bot.sendMessage(msg.chat.id, '<b>📖 راهنما</b>\n\n• 📋 گزارش امروز (/today) — وضعیت امروز همکاران\n• 🔔 فعال‌سازی گزارش‌ها (/start) — دریافت گزارش‌ها\n• ❓ راهنما (/help)\n\nپیام‌های گزارش خودکار ارسال و ویرایش می‌شوند؛ کاری لازم نیست.', { parse_mode: 'HTML', ...KEYBOARD });
+}
+
+async function handleToday(msg) {
+  if (!(await viewer(msg))) return null;
+  const tz = settingsRepository.getAll().timezone;
+  const rows = attendanceRepository.listAllToday().filter((r) => r.check_in_time);
+  if (!rows.length) return bot.sendMessage(msg.chat.id, '📭 امروز هنوز ورودی ثبت نشده است.', KEYBOARD);
+  const lines = rows.map((r) => {
+    const u = usersRepository.findById(r.user_id);
+    const out = r.check_out_time ? (r.temp_exit ? '🟡 خروج موقت' : `🔴 خروج ${clock(r.check_out_time, tz)}`) : '🟢 حاضر';
+    return `• ${esc(u ? u.full_name : '—')} — ورود ${clock(r.check_in_time, tz)} — ${out}`;
+  });
+  return bot.sendMessage(msg.chat.id, `<b>📋 وضعیت امروز</b> (${rows.length} نفر)\n\n${lines.join('\n')}`, { parse_mode: 'HTML', ...KEYBOARD });
+}
+
+async function decorate() {
+  try {
+    await bot.setMyCommands([{ command: 'start', description: 'فعال‌سازی گزارش‌ها' }, { command: 'today', description: 'وضعیت امروز همکاران' }, { command: 'help', description: 'راهنما' }]);
+    await bot.setMyShortDescription({ short_description: 'گزارش روزانه‌ی ورود و خروج همکاران فرازهنر' });
+    await bot.setMyDescription({ description: '📋 گزارش روزانه‌ی ورود و خروج همکاران\n\nبا هر ورود یک گزارش می‌رسد و بعد از خروج خودکار کامل می‌شود.\nویژه‌ی مالک و ادمین‌ها — برای شروع Start را بزنید.' });
+  } catch (e) { console.error('[reportBot] تنظیم ظاهر بات:', e.message); }
 }
 
 function start() {
   if (!enabled()) return null;
   const TelegramBot = require('node-telegram-bot-api');
   bot = new TelegramBot(config.reportBotToken, { polling: true });
-  bot.onText(/^\/start/, (msg) => { handleStart(msg).catch((e) => console.error('[reportBot] start:', e.message)); });
+  const safe = (fn) => (msg) => { fn(msg).catch((e) => console.error('[reportBot]', e.message)); };
+  bot.onText(/^(\/start|🔔 فعال‌سازی گزارش‌ها)/, safe(handleStart));
+  bot.onText(/^(\/today|📋 گزارش امروز)/, safe(handleToday));
+  bot.onText(/^(\/help|❓ راهنما)/, safe(handleHelp));
+  decorate();
   bot.on('polling_error', (e) => console.error('[reportBot] polling_error:', e && e.message));
   console.log('[reportBot] بات گزارش روزانه راه‌اندازی شد.');
   return bot;
