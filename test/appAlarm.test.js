@@ -43,6 +43,25 @@ describe('اپ آلارم اندروید (appAlarmService)', () => {
     assert.deepEqual(svc.pairStatus(q.pairId, { now: t0 + 301000 }), { status: 'expired' });
   });
 
+  test('زنگ فوری: فقط مالک/ادمین؛ فقط برای حاضرها؛ فرستنده و زنگ قدیمی حذف؛ since نامعتبر ⇒ فقط last', () => {
+    const admin = F.makeUser({ role: 'admin' });
+    const emp = F.makeUser({ role: 'employee' });
+    assert.equal(svc.canRing(emp), false); assert.equal(svc.canRing(admin), true);
+    assert.equal(svc.ring(emp, { title: 'x' }).status, 403);
+    const base = svc.pollRings(emp, NaN);
+    assert.deepEqual(base.rings, []);
+    const r = svc.ring(admin, { title: 'جلسه‌ی فوری', body: 'همه بیایید' });
+    assert.ok(r.ok && r.id > base.last - 1);
+    assert.equal(svc.ring(admin, { title: 'دوباره' }).code, 'TOO_SOON');
+    assert.equal(svc.pollRings(emp, base.last).rings.length, 0, 'کارمند حاضر نیست ⇒ زنگ نمی‌خورد');
+    assert.equal(svc.pollRings(admin, base.last).rings.length, 0, 'فرستنده زنگ نمی‌خورد');
+    att.recordCheckIn(emp.id, '1.1.1.1');
+    const got = svc.pollRings(emp, base.last);
+    assert.equal(got.rings.length, 1); assert.equal(got.rings[0].title, 'جلسه‌ی فوری');
+    assert.equal(svc.pollRings(emp, got.last).rings.length, 0, 'تکراری نمی‌آید');
+    assert.ok(svc.presence(emp).checkInAt, 'ساعت ورود برای اپ برمی‌گردد');
+  });
+
   test('schedule: ۳ روز با ساختار درست؛ eventsOfDay رویدادهای تنظیمات را به ترتیب ساعت می‌دهد', () => {
     const r = svc.schedule(user, { now: new Date('2026-05-02T08:00:00Z') });
     assert.equal(r.days.length, 3); assert.ok(r.timezone); assert.match(r.days[0].date, /^\d{4}-\d{2}-\d{2}$/);

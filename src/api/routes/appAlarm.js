@@ -2,6 +2,7 @@
 const express = require('express');
 const service = require('../../services/appAlarmService');
 const config = require('../../config');
+const avatarService = require('../../services/avatarService');
 const { failedLoginLimiter } = require('../../middleware/rateLimiter');
 
 const router = express.Router();
@@ -41,7 +42,32 @@ function requireDevice(req, res, next) {
   return next();
 }
 
-router.get('/app/schedule', requireDevice, (req, res) => res.json({ user: { name: req.appUser.full_name }, ...service.schedule(req.appUser) }));
+router.get('/app/schedule', requireDevice, (req, res) => res.json({
+  user: { name: req.appUser.full_name, canRing: service.canRing(req.appUser), hasAvatar: service.avatarOf(req.appUser) },
+  ...service.schedule(req.appUser),
+}));
+router.get('/app/avatar', requireDevice, (req, res) => avatarService.send(res, req.appUser.id));
+
+// زنگ فوری (فقط مالک/ادمین) و دریافت آن (long-poll؛ حداکثر ۲۵ ثانیه نگه می‌دارد)
+router.post('/app/ring', requireDevice, (req, res) => {
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const r = service.ring(req.appUser, { title: b.title, body: b.body }, { ip: req.ip });
+  return r.ok ? res.json(r) : res.status(r.status).json({ error: r.error, code: r.code });
+});
+router.get('/app/rings', requireDevice, (req, res) => {
+  const since = parseInt(req.query.since, 10);
+  const wait = Math.min(Math.max(parseInt(req.query.wait, 10) || 0, 0), 25);
+  const started = Date.now();
+  let gone = false;
+  res.on('close', () => { gone = true; });
+  const tick = () => {
+    if (gone) return;
+    const r = service.pollRings(req.appUser, since);
+    if (r.rings.length || Date.now() - started >= wait * 1000) return res.json(r);
+    return setTimeout(tick, 1000);
+  };
+  tick();
+});
 router.get('/app/presence', requireDevice, (req, res) => res.json(service.presence(req.appUser)));
 router.post('/app/logout', requireDevice, (req, res) => { service.logout(req.appDeviceId); res.json({ ok: true }); });
 

@@ -12,6 +12,7 @@ const { eventsFrom } = require('../bot/scheduler/scheduledBreakNotice');
 const { consumeCode } = require('../utils/panelLoginCodes');
 const { formatDate } = require('../utils/time');
 const { addDays } = require('../utils/shiftDay');
+const avatarService = require('./avatarService');
 const { ROLES } = require('../middleware/permissions');
 
 const sha = (v) => crypto.createHash('sha256').update(String(v)).digest('hex');
@@ -166,7 +167,49 @@ function presence(user, { now = new Date() } = {}) {
   const date = formatDate(now, settings.timezone);
   const rec = attendanceRepository.listByUserAndRange(user.id, date, date)[0];
   const present = !!rec && !!rec.check_in_time && !rec.check_out_time && !leaveRepository.hasApprovedMissionOnDate(user.id, date);
-  return { present, serverTime: now.toISOString() };
+  return { present, checkInAt: rec && rec.check_in_time ? rec.check_in_time : null, serverTime: now.toISOString() };
 }
 
-module.exports = { login, startPair, approvePair, pairStatus, authenticate, logout, schedule, presence, eventsOfDay, createBroadcast, listBroadcasts, cancelBroadcast, listDevices, revokeDevice };
+
+// ---------- زنگ فوری ----------
+const canRing = (user) => !!user && (user.role === 'owner' || user.role === 'admin');
+const RING_TTL = "-3 minutes";
+
+function presentRecipients(exceptUserId) {
+  const ids = getDb().prepare('SELECT DISTINCT user_id FROM app_devices WHERE revoked_at IS NULL').all().map((r) => r.user_id);
+  let n = 0;
+  for (const id of ids) {
+    if (id === exceptUserId) continue;
+    const u = usersRepository.findById(id);
+    if (usable(u) && presence(u).present) n += 1;
+  }
+  return n;
+}
+
+function ring(actor, { title, body } = {}, { ip = null } = {}) {
+  if (!canRing(actor)) return { ok: false, status: 403, code: 'FORBIDDEN', error: 'فقط مالک و ادمین می‌توانند زنگ فوری بزنند.' };
+  const t = String(title || '').trim().replace(/\s+/g, ' ') || 'زنگ فوری';
+  if (t.length > 60) return bad('INVALID_TITLE', 'عنوان حداکثر ۶۰ نویسه باشد.');
+  const b = String(body || '').trim().slice(0, 120);
+  const last = getDb().prepare("SELECT created_at >= datetime('now','-10 seconds') AS recent FROM app_rings WHERE created_by = ? ORDER BY id DESC LIMIT 1").get(actor.id);
+  if (last && last.recent) return { ok: false, status: 429, code: 'TOO_SOON', error: 'چند ثانیه صبر کنید و دوباره بزنید.' };
+  const info = getDb().prepare('INSERT INTO app_rings (title, body, created_by) VALUES (?, ?, ?)').run(t, b, actor.id);
+  require('../repositories/auditRepository').logChange({ actor, action: 'app_ring_sent', entityType: 'app_ring', entityId: info.lastInsertRowid, after: { title: t }, ip });
+  return { ok: true, id: Number(info.lastInsertRowid), recipients: presentRecipients(actor.id) };
+}
+
+/** since نامعتبر ⇒ فقط آخرین شناسه (زنگ‌های قدیمی پخش نمی‌شوند). زنگ فقط برای «حاضر در شرکت» و حداکثر ۳ دقیقه‌ی اخیر. */
+function pollRings(user, since) {
+  const db = getDb();
+  const last = db.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM app_rings').get().m;
+  if (!Number.isInteger(since) || since < 0) return { rings: [], last };
+  if (last <= since) return { rings: [], last };
+  const rows = db.prepare(`SELECT r.id, r.title, r.body, COALESCE(u.full_name, '') AS fromName FROM app_rings r LEFT JOIN users u ON u.id = r.created_by
+    WHERE r.id > ? AND r.created_at >= datetime('now', ?) AND COALESCE(r.created_by, 0) != ? ORDER BY r.id`).all(since, RING_TTL, user.id);
+  if (!rows.length || !presence(user).present) return { rings: [], last };
+  return { rings: rows, last };
+}
+
+function avatarOf(user) { return !!avatarService.get(user.id); }
+
+module.exports = { canRing, ring, pollRings, avatarOf, login, startPair, approvePair, pairStatus, authenticate, logout, schedule, presence, eventsOfDay, createBroadcast, listBroadcasts, cancelBroadcast, listDevices, revokeDevice };

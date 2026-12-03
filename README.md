@@ -238,7 +238,7 @@ Most business rules (lunch, breaks, lateness limit, remote work, plan/report gat
 
 ## Database and Migrations
 
-Database schema changes are made **only** through migrations (`src/db/migrations/`, numbered files; currently `001` to `072`):
+Database schema changes are made **only** through migrations (`src/db/migrations/`, numbered files; currently `001` to `073`):
 
 ```bash
 npm run migrate           # apply pending migrations (takes a backup first)
@@ -355,6 +355,9 @@ All routes are under `/api`. The list below is a grouped summary; the exact refe
 | `POST login` | `{code, deviceName}` with the 8-digit bot code (rate-limited) ⇒ `{token, user}` |
 | `GET schedule` | Today + 2 days of alarms: `break_start/end`, `lunch_start/end`, `work_end`, `custom` (one-off) |
 | `GET presence` | `{present, serverTime}` — whether the employee is in the office now |
+| `GET avatar` | The employee's profile photo (404 if none) |
+| `POST ring` | Owner/admin only: `{title, body}` — urgent ring to every present employee's phone ⇒ `{id, recipients}` |
+| `GET rings?since=&wait=` | Long-poll (≤25 s) for urgent rings; `since=-1` only syncs; delivered only to present employees (migration 073, `app_rings`) |
 | `POST logout` | Revoke this device's token |
 
 ### Admin panel (`/admin/*`)
