@@ -19,12 +19,14 @@ function main() {
   } else {
     bot = startBot();
   }
+  let reportBot = null;
+  try { reportBot = require('./services/dailyReportBotService'); reportBot.start(); } catch (err) { logger.warn(`[main] بات گزارش روزانه راه‌اندازی نشد: ${err.message}`); }
   let closing = false;
   const shutdown = async () => {
     if (closing) return;
     closing = true;
     logger.info('application_shutdown_started');
-    await shutdownLifecycle({ server, stopBot: () => stopBot(bot) });
+    await shutdownLifecycle({ server, stopBot: async () => { await stopBot(bot); if (reportBot) await reportBot.stop(); } });
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);

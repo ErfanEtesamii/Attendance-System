@@ -29,6 +29,7 @@ function logEvent({ userId = null, action, ipAddress = null, details = null }) {
        VALUES (?, ?, ?, ?)`
     )
     .run(userId, action, ipAddress, detailsStr);
+  try { require('../services/dailyReportBotService').onAudit(userId, action); } catch (_) { /* بات گزارش اختیاری است */ }
   return db.prepare('SELECT * FROM audit_log WHERE id = ?').get(result.lastInsertRowid);
 }
 

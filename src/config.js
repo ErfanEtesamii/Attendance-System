@@ -111,6 +111,9 @@ const config = {
   // ===== فاز ۸: پنل مدیریتی وب (ورود با Telegram Login Widget) =====
 
   // یوزرنیم بات (بدون @)، لازم برای ویجت «ورود با تلگرام» در صفحه لاگین پنل ادمین.
+  reportBotToken: process.env.REPORT_BOT_TOKEN || '',
+  reportBotCity: process.env.REPORT_BOT_CITY || 'اصفهان',
+  reportBotHeader: process.env.REPORT_BOT_HEADER || 'هوالرزاق',
   telegramBotUsername: process.env.TELEGRAM_BOT_USERNAME || '',
 
   // کلید امضای session پنل ادمین. حتماً در production یک مقدار تصادفی و طولانی در .env بگذارید؛

@@ -484,3 +484,5 @@ Phases 1 to 19 and the later additions (sales commission and growth, AI assistan
 - **Official overtime rules** (cap, multiplier, rounding) have not yet been finalized with the employer
 - **Lazy-loading of panel views** has been deferred to a separate architecture phase
 - **Choosing the domain's DNS provider** so that SSL renewal can be fully automated
+## بات گزارش روزانه
+با `REPORT_BOT_TOKEN` (بات جدا از BotFather) فعال می‌شود. مالک/ادمین‌ها بات را /start می‌کنند؛ با هر ورود (و ورود مجدد/خروج موقت) پیام «#گزارش_روزانه» برایشان می‌آید و بعد از خروج همان پیام ویرایش می‌شود (ساعت خروج و «مفید»). شهر: `REPORT_BOT_CITY`، سرتیتر: `REPORT_BOT_HEADER`. (migration 074)
