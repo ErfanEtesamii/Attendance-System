@@ -4,16 +4,6 @@ Employee check-in / check-out / break tracking through a **Telegram bot** and a 
 
 > Note: the bot, Mini App and admin panel UI are in Persian (Farsi), and `docs/DOCUMENTATION.md` is also written in Persian. Section names and UI labels quoted below are translated into English.
 
-## Screenshots
-
-The panel and Mini App are in Persian and run right to left. All screenshots below use demo data with sample employees.
-
-![Admin dashboard: live headcount, late arrivals, trend and pending decisions](docs/screenshots/admin-dashboard.png)
-
-| Monthly commission page | Six-month growth chart |
-|---|---|
-| ![Commission page](docs/screenshots/commission-page.png) | ![Growth chart](docs/screenshots/growth-chart.png) |
-
 ## Table of Contents
 
 - [Documentation](#documentation)
