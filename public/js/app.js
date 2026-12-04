@@ -368,7 +368,8 @@
     $all('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === (navName === 'myday' ? 'today' : navName))); // «امروزِ من» زیرمجموعه‌ی «امروز» است
     state.currentView = name;
     const backTargets = { myday: 'today', leave: 'today', mission: 'today', plan: 'today', dreport: 'today', dispute: 'profile', 'remote-history': 'remote' };
-    TGI.setBackHandler(backTargets[name] ? () => name === 'dreport' ? leaveReportView() : switchView(backTargets[name]) : null);
+    TGI.setBackHandler(backTargets[name] ? () => name === 'dreport' ? reportBack() : switchView(backTargets[name]) : null);
+    if (name !== 'dreport') guardClosing(false);
 
     hideUndoBar(); // نوار «واگرد» انتقال فقط روی همان صفحه معتبر است
     if (name === 'myday') loadMyDay();
@@ -955,7 +956,7 @@
       const feedback = path === '/check-out' ? checkoutMessage(res, successMsg) : successMsg;
       if (window.celebrate && (path === '/check-out' || path === '/check-in')) window.celebrate('check');
       showToast(feedback);
-      if (path === '/check-out') { idleAnswer = null; reportUi.answers = new Map(); reportUi.extras = []; reportUi.date = ''; switchView('today'); }
+      if (path === '/check-out') { clearDraft(); guardClosing(false); idleAnswer = null; reportUi.answers = new Map(); reportUi.extras = []; reportUi.date = ''; switchView('today'); }
       await loadToday();
       if (['/check-in', '/check-out', '/re-check-in'].includes(path)) showActionFeedback(feedback);
       return true;
@@ -3352,6 +3353,46 @@
   const DR = window.DailyReport;
   const reportUi = { mode: 'checkout', date: '', today: '', tasks: [], answers: new Map(), extras: [], step: 'q', idx: 0, allowLater: false, body: null, msg: '', busy: false, teamReview: null, team: null, reviewDraft: new Map(), reviewOnly: false, returnView: 'today' };
 
+  // ---- ذخیره‌ی خودکار پیش‌نویس گزارش: با رفتن به صفحه‌ی دیگر، بستن برنامه یا رفرش، پاسخ‌ها نمی‌پرند ----
+  const draftKey = () => `fh_dr_draft_${state.me && state.me.id != null ? state.me.id : '0'}_${reportUi.mode}_${reportUi.date}`;
+  function saveDraft() {
+    try {
+      if (reportUi.reviewOnly || !reportUi.date || !reportUi.tasks.length && !reportUi.extras.length) return;
+      const answers = [...reportUi.answers.entries()];
+      const has = answers.some(([, a]) => a && (a.status || a.reasonText)) || reportUi.extras.some((x) => (x.title || x.description));
+      if (!has) { localStorage.removeItem(draftKey()); return; }
+      localStorage.setItem(draftKey(), JSON.stringify({ answers, extras: reportUi.extras, step: reportUi.step, idx: reportUi.idx, at: Date.now() }));
+    } catch (_) { /* ذخیره‌سازی اختیاری است */ }
+  }
+  function loadDraft() {
+    try {
+      const raw = localStorage.getItem(draftKey());
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (!d || Date.now() - (d.at || 0) > 36 * 3600 * 1000) { localStorage.removeItem(draftKey()); return null; }
+      return d;
+    } catch (_) { return null; }
+  }
+  function clearDraft() { try { localStorage.removeItem(draftKey()); } catch (_) { /* نادیده */ } }
+  function guardClosing(on) { try { const tg = window.Telegram && window.Telegram.WebApp; if (!tg) return; if (on && tg.enableClosingConfirmation) tg.enableClosingConfirmation(); else if (!on && tg.disableClosingConfirmation) tg.disableClosingConfirmation(); } catch (_) { /* نادیده */ } }
+  try {
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('input', (e) => { if (e.target && e.target.closest && e.target.closest('#dreport-body')) saveDraft(); });
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveDraft(); });
+    }
+    if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', saveDraft);
+  } catch (_) { /* محیط بدون رویداد */ }
+
+  // دکمه‌ی بازگشتِ تلگرام/صفحه: یک مرحله عقب می‌رود (نه خروج کامل از ویزارد)؛ پاسخ‌ها حفظ می‌شوند
+  function reportBack() {
+    const ui = reportUi;
+    if (ui.reviewOnly || ui.step === 'team' || ui.step === 'confirm') { if (ui.step === 'team' && !ui.reviewOnly) { ui.step = 'q'; renderReport(); return; } leaveReportView(); return; }
+    if (ui.step === 'review') { ui.step = 'extra'; renderReport(); return; }
+    if (ui.step === 'extra' && ui.tasks.length) { ui.step = 'q'; ui.idx = ui.tasks.length - 1; renderReport(); return; }
+    if (ui.step === 'q' && ui.idx > 0) { ui.idx -= 1; ui.msg = ''; renderReport(); return; }
+    saveDraft(); leaveReportView();
+  }
+
   function leaveReportView() {
     const target = reportUi.reviewOnly ? reportUi.returnView : 'today';
     reportUi.reviewOnly = false;
@@ -3392,7 +3433,16 @@
     const optIdx = reportUi.tasks.findIndex((t) => DR.isOptional(t) && !reportUi.answers.has(t.id));
     const firstOpen = blockIdx >= 0 ? blockIdx : optIdx;
     reportUi.idx = firstOpen < 0 ? 0 : firstOpen;
+    reportUi.restored = false;
+    const draft = !body ? loadDraft() : null; // پیش‌نویسِ ذخیره‌شده (فقط وقتی پاسخی در حافظه نیست)
+    if (draft && !same) {
+      const ids = new Set(reportUi.tasks.map((t) => t.id));
+      (draft.answers || []).forEach(([id, a]) => { if (ids.has(id) && !reportUi.answers.has(id)) reportUi.answers.set(id, a); });
+      if (!reportUi.extras.length && Array.isArray(draft.extras)) reportUi.extras = draft.extras;
+      reportUi.restored = true;
+    }
     reportUi.step = !reportUi.tasks.length ? 'extra' : (firstOpen < 0 ? (mode === 'checkout' ? 'extra' : 'review') : 'q'); // خروج: وقتی همه پاسخ داده‌اند هم مرحله‌ی «کار خارج از برنامه» نشان داده شود
+    if (draft && reportUi.restored && ['q', 'extra', 'review'].includes(draft.step) && Number.isInteger(draft.idx) && draft.idx < Math.max(1, reportUi.tasks.length)) { reportUi.step = draft.step === 'q' && !reportUi.tasks.length ? 'extra' : draft.step; reportUi.idx = draft.idx; }
     switchView('dreport');
     renderReport();
   }
@@ -3532,8 +3582,22 @@
     $('#dreport-title').textContent = ui.reviewOnly ? 'بررسی گزارش تیم' : ui.mode === 'late' ? `تکمیل گزارش ${fmtDate(ui.date)}` : 'گزارش تسک‌های امروز';
     const focusHeading = () => { const h = $('#dr-heading'); if (h && h.focus) h.focus(); };
     const fail = (m) => { ui.msg = m; renderReport(); };
+    guardClosing(!ui.reviewOnly);
+    saveDraft();
+    if (!ui.reviewOnly && ['q', 'extra', 'review'].includes(ui.step)) {
+      const steps = ui.mode === 'checkout' ? ['تسک‌ها', 'کار اضافه', 'مرور و خروج'] : ['تسک‌ها', 'کار اضافه', 'مرور و ثبت'];
+      const cur = ui.step === 'q' ? 0 : ui.step === 'extra' ? 1 : 2;
+      const st = dEl('ol', { class: 'dr-steps', attrs: { 'aria-label': 'مراحل' } });
+      steps.forEach((label, i) => st.appendChild(dEl('li', { class: i < cur ? 'done' : i === cur ? 'now' : '', attrs: i === cur ? { 'aria-current': 'step' } : {} }, dEl('i', { text: i < cur ? '✓' : String(i + 1).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]) }), dEl('span', { text: label }))));
+      body.appendChild(st);
+      if (ui.restored) { body.appendChild(dEl('div', { class: 'dr-restored', text: '💾 پاسخ‌هایی که قبلاً وارد کرده بودید برگردانده شد.' })); ui.restored = false; }
+      if (ui.step === 'q' && ui.idx === 0) body.appendChild(dEl('div', { class: 'dr-intro' },
+        dEl('strong', { text: ui.mode === 'checkout' ? 'برای خروج چه کار کنم؟' : 'تکمیل گزارش' }),
+        dEl('p', { text: ui.mode === 'checkout' ? 'برای هر تسکِ امروز بگویید انجام شد یا نه. اگر انجام نشده، علتش را انتخاب کنید. آخرِ کار «ثبت گزارش و خروج» را بزنید؛ تا آن موقع خروجی ثبت نمی‌شود.' : 'برای هر تسک وضعیت را مشخص کنید و در پایان ثبت بزنید.' }),
+        dEl('p', { class: 'dr-intro-save', text: 'هر چه وارد می‌کنید خودکار ذخیره می‌شود؛ اگر صفحه بسته شد، دوباره که آمدید پاسخ‌ها سر جایشان است.' })));
+    }
     // R1: راهنمای صریح هنگام خروج (فقط در حالت checkout؛ در مرحله‌ی تأیید نهایی تکرار نمی‌شود)
-    if (ui.mode === 'checkout' && (ui.step === 'q' || ui.step === 'extra')) body.appendChild(dEl('div', { class: 'plan-meta', text: 'قبل از خروج، وضعیت تسک‌های امروزتان را مشخص کنید؛ اگر انجام نشده، علتش را بنویسید.' }));
+    if (ui.mode === 'checkout' && (ui.step === 'q' && ui.idx > 0 || ui.step === 'extra')) body.appendChild(dEl('div', { class: 'plan-meta', text: 'قبل از خروج، وضعیت تسک‌های امروزتان را مشخص کنید؛ اگر انجام نشده، علتش را بنویسید.' }));
     // soft: «بعداً پر می‌کنم» از هر مرحله؛ فقط پاسخ‌های معتبرِ تا اینجا همراه خروج می‌رود و بقیه تا ۲۴ ساعت قابل تکمیل است
     const laterBtn = () => {
       const b = dEl('button', { type: 'button', class: 'btn warning', text: 'بعداً پر می‌کنم' });
@@ -3776,7 +3840,7 @@
           const cheer = DR.encouragementOf(res);
           const left = res && res.tasks ? res.tasks.filter((t) => !t.optional).length : 0; // A2: اختیاری‌ها «هنوز بدون پاسخ» حساب نمی‌شوند
           showToast([left ? `گزارش ثبت شد؛ ${left.toLocaleString('en-US')} تسک هنوز بدون پاسخ است.` : 'گزارش ثبت شد.', cheer].filter(Boolean).join(' '));
-          reportUi.answers = new Map(); reportUi.extras = [];
+          clearDraft(); guardClosing(false); reportUi.answers = new Map(); reportUi.extras = [];
           switchView('today');
           loadReportBanner();
         } catch (err) { ui.msg = err.message; renderReport(); }
@@ -3789,7 +3853,7 @@
   }
 
   const dreportBack = $('#dreport-back');
-  if (dreportBack && typeof dreportBack.addEventListener === 'function') dreportBack.addEventListener('click', leaveReportView);
+  if (dreportBack && typeof dreportBack.addEventListener === 'function') dreportBack.addEventListener('click', () => { saveDraft(); leaveReportView(); }); // addEventListener('click', leaveReportView)
 
   // ---------- دورکاری (R4، فاز ۱۴) ----------
   // «داخل/خارج شبکه» را فقط سرور از req.ip تعیین می‌کند (GET /network-state)؛ کلاینت هیچ پرچمی نمی‌فرستد و فقط نتیجه را نشان می‌دهد.
