@@ -1,48 +1,48 @@
-/* ظاهر لوکس برنامه‌ی هفتگی: کارت روز با سربرگ رنگی، فیلد افزودن تمیز، ردیف‌های نرم. آخرین فایل CSS؛ فقط .day-card.pl-day را بازنویسی می‌کند. */
-:root { --lux-on: #fff; --lux-radius: 24px; }
-:root[data-theme="dark"] { --lux-on: #14123a; }
-
-.pl-board { gap: 18px; margin: 14px 0 22px; }
-.day-card.pl-day { --c: var(--pl-c, var(--brand)); padding: 0; border: 0; border-radius: var(--lux-radius); overflow: hidden; background: var(--card); color: var(--text);
-  box-shadow: 0 1px 2px rgba(43, 37, 96, .06), 0 14px 34px -18px color-mix(in srgb, var(--c) 55%, transparent); display: flex; flex-direction: column; gap: 0; animation: lux-in var(--motion-enter) var(--ease-out) both; }
-@keyframes lux-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+/* برنامه‌ی هفتگی — طراحی تازه: کارت روشن با سربرگ رنگی ملایم، فیلد افزودنِ برچسب‌دار، ردیف‌های تخت با خط جداکننده. فقط .day-card.pl-day. */
+.pl-board { gap: 16px; margin: 14px 0 22px; }
+.day-card.pl-day { --c: var(--pl-c, var(--brand)); position: relative; padding: 0; gap: 0; border: 1px solid color-mix(in srgb, var(--c) 22%, var(--border)); border-radius: 22px; overflow: hidden; background: var(--card); color: var(--text);
+  box-shadow: 0 10px 30px -22px color-mix(in srgb, var(--c) 70%, transparent); animation: lux-in var(--motion-enter) var(--ease-out) both; }
+@keyframes lux-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .day-card.pl-day > * + * { margin-top: 0; }
 
-/* سربرگ رنگی */
-.day-card.pl-day .day-card-head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 58px; padding: 14px 18px; border: 0;
-  background: linear-gradient(120deg, var(--c), color-mix(in srgb, var(--c) 62%, #000)); color: var(--lux-on); overflow: hidden; }
-.day-card.pl-day .day-card-head::after { content: ""; position: absolute; inset-inline-end: -26px; inset-block-start: -34px; width: 110px; height: 110px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.28), transparent 70%); pointer-events: none; }
-.day-card.pl-day .day-card-title, .day-card.pl-day .pl-day-title { position: static; transform: none; padding: 0; margin: 0; max-width: none; background: none; color: var(--lux-on); font-size: var(--fs-md); font-weight: 800; letter-spacing: 0; }
-.day-card.pl-day .day-badge { padding: 3px 12px; border-radius: 999px; background: rgba(255,255,255,.22); color: var(--lux-on); font-weight: 700; backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.3); }
-.day-card.pl-day.is-today { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 45%, transparent), 0 18px 36px -18px var(--c); }
+/* سربرگ: نوار رنگی ملایم + نقطه‌ی رنگ روز */
+.day-card.pl-day .day-card-head { display: flex; align-items: center; gap: 10px; min-height: 0; padding: 14px 18px 12px; border: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 13%, var(--card)), var(--card)); }
+.day-card.pl-day .day-card-head::before { content: ""; flex: none; width: 10px; height: 26px; border-radius: 6px; background: var(--c); }
+.day-card.pl-day .day-card-title, .day-card.pl-day .pl-day-title { position: static; transform: none; flex: 1; min-width: 0; margin: 0; padding: 0; max-width: none; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; backdrop-filter: none; color: color-mix(in srgb, var(--c) 78%, var(--text)); font-size: var(--fs-md); font-weight: 800; }
+.day-card.pl-day .day-badge { padding: 3px 12px; border-radius: 999px; background: var(--c); color: #fff; font-weight: 700; font-size: 12px; border: 0; }
+:root[data-theme="dark"] .day-card.pl-day .day-badge { color: #14123a; }
+.day-card.pl-day.is-today { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 20%, transparent), 0 14px 30px -20px var(--c); }
 
-/* افزودن تسک */
-.day-card.pl-day .day-add { display: flex; align-items: center; gap: 10px; margin: 16px 16px 6px; padding: 5px; border-radius: 999px; background: color-mix(in srgb, var(--c) 9%, var(--card)); border: 1.5px solid color-mix(in srgb, var(--c) 18%, transparent); transition: border-color var(--motion-fast), box-shadow var(--motion-fast); }
-.day-card.pl-day .day-add:focus-within { border-color: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 18%, transparent); }
-.day-card.pl-day .day-add-input { flex: 1; min-width: 0; height: 44px; padding-inline: 16px; border: 0; background: transparent; box-shadow: none; color: var(--text); font-size: var(--fs-md); }
-.day-card.pl-day .day-add-input:focus-visible { box-shadow: none; border: 0; outline: none; }
-.day-card.pl-day .day-add-input::placeholder { color: var(--hint); opacity: .7; }
-.day-card.pl-day .day-add-btn { order: -1; flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 60%, #000)); color: var(--lux-on); box-shadow: 0 8px 16px -8px var(--c); }
-.day-card.pl-day .day-add-btn:active { transform: scale(.9) rotate(90deg); }
+/* افزودن تسک: فیلد خط‌دار + دکمه‌ی متنی «افزودن» (بدون علامت + بزرگ) */
+.day-card.pl-day .day-add { display: flex; align-items: center; gap: 8px; margin: 2px 18px 8px; padding: 0 0 0 0; border: 0; background: none; border-radius: 0; box-shadow: none; }
+.day-card.pl-day .day-add > label, .day-card.pl-day .day-add > span { flex: 1; min-width: 0; display: block; }
+.day-card.pl-day .day-add-input { width: 100%; height: 46px; padding: 0 14px; border: 1.5px solid color-mix(in srgb, var(--c) 25%, var(--border)); border-radius: 14px; background: color-mix(in srgb, var(--c) 4%, var(--card)); color: var(--text); font-size: var(--fs-md); box-shadow: none; transition: border-color var(--motion-fast), box-shadow var(--motion-fast); }
+.day-card.pl-day .day-add-input::placeholder { color: var(--hint); opacity: .75; }
+.day-card.pl-day .day-add-input:focus, .day-card.pl-day .day-add-input:focus-visible { outline: none; border-color: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 16%, transparent); }
+.day-card.pl-day .day-add-btn { order: 2; flex: none; width: auto; height: 46px; min-height: 46px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--c); color: #fff; font-size: var(--fs-sm); font-weight: 800; box-shadow: none; overflow: visible; transition: opacity var(--motion-fast), transform var(--motion-fast); }
+:root[data-theme="dark"] .day-card.pl-day .day-add-btn { color: #14123a; }
+.day-card.pl-day .day-add-btn::before, .day-card.pl-day .day-add-btn::after { content: none !important; display: none; }
+.day-card.pl-day .day-add-btn:active { transform: scale(.95); }
+.day-card.pl-day .day-add:has(.day-add-input:placeholder-shown) .day-add-btn { opacity: .38; }
 
-/* ردیف تسک */
-.day-card.pl-day .day-list { list-style: none; margin: 0; padding: 8px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
-.day-card.pl-day .day-list-edit > .day-task-edit { position: relative; padding: 10px 12px; gap: 4px; border-radius: 18px; border: 1px solid var(--border); border-inline-start: 4px solid var(--c); background: var(--card); box-shadow: 0 6px 16px -14px color-mix(in srgb, var(--c) 70%, transparent); transition: box-shadow var(--motion-fast), transform var(--motion-fast); }
+/* فهرست تسک‌ها: ردیف تخت */
+.day-card.pl-day .day-list { list-style: none; margin: 0; padding: 0 18px 8px; display: flex; flex-direction: column; gap: 0; }
+.day-card.pl-day .day-list-edit > .day-task-edit { position: relative; padding: 10px 0; gap: 2px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; transform: none; }
+.day-card.pl-day .day-list-edit > .day-task-edit:last-child { border-bottom: 0; }
 .day-card.pl-day .day-list-edit > .day-task-edit::before { display: none; }
-.day-card.pl-day .day-list-edit > .day-task-edit:focus-within { box-shadow: 0 12px 24px -14px var(--c); transform: translateY(-1px); }
-.day-card.pl-day .day-task-num { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 10px; background: color-mix(in srgb, var(--c) 16%, var(--card)); color: color-mix(in srgb, var(--c) 85%, var(--text)); font-weight: 800; font-size: var(--fs-sm); clip-path: none; }
-.day-card.pl-day .day-task-edit .day-task-title { font-weight: 600; }
-.day-card.pl-day .day-task-edit .prio-badge { border-radius: 999px; padding: 4px 12px; font-size: 12px; }
-.day-card.pl-day .day-task-edit .day-task-del { width: 38px; min-width: 38px; height: 38px; border-radius: 50%; }
-.day-card.pl-day .day-task-edit .day-task-del:hover { background: color-mix(in srgb, var(--red, #d64545) 14%, transparent); }
-.day-card.pl-day .day-task-edit .day-task-more summary { padding: 4px 12px; border-radius: 999px; background: var(--bg-2); border: 0; color: var(--hint); font-weight: 600; }
-.day-card.pl-day .day-task-edit .day-task-more[open] { border-top: 1px dashed var(--border); margin-top: 6px; padding-top: 8px; }
+.day-card.pl-day .day-task-edit .day-task-head { display: flex; align-items: center; gap: 10px; }
+.day-card.pl-day .day-task-num { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--c) 55%, transparent); background: none; color: color-mix(in srgb, var(--c) 80%, var(--text)); font-weight: 800; font-size: 13px; clip-path: none; box-shadow: none; }
+.day-card.pl-day .day-task-edit .day-task-title { flex: 1; min-width: 0; height: 44px; padding: 0 4px; border: 0; background: none; font-weight: 600; font-size: var(--fs-md); }
+.day-card.pl-day .day-task-edit .day-task-title:focus { background: color-mix(in srgb, var(--c) 6%, transparent); border-radius: 10px; outline: none; }
+.day-card.pl-day .day-task-edit .prio-badge { flex: none; border: 0; border-radius: 8px; padding: 3px 9px; font-size: 12px; font-weight: 700; box-shadow: none; }
+.day-card.pl-day .day-task-edit .day-task-del { flex: none; width: 34px; min-width: 34px; height: 34px; padding: 0; border-radius: 10px; color: var(--hint); opacity: .6; }
+.day-card.pl-day .day-task-edit .day-task-del:hover { opacity: 1; background: color-mix(in srgb, var(--red, #d64545) 12%, transparent); }
+.day-card.pl-day .day-task-edit .day-task-more summary { width: fit-content; margin-inline-start: 0; padding: 2px 0; min-height: 30px; border: 0; background: none; color: color-mix(in srgb, var(--c) 70%, var(--hint)); font-size: 13px; font-weight: 600; }
+.day-card.pl-day .day-task-edit .day-task-more[open] { margin-top: 4px; padding: 10px 12px; border-radius: 14px; background: var(--bg-2); border: 0; }
 
 /* حالت خالی */
-.day-card.pl-day .day-empty { margin: 8px 16px 18px; padding: 18px 12px; border-radius: 18px; border: 1.5px dashed color-mix(in srgb, var(--c) 30%, transparent); background: color-mix(in srgb, var(--c) 5%, transparent); color: var(--hint); text-align: center; font-size: var(--fs-sm); }
-.day-card.pl-day .day-empty::before { content: "📝"; display: grid; place-items: center; width: 46px; height: 46px; margin: 0 auto 8px; border-radius: 50%; background: color-mix(in srgb, var(--c) 14%, var(--card)); font-size: 22px; opacity: 1; }
+.day-card.pl-day .day-empty { margin: 0 18px 18px; padding: 14px 12px; border: 0; border-radius: 14px; background: none; color: var(--hint); text-align: center; font-size: var(--fs-sm); }
+.day-card.pl-day .day-empty::before { content: "—"; display: block; margin-bottom: 2px; color: color-mix(in srgb, var(--c) 50%, transparent); font-size: 22px; font-weight: 300; opacity: 1; }
 
-/* کارت‌های فقط‌خواندنی و تسک‌های سرپرست */
-.day-card.pl-day .day-list > li:not(.day-task-edit) { padding: 10px 12px; border-radius: 16px; background: var(--bg-2); border: 1px solid var(--border); }
-
+.day-card.pl-day .day-list > li:not(.day-task-edit) { margin: 6px 0; padding: 10px 12px; border-radius: 14px; background: var(--bg-2); border: 0; }
 @media (prefers-reduced-motion: reduce) { .day-card.pl-day { animation: none; } }
