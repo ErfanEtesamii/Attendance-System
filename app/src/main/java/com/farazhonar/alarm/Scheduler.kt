@@ -118,6 +118,8 @@ object Scheduler {
     fun scheduleRefresh(ctx: Context) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val pi = PendingIntent.getBroadcast(ctx, REFRESH_CODE, Intent(ctx, RefreshReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        // خارج از حساب: هیچ آلارمی (حتی به‌روزرسانی) نماند
+        if (Store.token(ctx) == null) { am.cancel(pi); return }
         am.set(AlarmManager.RTC, System.currentTimeMillis() + 6 * 60 * 60 * 1000L, pi)
     }
 
