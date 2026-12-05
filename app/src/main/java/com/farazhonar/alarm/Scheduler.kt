@@ -44,6 +44,21 @@ object Scheduler {
         return out.sortedBy { it.first }.map { it.second }
     }
 
+    /**
+     * پاسخ سرور قابل استفاده است؟ باید آرایه‌ی days داشته باشد؛ اگر سرور رویدادی فرستاده، دست‌کم یکی معتبر باشد.
+     * برنامه‌ی کاملاً خالی (مثلاً تعطیل) معتبر است تا آلارم‌های لغوشده پاک شوند.
+     */
+    fun isUsableSchedule(json: String?): Boolean {
+        if (json.isNullOrBlank()) return false
+        val days = try { JSONObject(json).optJSONArray("days") } catch (e: Exception) { null } ?: return false
+        var sentEvents = false
+        for (i in 0 until days.length()) {
+            val events = days.optJSONObject(i)?.optJSONArray("events")
+            if (events != null && events.length() > 0) { sentEvents = true; break }
+        }
+        return !sentEvents || parse(json).isNotEmpty()
+    }
+
     private fun pi(ctx: Context, code: Int, item: AlarmItem?, pre: Boolean = false): PendingIntent {
         val intent = Intent(ctx, AlarmReceiver::class.java)
         if (item != null) intent.putExtra("title", item.title).putExtra("body", item.body).putExtra("kind", item.kind).putExtra("pre", pre).putExtra("time", item.time)
@@ -132,9 +147,12 @@ object Scheduler {
     fun refresh(ctx: Context): Boolean {
         val token = Store.token(ctx) ?: return false
         return try {
-            Store.saveSchedule(ctx, Api.schedule(token).toString())
+            val fresh = Api.schedule(token).toString()
+            val ok = isUsableSchedule(fresh)
+            // پاسخ ۲۰۰ ولی JSON خراب/بی‌برنامه: آخرین برنامه‌ی سالم حفظ می‌شود
+            if (ok) Store.saveSchedule(ctx, fresh)
             rescheduleAll(ctx)
-            true
+            ok
         } catch (e: ApiException) {
             if (e.status == 401) Store.clearLogin(ctx)
             false
