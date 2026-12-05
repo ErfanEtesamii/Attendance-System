@@ -68,17 +68,19 @@ class AlarmService : Service() {
 
     private fun play(kind: String) {
         val uri: Uri = Tones.resolve(this, kind) ?: (RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
+        val mp = MediaPlayer()
         try {
-            val mp = MediaPlayer().apply {
-                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                setDataSource(this@AlarmService, uri)
-                isLooping = true
-                prepare()
-                start()
-            }
+            mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            mp.setDataSource(this@AlarmService, uri)
+            mp.isLooping = true
+            mp.prepare()
+            mp.start()
             current = mp
             playing = true
-        } catch (ignored: Exception) { /* آهنگ باز نشد: فقط لرزش */ }
+        } catch (ignored: Exception) {
+            // آهنگ باز نشد (مثلاً فایل حذف شده): پخش‌کننده آزاد شود تا نشت نکند؛ فقط لرزش
+            try { mp.release() } catch (e: Exception) { }
+        }
         try {
             getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 400), 0))
         } catch (e: Exception) { /* لرزش اختیاری است؛ خطای آن نباید آلارم را قطع کند */ }
