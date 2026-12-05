@@ -31,6 +31,7 @@ class AlarmService : Service() {
         handler.removeCallbacksAndMessages(null)
         val title = intent?.getStringExtra("title") ?: "آلارم"
         val body = intent?.getStringExtra("body") ?: ""
+        shown.value = title to body
         try { startForegroundCompat(buildNotification(title, body)) } catch (e: Exception) { /* بدون اعلان هم صدا پخش می‌شود */ }
         play(intent?.getStringExtra("kind") ?: "")
         handler.postDelayed({ stopSelf() }, 60_000L)
@@ -103,6 +104,12 @@ class AlarmService : Service() {
     companion object {
         /** آیا الان آلارم در حال پخش است؟ (برای نوار «قطع صدا» در اپ) */
         @Volatile var playing = false
+
+        /**
+         * عنوان و متن آلارمی که الان پخش می‌شود. وقتی صفحه روشن است اندروید full-screen intent را دوباره اجرا نمی‌کند،
+         * پس صفحه‌ی آلارمِ باز از همین مقدار عنوان آلارم دوم را نشان می‌دهد.
+         */
+        val shown = androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null)
         @Volatile private var current: MediaPlayer? = null
 
         /** قطع قطعی صدا و لرزش از هر جا (دکمه‌ی اپ، صفحه‌ی آلارم، کلید صدا). */

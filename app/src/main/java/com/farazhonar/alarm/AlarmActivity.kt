@@ -49,9 +49,13 @@ class AlarmActivity : ComponentActivity() {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
         getSystemService(KeyguardManager::class.java)?.requestDismissKeyguard(this, null)
-        val title = intent.getStringExtra("title") ?: "آلارم"
-        val body = intent.getStringExtra("body") ?: ""
+        val intentTitle = intent.getStringExtra("title") ?: "آلارم"
+        val intentBody = intent.getStringExtra("body") ?: ""
         setContent {
+            // آلارم دوم وقتی این صفحه باز است: عنوان تازه از سرویس (اندروید دوباره این صفحه را باز نمی‌کند)
+            val live = AlarmService.shown.value
+            val title = if (live != null && AlarmService.playing) live.first else intentTitle
+            val body = if (live != null && AlarmService.playing) live.second else intentBody
             FarazTheme {
                 Column(
                     Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF322C79), Color(0xFF17143A)))).padding(32.dp),
