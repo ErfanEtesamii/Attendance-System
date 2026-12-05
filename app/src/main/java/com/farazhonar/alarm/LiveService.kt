@@ -14,60 +14,89 @@ import androidx.core.content.ContextCompat
 
 /**
  * گوش‌به‌زنگِ «زنگ فوری» مدیر: یک اتصال long-poll به سرور (بدون سرویس‌های گوگل).
- * فقط وقتی کاربر وارد شده و گزینه‌ی دریافت روشن است اجرا می‌شود.
+ * فقط وقتی کاربر وارد شده، گزینه‌ی دریافت روشن است و **در شرکت حاضر است** اجرا می‌شود؛
+ * بعد از خروج از شرکت خودش متوقف می‌شود و اعلانش برداشته می‌شود. (روشن/خاموش‌کردنش با PresenceReceiver است.)
  */
 class LiveService : Service() {
-    @Volatile private var running = false
+    private val lock = Any()
+    private var worker: Thread? = null
+    @Volatile private var destroyed = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        try { startForegroundCompat(buildNotification()) } catch (e: Exception) { /* بدون اعلان هم ادامه می‌دهیم */ }
-        if (!running) {
-            running = true
-            Thread { loop() }.also { it.isDaemon = true; it.start() }
+        // startForeground باید حتماً (حتی اگر بلافاصله متوقف شویم) صدا زده شود، وگرنه اندروید برنامه را می‌بندد
+        try { startForegroundCompat(buildNotification()) } catch (e: Exception) {
+            android.util.Log.w("FarazAlarm", "LiveService could not go foreground", e)
+            stopNow(); return START_NOT_STICKY
         }
-        return START_STICKY
+        if (Store.token(this) == null || !Store.liveOn(this) || !Presence.cached(this)) {
+            stopNow(); return START_NOT_STICKY
+        }
+        synchronized(lock) {
+            if (worker?.isAlive != true) worker = Thread({ loop() }, "faraz-live").also { it.isDaemon = true; it.start() }
+        }
+        // اگر سیستم سرویس را کشت، خودکار برنگردد: بررسی بعدی حضور (حداکثر ۱۰ دقیقه) دوباره روشنش می‌کند
+        return START_NOT_STICKY
     }
+
+    /** این ترد هنوز کارگرِ فعالِ همین سرویس است؟ (بعد از stop یا شروع دوباره، ترد قدیمی هیچ کاری نکند) */
+    private fun alive(me: Thread): Boolean = !destroyed && synchronized(lock) { worker === me }
 
     private fun loop() {
+        val me = Thread.currentThread()
         var since = Store.ringLast(this)
-        while (running) {
-            val token = Store.token(this)
-            if (token == null || !Store.liveOn(this)) break
-            try {
-                val j = Api.rings(token, since, 25)
-                val last = j.optLong("last", since)
-                if (since < 0 || last < since) {
-                    since = last // همگام‌سازی اول: زنگ‌های قدیمی پخش نمی‌شوند
-                } else {
-                    val arr = j.optJSONArray("rings")
-                    if (arr != null) for (i in 0 until arr.length()) {
-                        val r = arr.getJSONObject(i)
-                        val from = r.optString("fromName", "")
-                        val body = (if (from.isNotBlank()) "از طرف $from" else "") + (if (from.isNotBlank() && r.optString("body").isNotBlank()) "\n" else "") + r.optString("body")
-                        ring(r.optString("title", "زنگ فوری"), body)
+        try {
+            while (alive(me)) {
+                val token = Store.token(this)
+                if (token == null || !Store.liveOn(this)) break
+                // وضعیت حضور کهنه شده (PresenceReceiver دیر اجرا شده): دوباره بپرس؛ حاضر نیست ⇒ پایان
+                if (!Presence.cached(this) && !Presence.check(this)) break
+                try {
+                    val j = Api.rings(token, since, 25)
+                    if (!alive(me)) break // در حین long-poll متوقف شدیم: زنگی پخش نشود
+                    val last = j.optLong("last", since)
+                    if (since < 0 || last < since) {
+                        since = last // همگام‌سازی اول: زنگ‌های قدیمی پخش نمی‌شوند
+                    } else {
+                        val arr = j.optJSONArray("rings")
+                        if (arr != null && arr.length() > 0) {
+                            // لحظه‌ی زنگ: حضور از سرور تأیید شود (آفلاین ⇒ فقط وضعیت تازه)
+                            if (!Presence.check(this)) { since = last; Store.setRingLast(this, since); break }
+                            for (i in 0 until arr.length()) {
+                                val r = arr.optJSONObject(i) ?: continue
+                                val from = r.optString("fromName", "")
+                                val text = r.optString("body", "")
+                                val body = (if (from.isNotBlank()) "از طرف $from" else "") + (if (from.isNotBlank() && text.isNotBlank()) "\n" else "") + text
+                                if (alive(me)) AlarmService.ring(this, r.optString("title", "زنگ فوری"), body, "ring")
+                            }
+                        }
+                        since = last
                     }
-                    since = last
+                    Store.setRingLast(this, since)
+                } catch (e: ApiException) {
+                    if (e.status == 401) break
+                    if (!sleep(15_000)) break
+                } catch (e: InterruptedException) {
+                    break
+                } catch (e: Exception) {
+                    if (!sleep(10_000)) break
                 }
-                Store.setRingLast(this, since)
-            } catch (e: ApiException) {
-                if (e.status == 401) break
-                sleep(15_000)
-            } catch (e: Exception) {
-                sleep(10_000)
             }
+        } catch (t: Throwable) {
+            android.util.Log.e("FarazAlarm", "LiveService loop failed", t)
+        } finally {
+            val mine = synchronized(lock) { if (worker === me) { worker = null; true } else false }
+            if (mine && !destroyed) stopNow()
         }
-        running = false
-        stopSelf()
     }
 
-    private fun sleep(ms: Long) { try { Thread.sleep(ms) } catch (e: InterruptedException) { running = false } }
+    /** false ⇒ ترد قطع شد (سرویس متوقف شده). */
+    private fun sleep(ms: Long): Boolean = try { Thread.sleep(ms); true } catch (e: InterruptedException) { false }
 
-    private fun ring(title: String, body: String) {
-        try {
-            ContextCompat.startForegroundService(this, Intent(this, AlarmService::class.java).putExtra("title", title).putExtra("body", body).putExtra("kind", "ring"))
-        } catch (e: Exception) { /* اجازه‌ی پخش از پس‌زمینه نبود */ }
+    private fun stopNow() {
+        try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (e: Exception) { }
+        stopSelf()
     }
 
     private fun buildNotification(): Notification {
@@ -87,16 +116,25 @@ class LiveService : Service() {
         else startForeground(NOTIF_ID, n)
     }
 
-    override fun onDestroy() { running = false; super.onDestroy() }
+    override fun onDestroy() {
+        destroyed = true
+        synchronized(lock) { worker?.interrupt(); worker = null }
+        try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (e: Exception) { }
+        super.onDestroy()
+    }
 
     companion object {
         const val CHANNEL = "faraz_live"
         const val NOTIF_ID = 43
 
+        /** فقط اگر وارد شده، گزینه روشن و حضور تازه تأیید شده باشد. */
         fun start(ctx: Context) {
             try {
-                if (Store.token(ctx) != null && Store.liveOn(ctx)) ContextCompat.startForegroundService(ctx, Intent(ctx, LiveService::class.java))
-            } catch (e: Exception) { /* مثلاً اجازه‌ی اعلان هنوز داده نشده */ }
+                if (Store.token(ctx) != null && Store.liveOn(ctx) && Presence.cached(ctx)) ContextCompat.startForegroundService(ctx, Intent(ctx, LiveService::class.java))
+            } catch (e: Exception) {
+                // اندروید ۱۲+: شروع سرویس پیش‌زمینه از پس‌زمینه مجاز نبود؛ بررسی بعدی حضور دوباره تلاش می‌کند
+                android.util.Log.w("FarazAlarm", "LiveService start not allowed", e)
+            }
         }
 
         fun stop(ctx: Context) { try { ctx.stopService(Intent(ctx, LiveService::class.java)) } catch (e: Exception) { } }

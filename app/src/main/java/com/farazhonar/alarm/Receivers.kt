@@ -3,36 +3,38 @@ package com.farazhonar.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.ContextCompat
 
-/** لحظه‌ی آلارم: اگر کاربر همین الان «در شرکت» است، آلارم پخش می‌شود. */
+/** کار پس‌زمینه‌ی گیرنده: هر خطایی گرفته می‌شود (وگرنه کل برنامه بسته می‌شود) و pending.finish() همیشه صدا زده می‌شود. */
+private inline fun BroadcastReceiver.runAsync(crossinline block: () -> Unit) {
+    val pending = goAsync()
+    Thread {
+        try { block() }
+        catch (t: Throwable) { android.util.Log.e("FarazAlarm", "receiver failed", t) }
+        finally { pending.finish() }
+    }.start()
+}
+
+/** لحظه‌ی آلارم: فقط اگر کاربر همین الان «در شرکت» است، آلارم پخش می‌شود. */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val pending = goAsync()
         val app = context.applicationContext
         val title = intent.getStringExtra("title") ?: "آلارم"
         val body = intent.getStringExtra("body") ?: ""
-        Thread {
+        runAsync {
             try {
-                val token = Store.token(app)
-                val present = if (token == null) false else try {
-                    val p = Api.presence(token).optBoolean("present", false)
-                    Store.saveLastPresence(app, p); p
-                } catch (ignored: ApiException) { false }
-                catch (ignored: Exception) { Store.lastPresence(app) } // اینترنت نبود: آخرین وضعیت شناخته‌شده
+                // آفلاین: فقط وضعیت کمتر از ۲۰ دقیقه‌ای قبول است (Presence.FRESH_MS)
+                val present = Presence.check(app)
                 if (present) {
                     if (intent.getBooleanExtra("pre", false)) {
                         notifyPre(app, title, intent.getStringExtra("time") ?: "", Store.preMinutes(app))
                     } else {
-                        ContextCompat.startForegroundService(app, Intent(app, AlarmService::class.java)
-                            .putExtra("title", title).putExtra("body", body).putExtra("kind", intent.getStringExtra("kind") ?: ""))
+                        AlarmService.ring(app, title, body, intent.getStringExtra("kind") ?: "")
                     }
                 }
-                Scheduler.rescheduleAll(app) // آلارم بعدی
             } finally {
-                pending.finish()
+                Scheduler.rescheduleAll(app) // آلارم بعدی
             }
-        }.start()
+        }
     }
 }
 
@@ -54,16 +56,33 @@ private fun notifyPre(ctx: Context, title: String, time: String, minutes: Int) {
 
 class RefreshReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val pending = goAsync()
         val app = context.applicationContext
-        Thread { try { Scheduler.refresh(app) } finally { pending.finish() } }.start()
+        runAsync {
+            Scheduler.refresh(app)
+            Presence.apply(app, Presence.check(app)) // زنجیره‌ی بررسی حضور اگر قطع شده بود دوباره راه می‌افتد
+        }
     }
 }
 
+/** بررسی سبک و دوره‌ای حضور (روز هر ۱۰ دقیقه، شب هر ساعت): سرویس زنگ فوری را روشن/خاموش می‌کند. */
+class PresenceReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext
+        runAsync {
+            try { Presence.apply(app, Presence.check(app)) }
+            finally { Presence.scheduleNext(app) } // زنجیره هرگز قطع نشود
+        }
+    }
+}
+
+/** بعد از روشن‌شدن گوشی یا به‌روزرسانی اپ: آلارم‌ها و بررسی حضور دوباره تنظیم می‌شوند (سرویس فقط اگر حاضر باشد). */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val pending = goAsync()
         val app = context.applicationContext
-        Thread { try { Scheduler.rescheduleAll(app); Scheduler.refresh(app); LiveService.start(app) } finally { pending.finish() } }.start()
+        runAsync {
+            Scheduler.rescheduleAll(app)
+            Scheduler.refresh(app)
+            Presence.apply(app, Presence.check(app))
+        }
     }
 }

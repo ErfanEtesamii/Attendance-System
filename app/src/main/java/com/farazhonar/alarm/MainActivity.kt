@@ -287,6 +287,8 @@ private fun Home(onLogout: () -> Unit) {
                         Store.saveLastPresence(ctx, p); present = p
                         checkInMs = j.optString("checkInAt", "").let { if (it.isBlank()) null else try { java.time.Instant.parse(it).toEpochMilli() } catch (e: Exception) { null } }
                     } catch (ignored: Exception) { }
+                    // سرویس زنگ فوری فقط هنگام حضور (آفلاین ⇒ فقط وضعیت کمتر از ۲۰ دقیقه) + زمان‌بندی بررسی بعدی
+                    Presence.apply(ctx, Presence.cached(ctx))
                     Avatar.sync(ctx)
                 }
                 if (Store.token(ctx) == null) { onLogout(); return@launch }
@@ -303,7 +305,6 @@ private fun Home(onLogout: () -> Unit) {
     LaunchedEffect(Unit) {
         granting = true
         grantNext()
-        LiveService.start(ctx)
         reload()
         while (true) { delay(30_000); now = System.currentTimeMillis() }
     }
@@ -838,8 +839,11 @@ private fun SettingsTab(rev: Int, onChanged: () -> Unit, onLogout: () -> Unit) {
         item {
             Section("زنگ فوری مدیر", "وقتی مالک یا ادمین زنگ فوری بزند، اگر در شرکت باشید گوشی‌تان زنگ می‌خورد") {
                 var live by remember(rev) { mutableStateOf(Store.liveOn(ctx)) }
-                SettingRow("🚨", Red, "دریافت زنگ فوری", "یک اعلان کوچک همیشه در نوار بالا می‌ماند") {
-                    Switch(checked = live, onCheckedChange = { live = it; Store.setLiveOn(ctx, it); if (it) LiveService.start(ctx) else LiveService.stop(ctx) }, colors = appSwitch())
+                SettingRow("🚨", Red, "دریافت زنگ فوری", "فقط وقتی در شرکت هستید یک اعلان کوچک در نوار بالا می‌ماند") {
+                    Switch(checked = live, onCheckedChange = {
+                        live = it; Store.setLiveOn(ctx, it)
+                        if (it) scope.launch(Dispatchers.IO) { try { Presence.apply(ctx, Presence.check(ctx)) } catch (e: Exception) { } } else LiveService.stop(ctx)
+                    }, colors = appSwitch())
                 }
             }
         }
@@ -874,7 +878,7 @@ private fun SettingsTab(rev: Int, onChanged: () -> Unit, onLogout: () -> Unit) {
             PCard {
                 Row(
                     Modifier.fillMaxWidth().clickable {
-                        scope.launch { withContext(Dispatchers.IO) { try { Store.token(ctx)?.let { Api.logout(it) } } catch (e: Exception) { }; LiveService.stop(ctx); Avatar.clear(ctx); try { Scheduler.rescheduleAll(ctx) } catch (e: Exception) { }; Store.clearLogin(ctx) }; onLogout() }
+                        scope.launch { withContext(Dispatchers.IO) { try { Store.token(ctx)?.let { Api.logout(it) } } catch (e: Exception) { }; Presence.cancel(ctx); Avatar.clear(ctx); try { Scheduler.rescheduleAll(ctx) } catch (e: Exception) { }; Store.clearLogin(ctx) }; onLogout() }
                     }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
