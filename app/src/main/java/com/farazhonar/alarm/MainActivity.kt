@@ -894,6 +894,21 @@ private fun SettingsTab(rev: Int, onChanged: () -> Unit, onLogout: () -> Unit) {
                 }
             }
         }
-        item { Text("آلارم فراز · نسخه‌ی ۲", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
+        item {
+            Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("آلارم فراز · نسخه‌ی ۲", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                Text(
+                    "Created by Erfan Etesami", fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
+                )
+                Text(
+                    "linkedin.com/in/erfanetesamii", fontSize = 12.sp, color = BrandText, textAlign = TextAlign.Center,
+                    textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                    modifier = Modifier
+                        .clickable { try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.linkedin.com/in/erfanetesamii/"))) } catch (e: Exception) { } }
+                        .padding(vertical = 8.dp, horizontal = 12.dp),
+                )
+            }
+        }
     }
 }
