@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -141,6 +142,10 @@ private fun Login(onDone: () -> Unit) {
     var showCode by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val model = Build.MODEL ?: "Android"
+    val scroll = rememberScrollState()
+    var codeFocused by remember { mutableStateOf(false) }
+    // صفحه‌کلید باز شد (پنجره کوچک‌تر ⇒ maxValue بزرگ‌تر): تا پایین بلغزد تا دکمه‌ی «ورود با کد» دیده شود
+    LaunchedEffect(codeFocused, scroll.maxValue) { if (codeFocused) scroll.animateScrollTo(scroll.maxValue) }
 
     fun finish(token: String, name: String) {
         Store.saveLogin(ctx, token, name)
@@ -178,7 +183,7 @@ private fun Login(onDone: () -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height(380.dp).background(heroBrush()).heroGlow())
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(70.dp))
             Box(Modifier.size(92.dp).clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = 0.14f)).border(1.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(30.dp)), contentAlignment = Alignment.Center) { Text("⏰", fontSize = 46.sp) }
             Spacer(Modifier.height(16.dp))
@@ -208,7 +213,8 @@ private fun Login(onDone: () -> Unit) {
                         OutlinedTextField(
                             value = code, onValueChange = { v -> code = v.filter { it.isDigit() }.take(8); error = null },
                             label = { Text("کد ۸ رقمی") }, singleLine = true, shape = RoundedCornerShape(16.dp),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            modifier = Modifier.fillMaxWidth().onFocusChanged { codeFocused = it.isFocused },
                         )
                         Spacer(Modifier.height(4.dp))
                         Text("در بات از منو «🖥 پنل» را بزنید تا کد بگیرید (۳ دقیقه اعتبار دارد).", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
