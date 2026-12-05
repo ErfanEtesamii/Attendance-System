@@ -21,19 +21,27 @@ object Scheduler {
     val ZONE: ZoneId = ZoneId.of("Asia/Tehran")
     private const val REFRESH_CODE = 7001
 
+    /** برنامه‌ی سرور ⇒ فهرست آلارم‌ها. JSON خراب یا رویداد ناقص (بی‌تاریخ، ساعت نامعتبر) نادیده گرفته می‌شود و هرگز خطا نمی‌دهد. */
     fun parse(json: String?): List<AlarmItem> {
         if (json.isNullOrBlank()) return emptyList()
-        val out = mutableListOf<AlarmItem>()
-        val days = JSONObject(json).optJSONArray("days") ?: return out
+        val root = try { JSONObject(json) } catch (e: Exception) { return emptyList() }
+        val days = root.optJSONArray("days") ?: return emptyList()
+        val out = mutableListOf<Pair<Long, AlarmItem>>()
         for (i in 0 until days.length()) {
-            val d = days.getJSONObject(i)
+            val d = days.optJSONObject(i) ?: continue
+            val date = d.optString("date", "")
             val events = d.optJSONArray("events") ?: continue
             for (j in 0 until events.length()) {
-                val e = events.getJSONObject(j)
-                out.add(AlarmItem(d.getString("date"), e.getString("time"), e.getString("kind"), e.optString("title"), e.optString("body"), e.optString("id")))
+                val e = events.optJSONObject(j) ?: continue
+                val time = e.optString("time", "")
+                val kind = e.optString("kind", "")
+                if (date.isBlank() || time.isBlank() || kind.isBlank()) continue
+                val item = AlarmItem(date, time, kind, e.optString("title"), e.optString("body"), e.optString("id"))
+                val at = try { item.epochMs } catch (ex: Exception) { continue } // تاریخ/ساعت نامعتبر
+                out.add(at to item)
             }
         }
-        return out.sortedBy { it.epochMs }
+        return out.sortedBy { it.first }.map { it.second }
     }
 
     private fun pi(ctx: Context, code: Int, item: AlarmItem?, pre: Boolean = false): PendingIntent {
