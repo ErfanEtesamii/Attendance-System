@@ -878,7 +878,7 @@ private fun SettingsTab(rev: Int, onChanged: () -> Unit, onLogout: () -> Unit) {
             PCard {
                 Row(
                     Modifier.fillMaxWidth().clickable {
-                        scope.launch { withContext(Dispatchers.IO) { try { Store.token(ctx)?.let { Api.logout(it) } } catch (e: Exception) { }; Presence.cancel(ctx); Avatar.clear(ctx); try { Scheduler.rescheduleAll(ctx) } catch (e: Exception) { }; Store.clearLogin(ctx) }; onLogout() }
+                        scope.launch { withContext(Dispatchers.IO) { try { Store.token(ctx)?.let { Api.logout(it) } } catch (e: Exception) { }; Presence.cancel(ctx); Avatar.clear(ctx); Store.clearLogin(ctx); try { Scheduler.rescheduleAll(ctx) } catch (e: Exception) { } }; onLogout() }
                     }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
