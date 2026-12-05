@@ -116,7 +116,47 @@ class AlarmService : Service() {
             try { ctx.getSystemService(NotificationManager::class.java)?.cancel(NOTIF_ID) } catch (e: Exception) { }
         }
 
+        /**
+         * شروع آلارم. فقط بعد از تأیید حضور صدا زده شود.
+         * اگر اندروید ۱۲+ اجازه‌ی شروع سرویس پیش‌زمینه از پس‌زمینه را نداد، یک اعلان پرصدا (کانال جایگزین) نشان داده می‌شود
+         * تا آلارم بی‌صدا گم نشود.
+         */
+        fun ring(ctx: android.content.Context, title: String, body: String, kind: String) {
+            try {
+                androidx.core.content.ContextCompat.startForegroundService(ctx, Intent(ctx, AlarmService::class.java)
+                    .putExtra("title", title).putExtra("body", body).putExtra("kind", kind))
+            } catch (e: Exception) {
+                android.util.Log.w("FarazAlarm", "alarm service not allowed, using fallback notification", e)
+                notifyFallback(ctx, title, body)
+            }
+        }
+
+        private fun notifyFallback(ctx: android.content.Context, title: String, body: String) {
+            try {
+                val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+                if (nm.getNotificationChannel(FALLBACK_CHANNEL) == null) {
+                    nm.createNotificationChannel(NotificationChannel(FALLBACK_CHANNEL, "آلارم (جایگزین)", NotificationManager.IMPORTANCE_HIGH).apply {
+                        setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                        enableVibration(true)
+                    })
+                }
+                val open = PendingIntent.getActivity(ctx, 4, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+                val n = Notification.Builder(ctx, FALLBACK_CHANNEL)
+                    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                    .setContentTitle(title).setContentText(body)
+                    .setStyle(Notification.BigTextStyle().bigText(body))
+                    .setCategory(Notification.CATEGORY_ALARM)
+                    .setContentIntent(open).setAutoCancel(true)
+                    .setTimeoutAfter(10 * 60_000L)
+                    .build()
+                nm.notify(FALLBACK_NOTIF_ID, n)
+            } catch (e: Exception) { /* اجازه‌ی اعلان نیست */ }
+        }
+
         const val CHANNEL = "faraz_alarm"
+        private const val FALLBACK_CHANNEL = "faraz_alarm_fallback"
+        private const val FALLBACK_NOTIF_ID = 44
         const val NOTIF_ID = 41
         const val ACTION_STOP = "com.farazhonar.alarm.STOP"
     }
