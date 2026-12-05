@@ -43,6 +43,11 @@ class AlarmActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
+        else {
+            // اندروید ۸.۰ (API 26): ویژگی‌های showWhenLocked/turnScreenOn مانیفست کار نمی‌کند
+            @Suppress("DEPRECATION")
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        }
         getSystemService(KeyguardManager::class.java)?.requestDismissKeyguard(this, null)
         val title = intent.getStringExtra("title") ?: "آلارم"
         val body = intent.getStringExtra("body") ?: ""
@@ -81,9 +86,16 @@ class AlarmActivity : ComponentActivity() {
     }
 
     // کلیدهای صدا = قطع آلارم (مثل آلارم‌های معمولی)
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        if (event.action == android.view.KeyEvent.ACTION_DOWN && (event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) { stop(); return true }
-        return super.dispatchKeyEvent(event)
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) { stop(); return true }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    // singleTask: آلارم تازه وقتی این صفحه باز است ⇒ عنوان و متن تازه نشان داده شود
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
     }
 
     private fun stop() {
