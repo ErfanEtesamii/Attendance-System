@@ -2879,6 +2879,7 @@
     const main = planEl('button', { type: 'button', class: 'pl-row-main' },
       planEl('span', { class: 'pl-row-title', text: task.title }),
       statusText ? planEl('span', { class: `pl-row-status ${meta.cls}`, text: statusText }) : null,
+      isDone && (task.startTime || task.endTime) ? planEl('span', { class: 'pl-row-note', text: `⏱ ${task.startTime || '؟'} تا ${task.endTime || '؟'}` }) : null,
       isDone && task.note ? planEl('span', { class: 'pl-row-note', text: `توضیح: ${task.note}` }) : null,
       chips.length ? planEl('span', { class: 'pl-chips' }, chips) : null);
     main.dataset.taskId = String(task.id);
@@ -2893,8 +2894,18 @@
       moveBtn.title = limited ? 'به سقف انتقال رسیده؛ باید انجام شود یا حذف شود' : 'انتقال به روز بعد یا تاریخ مشخص';
       moveBtn.addEventListener('click', () => openTaskSheet(task.id, m.date, { src: 'myday', moving: true }));
     }
+    // تسکِ انجام‌شده: دکمه‌ی ⏱ برای باز کردن دوباره‌ی کادر «ساعت انجام + توضیح» (قبلاً فقط درست بعد از تیک‌زدن باز می‌شد و بعدش راهی برای افزودن/ویرایش ساعت نبود)
+    let editBtn = null;
+    if (isDone && !busy) {
+      const opened = myDay.noteOpen.has(task.id);
+      editBtn = planEl('button', { type: 'button', class: 'pl-move pl-edit-time', text: '⏱' });
+      editBtn.setAttribute('aria-label', `ساعت و توضیح انجام «${task.title}»`);
+      editBtn.setAttribute('aria-expanded', opened ? 'true' : 'false');
+      editBtn.title = 'ثبت یا ویرایش ساعت و توضیح انجام';
+      editBtn.addEventListener('click', () => { if (myDay.noteOpen.has(task.id)) { myDay.noteOpen.delete(task.id); myDay.drafts.delete(task.id); } else { myDay.noteOpen.add(task.id); myDay.focusNote = task.id; } renderMyDay(); });
+    }
     const extra = isDone && myDay.noteOpen.has(task.id) ? myDayNoteBox(task) : null;
-    return planEl('li', { class: `pl-row${isDone ? ' is-done' : ''}${extra ? ' has-extra' : ''}${limited ? ' is-carry-limit' : ''}` }, main, moveBtn, check, extra);
+    return planEl('li', { class: `pl-row${isDone ? ' is-done' : ''}${extra ? ' has-extra' : ''}${limited ? ' is-carry-limit' : ''}` }, main, moveBtn, editBtn, check, extra);
   }
 
   function renderMyDay() {
