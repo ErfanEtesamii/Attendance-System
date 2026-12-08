@@ -46,3 +46,15 @@
 
 .day-card.pl-day .day-list > li:not(.day-task-edit) { margin: 6px 0; padding: 10px 12px; border-radius: 14px; background: var(--bg-2); border: 0; }
 @media (prefers-reduced-motion: reduce) { .day-card.pl-day { animation: none; } }
+
+/* جعبه‌ی «توضیح و ساعت انجام» در «امروز من»: قبلاً همه (ساعت، توضیح، ثبت، بستن) در «یک ردیف» فشرده می‌شدند و روی موبایل خراب بود.
+   حالا: ساعت تمام‌عرض ← توضیح تمام‌عرض ← دو دکمه‌ی ثبت/بستن کنار هم. */
+.pl-note-box { flex-wrap: wrap; align-items: stretch; gap: 10px; padding: 8px 0 12px; }
+.pl-note-box > .pl-time-box { flex: 1 0 100%; margin: 0; padding: 12px; border: 1px solid var(--pl-line, #e3e7f0); border-radius: 14px; background: color-mix(in srgb, var(--pl-accent, #4f46e5) 4%, transparent); }
+.pl-note-box > .pl-field { flex: 1 0 100%; min-height: 76px; width: 100%; resize: vertical; box-sizing: border-box; }
+.pl-note-box > .pl-btn { flex: 1 1 0; min-height: 44px; height: auto; align-self: auto; }
+.pl-note-box .pl-time-ask { font-size: 13px; font-weight: 700; line-height: 1.7; }
+.pl-note-box .pl-time-row { display: flex; gap: 10px; }
+.pl-note-box .pl-time-field { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.pl-note-box .pl-time-input { width: 100%; min-height: 44px; box-sizing: border-box; }
+.pl-note-box .pl-time-box > .pl-btn { width: 100%; min-height: 44px; }

@@ -634,6 +634,8 @@
           const maxEff = Math.max(1, ...d.records.map((r) => (r.summary.effectiveMinutes > 0 ? r.summary.effectiveMinutes : 0)));
           const cleanIp = (v) => String(v || '').replace(/^::ffff:/i, '');
           const chips = [['all', 'همه', d.records.length]].concat(Object.keys(counts).filter((k) => counts[k]).map((k) => [k, GROUP_LABEL[k], counts[k]]));
+          // روزی که دورکاریِ تأییدشده دارد (حتی اگر در رکورد حضوری ادغام شده و via_remote=0 مانده، مثل ثبت دستی) تگ «دورکاری» می‌گیرد
+          const remoteDates = new Set((d.remoteDays || []).filter((x) => (x.sessions || []).some((z) => z.status === 'approved')).map((x) => x.date));
           const dayCard = (r) => {
             const iso = String(r.record_date || '').slice(0, 10);
             const j = iso && window.Jalali.isoToJalali(iso);
@@ -658,7 +660,7 @@
                 ${late ? `<span class="atd-m is-late"><em>تأخیر</em><b>${fmt.min(late)}</b></span>` : ''}
               </span>
               <span class="atd-state">
-                ${AP.statusBadge(r.status)}${r.via_remote ? ` ${AP.badge('purple', 'دورکاری')}` : ''}
+                ${AP.statusBadge(r.status)}${(r.via_remote || remoteDates.has(r.record_date)) ? ` ${AP.badge('purple', 'دورکاری')}` : ''}
                 ${ipTitle ? `<span class="atd-ip" title="${esc(ipTitle)}">IP</span>` : ''}
               </span>
             </button>`;
