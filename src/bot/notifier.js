@@ -3,6 +3,8 @@
 // سبک و جدا فقط برای ارسال می‌سازیم. استفاده در: تأیید/رد مرخصی و اصلاح دستی رکورد از پنل وب.
 
 const config = require('../config');
+// سقف انتظار هر درخواست تلگرام: روی شبکه‌ی «سیاه‌چاله» (قطعی DNS/فیلتر) درخواست تا timeout سیستم‌عامل معلق نمی‌ماند و job ها نمی‌ایستند.
+const TELEGRAM_REQUEST_TIMEOUT_MS = 30000;
 
 let botInstance;
 let TelegramBot;
@@ -12,7 +14,7 @@ function getNotifierBot() {
   if (!config.telegramBotToken) return null;
   if (!botInstance) {
     TelegramBot = TelegramBot || require('node-telegram-bot-api');
-    botInstance = new TelegramBot(config.telegramBotToken, { polling: false });
+    botInstance = new TelegramBot(config.telegramBotToken, { polling: false, request: { timeout: TELEGRAM_REQUEST_TIMEOUT_MS } });
   }
   return botInstance;
 }

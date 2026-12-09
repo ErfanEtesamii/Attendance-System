@@ -215,7 +215,7 @@ function readBreaks(breaks) {
     const startMs = new Date(b.start_time).getTime();
     const endMs = b.end_time ? new Date(b.end_time).getTime() : null;
     if (Number.isNaN(startMs) || Number.isNaN(endMs)) { invalid = true; continue; }
-    items.push({ lunch: isLunch(b), startMs, endMs });
+    items.push({ lunch: isLunch(b), startMs, endMs, viaRemote: b.via_remote === 1 || b.via_remote === true });
   }
   return { items, invalid };
 }
@@ -266,7 +266,8 @@ function normalizeLeaveWindows(approvedLeaves, workStart, workEnd) {
 function paidBreakSplit(items, count, minutes, countUnlimited = false) {
   const paid = new Map();
   if (!(minutes > 0) || (!countUnlimited && !(count > 0))) return paid;
-  const shorts = items.filter((b) => !b.lunch && b.endMs !== null).sort((a, b) => a.startMs - b.startMs);
+  // استراحتِ سیستمیِ via_remote (فاصله‌ی حضوری←دورکاری، بیرون از شرکت) هرگز با حقوق نیست و از سهمیه‌ی استراحت کم نمی‌کند
+  const shorts = items.filter((b) => !b.lunch && !b.viaRemote && b.endMs !== null).sort((a, b) => a.startMs - b.startMs);
   let remaining = minutes * 60000;
   (countUnlimited ? shorts : shorts.slice(0, Math.floor(count))).forEach((b) => { // countUnlimited: بدون سقف تعداد؛ فقط استخر دقیقه
     const ms = Math.max(0, Math.min(b.endMs - b.startMs, remaining));

@@ -50,7 +50,7 @@
 .inbox-card > .view-header > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .inbox-card > .view-header .sub { margin: 0; }
 .inbox-body { display: flex; flex-direction: column; gap: 10px; }
-.inbox-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 10px; align-items: start; }
+.inbox-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 10px; align-items: start; }
 .inbox-grid:empty { display: none; }
 /* گروه دارای مورد: سرتیتر تمام‌عرض و مورد‌ها در شبکه (عرض را پر می‌کنند، نه یک ستون باریک) */
 .inbox-group { padding: 10px 12px; background: var(--card); border: 1px solid var(--border); box-shadow: inset -3px 0 0 var(--accent); }

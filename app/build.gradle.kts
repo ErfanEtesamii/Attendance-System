@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,17 +13,32 @@ android {
         applicationId = "com.farazhonar.alarm"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         // آدرس سرور حضور و غیاب (بدون اسلش آخر)
         buildConfigField("String", "BASE_URL", "\"https://attendance.farazhonar.com\"")
     }
 
+    // امضای ثابت release: فایل keystore.properties را کنار settings.gradle.kts بگذارید (storeFile, storePassword, keyAlias, keyPassword).
+    // نبودنش ⇒ مثل قبل با کلید debug امضا می‌شود. کلید debug روی هر کامپیوتر فرق دارد و آپدیت روی گوشی‌ها با «signature mismatch» رد می‌شود.
+    val keystoreProps = Properties().apply {
+        val f = rootProject.file("keystore.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    signingConfigs {
+        if (keystoreProps.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
-            // برای نصب لوکال با کلید debug امضا می‌شود (بدون نیاز به keystore)
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

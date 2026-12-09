@@ -14,6 +14,21 @@ private inline fun BroadcastReceiver.runAsync(crossinline block: () -> Unit) {
     }.start()
 }
 
+/**
+ * بررسی حضور در لحظه‌ی آلارم، با سقف ۳٫۵ ثانیه: اینترنت ضعیف/DNS کند آلارم را ۶ تا ۱۲ ثانیه عقب نیندازد.
+ * جوابی نیامد ⇒ همان وضعیت تازه‌ی ذخیره‌شده (کمتر از ۲۰ دقیقه)؛ درخواست در پس‌زمینه تمام می‌شود و وضعیت را به‌روز می‌کند.
+ */
+private fun checkQuick(app: Context): Boolean {
+    val ex = java.util.concurrent.Executors.newSingleThreadExecutor()
+    return try {
+        ex.submit<Boolean> { Presence.check(app) }.get(3500, java.util.concurrent.TimeUnit.MILLISECONDS)
+    } catch (e: Exception) {
+        Presence.cached(app)
+    } finally {
+        ex.shutdown()
+    }
+}
+
 /** لحظه‌ی آلارم: فقط اگر کاربر همین الان «در شرکت» است، آلارم پخش می‌شود. */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -23,7 +38,7 @@ class AlarmReceiver : BroadcastReceiver() {
         runAsync {
             try {
                 // آفلاین: فقط وضعیت کمتر از ۲۰ دقیقه‌ای قبول است (Presence.FRESH_MS)
-                val present = Presence.check(app)
+                val present = checkQuick(app)
                 if (present) {
                     if (intent.getBooleanExtra("pre", false)) {
                         notifyPre(app, title, intent.getStringExtra("time") ?: "", Store.preMinutes(app))

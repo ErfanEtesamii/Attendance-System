@@ -53,6 +53,7 @@ class LiveService : Service() {
                 // وضعیت حضور کهنه شده (PresenceReceiver دیر اجرا شده): دوباره بپرس؛ حاضر نیست ⇒ پایان
                 if (!Presence.cached(this) && !Presence.check(this)) break
                 try {
+                    val t0 = System.currentTimeMillis()
                     val j = Api.rings(token, since, 25)
                     if (!alive(me)) break // در حین long-poll متوقف شدیم: زنگی پخش نشود
                     val last = j.optLong("last", since)
@@ -74,6 +75,9 @@ class LiveService : Service() {
                         since = last
                     }
                     Store.setRingLast(this, since)
+                    // پاسخ خیلی زود آمد (مثلاً خالی/خراب): حلقه‌ی بدون خواب CPU و باتری را نسوزاند
+                    val spent = System.currentTimeMillis() - t0
+                    if (spent < MIN_POLL_MS && !sleep(MIN_POLL_MS - spent)) break
                 } catch (e: ApiException) {
                     if (e.status == 401) break
                     if (!sleep(15_000)) break
@@ -126,6 +130,7 @@ class LiveService : Service() {
     companion object {
         const val CHANNEL = "faraz_live"
         const val NOTIF_ID = 43
+        private const val MIN_POLL_MS = 3_000L
 
         /** فقط اگر وارد شده، گزینه روشن و حضور تازه تأیید شده باشد. */
         fun start(ctx: Context) {

@@ -24,7 +24,11 @@ object Api {
             val status = conn.responseCode
             val stream = if (status in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            val json = try { JSONObject(text) } catch (ignored: Exception) { JSONObject() }
+            val json = try { JSONObject(text) } catch (ignored: Exception) {
+                // پاسخ ۲۰۰ ولی غیر JSON (صفحه‌ی ورود وای‌فای/پروکسی): نباید «داده‌ی خالی» حساب شود (وگرنه «غایب» ثبت و برنامه‌ی آلارم پاک می‌شد)
+                if (status in 200..299 && text.isNotBlank()) throw java.io.IOException("پاسخ غیر JSON از سرور ($status)")
+                JSONObject()
+            }
             if (status !in 200..299) throw ApiException(status, json.optString("error", "خطای سرور ($status)"))
             return json
         } finally {

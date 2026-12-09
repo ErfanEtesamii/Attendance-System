@@ -296,7 +296,7 @@ tr.clickable:hover .pf-person b { color: var(--brand); }
   animation: pf-rise var(--motion-enter) var(--ease-out) both; }
 .pf-insightcard h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: var(--fs-md, 16px); }
 .pf-insightcard h3 svg { width: 18px; height: 18px; color: var(--brand); }
-.pf-insightcard ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.pf-insightcard ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 .pf-ins { --i: var(--brand); display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-lg, 14px); font-size: var(--fs-sm); line-height: 1.8;
   background: color-mix(in srgb, var(--i) 8%, transparent); border: 1px solid color-mix(in srgb, var(--i) 20%, transparent); }
 .pf-ins.good { --i: var(--green); } .pf-ins.warn { --i: var(--orange); } .pf-ins.bad { --i: var(--red); } .pf-ins.info { --i: var(--blue); }
@@ -311,12 +311,12 @@ tr.clickable:hover .pf-person b { color: var(--brand); }
 .pf-tabpanel { padding: var(--space-4); }
 .pf-tabpanel h4, .modal-body h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-sm); color: var(--brand); }
 .pf-panel-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
-.pf-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-4); }
+.pf-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--space-4); }
 .pf-block { margin-bottom: var(--space-4); }
 .pf-search input { min-width: 220px; }
 tr.clickable[data-date], tr.clickable[data-id] { cursor: pointer; }
 
-.pf-leaders { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+.pf-leaders { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
 .pf-leadercard { --mt: var(--brand); padding: 14px 16px; border-radius: var(--r-xl); border: 1px solid color-mix(in srgb, var(--mt) 22%, var(--border));
   background: radial-gradient(110% 90% at 100% 0%, color-mix(in srgb, var(--mt) 10%, transparent), transparent 60%), var(--card); animation: pf-rise var(--motion-enter) var(--ease-out) both; }
 .pf-leadercard h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: var(--fs-sm); color: var(--mt); }
@@ -363,7 +363,7 @@ tr.clickable[data-date], tr.clickable[data-id] { cursor: pointer; }
 .pf-svg .pf-bar-break { stroke: none; }
 
 /* ===== ۳۸-د) فشرده‌سازی جدول‌ها و خوانایی برترین‌ها ===== */
-.pf-leaders { grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); }
+.pf-leaders { grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); }
 .pf-leader em { font-size: 11.5px; }
 .pf-team th, .pf-team td, .pf-daily th, .pf-daily td { padding-inline: 9px; font-size: var(--fs-xs); white-space: nowrap; }
 .pf-team .pf-person b, .pf-daily td:first-child { font-size: var(--fs-sm); }
@@ -717,7 +717,7 @@ tr.clickable[data-date], tr.clickable[data-id] { cursor: pointer; }
   gap: 16px;
 }
 .pf-paytable-pay tbody {
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   align-items: start;
   padding-bottom: 32px;
 }

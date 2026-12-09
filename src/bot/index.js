@@ -1,5 +1,7 @@
 const TelegramBot = require('node-telegram-bot-api');
 const config = require('../config');
+// سقف انتظار هر درخواست تلگرام: روی شبکه‌ی «سیاه‌چاله» (قطعی DNS/فیلتر) درخواست تا timeout سیستم‌عامل معلق نمی‌ماند و job ها نمی‌ایستند.
+const TELEGRAM_REQUEST_TIMEOUT_MS = 30000;
 const session = require('./session');
 const { routeMenuText, handleMenuCallback } = require('./menu/menuRouter');
 const { isPickerCallback, handlePickerCallback } = require('./ui/pickerRouter');
@@ -45,7 +47,7 @@ function createBot() {
     );
   }
 
-  const bot = new TelegramBot(config.telegramBotToken, { polling: true });
+  const bot = new TelegramBot(config.telegramBotToken, { polling: true, request: { timeout: TELEGRAM_REQUEST_TIMEOUT_MS } });
   // بخش ۲-ج۱: نبض واقعی polling برای /api/health و watchdog (متد getUpdates پیچیده می‌شود)
   instrumentBot(bot);
 

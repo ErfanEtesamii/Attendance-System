@@ -240,7 +240,7 @@
 @media (prefers-reduced-motion: reduce) { .cm-ring-fg, .tb-bar .hbar-fill { animation: none; } }
 
 /* ===== «وضعیت من»: ردیف پول — کارت حقوق و کارت پورسانت کنار هم، جمع‌وجور و هم‌سبک (الگو: کارت حقوق مینی‌اپ) ===== */
-.ms-money { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-4); margin: var(--space-4) 0; align-items: stretch; }
+.ms-money { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: var(--space-4); margin: var(--space-4) 0; align-items: stretch; }
 .cm-card, .ms-money .earn-card, .ms-stats-earn > .earn-card, .ms-stats-earn > .cm-card { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; margin: 0; padding: var(--space-4) var(--space-5); border-radius: var(--r-xl); border: 1px solid color-mix(in srgb, var(--green) 22%, var(--border)); background: radial-gradient(220px 140px at 0% 0%, color-mix(in srgb, var(--green) 15%, transparent), transparent 72%), radial-gradient(200px 130px at 100% 100%, color-mix(in srgb, var(--accent-2) 13%, transparent), transparent 72%), var(--card); box-shadow: 0 20px 36px -28px color-mix(in srgb, var(--green) 50%, transparent); }
 .cm-card::before, .ms-money .earn-card::before, .ms-stats-earn > .earn-card::before, .ms-stats-earn > .cm-card::before { content: ""; position: absolute; z-index: -1; width: 150px; height: 150px; inset-inline-end: -52px; inset-block-start: -62px; border-radius: 50%; border: 20px solid color-mix(in srgb, var(--green) 7%, transparent); pointer-events: none; }
 .cm-card-head { display: flex; align-items: center; gap: var(--space-2); }

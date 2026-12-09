@@ -53,7 +53,8 @@
 .emp-v2 .emp-count { margin: 12px 4px; }
 
 /* ===== نمای کارتی ===== */
-.emp-v2 .emp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.emp-v2 .emp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 14px; }
+.emp-v2 .emp-card { min-width: 0; max-width: 100%; }
 .emp-v2 .emp-cards > .empty { grid-column: 1 / -1; }
 .emp-v2 .emp-card {
   --tone: var(--red-solid);
@@ -100,7 +101,7 @@
   .emp-v2 .emp-toolbar select { flex: 1 1 130px; }
   .emp-v2 .emp-view-toggle { margin-inline-start: 0; width: 100%; }
   .emp-v2 .emp-view-toggle button { flex: 1; }
-  .emp-v2 .emp-cards { grid-template-columns: 1fr; }
+  .emp-v2 .emp-cards { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .emp-v2 .emp-stat.is-click:hover, .emp-v2 .emp-card:hover { transform: none; }

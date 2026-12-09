@@ -58,3 +58,17 @@
 .pl-note-box .pl-time-field { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .pl-note-box .pl-time-input { width: 100%; min-height: 44px; box-sizing: border-box; }
 .pl-note-box .pl-time-box > .pl-btn { width: 100%; min-height: 44px; }
+
+/* ===== ریسپانسیو (بازبینی ۱۴۰۵/۰۹): عرض‌های تبلت/دسکتاپ و تایمر ===== */
+/* مینی‌اپ روی تبلت/تلگرام دسکتاپ تا ۱۴۴۰ کشیده می‌شد؛ ستون محتوا و نوار پایین را به عرض موبایل/تبلتِ کوچک محدود و وسط‌چین می‌کنیم. */
+#app { width: 100%; max-width: 640px; margin-inline: auto; }
+.bottom-nav { max-width: 640px; margin-inline: auto; }
+/* تایمر داخل حلقه: روی عرض‌های ≥۷۶۸ فونت ۴۰px در حلقه‌ی ~۱۸۰px دو خطه می‌شد («07:25:5» و «8»). تک‌خط + اندازه نسبت به خودِ حلقه. */
+.timer { white-space: nowrap; }
+.progress-ring { container-type: inline-size; }
+.progress-ring .timer { font-size: clamp(22px, 12.5cqw, 36px); }
+/* هدر در ≤۳۴۰px: عنوان و ساعت/تاریخ به هم نچسبند */
+@media (max-width: 340px) {
+  .app-header { flex-wrap: wrap; row-gap: 6px; }
+  .app-header .header-date { margin-inline-start: auto; }
+}

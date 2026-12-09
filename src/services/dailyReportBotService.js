@@ -3,6 +3,8 @@
 // گیرنده: فقط مالک/ادمینِ فعالی که یک‌بار بات گزارش را /start کرده (تلگرام اجازه‌ی پیام‌دادن اول به کاربر را نمی‌دهد).
 'use strict';
 const config = require('../config');
+// سقف انتظار هر درخواست تلگرام: روی شبکه‌ی «سیاه‌چاله» (قطعی DNS/فیلتر) درخواست تا timeout سیستم‌عامل معلق نمی‌ماند و job ها نمی‌ایستند.
+const TELEGRAM_REQUEST_TIMEOUT_MS = 30000;
 const { getDb } = require('../db/connection');
 const usersRepository = require('../repositories/usersRepository');
 const attendanceRepository = require('../repositories/attendanceRepository');
@@ -157,7 +159,7 @@ async function decorate() {
 function start() {
   if (!enabled()) return null;
   const TelegramBot = require('node-telegram-bot-api');
-  bot = new TelegramBot(config.reportBotToken, { polling: true });
+  bot = new TelegramBot(config.reportBotToken, { polling: true, request: { timeout: TELEGRAM_REQUEST_TIMEOUT_MS } });
   const safe = (fn) => (msg) => { fn(msg).catch((e) => console.error('[reportBot]', e.message)); };
   bot.onText(/^\/start/, safe(handleStart));
   bot.onText(/^(\/today|📋 گزارش امروز)/, safe(handleToday));

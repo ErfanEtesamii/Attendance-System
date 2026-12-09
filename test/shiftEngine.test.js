@@ -187,14 +187,14 @@ describe('شیفت شب (S3-6c) — ثبت ورود/خروج و Job', () => {
     assert.equal(attendanceRepo.recordCheckIn(nightUser.id, '192.168.10.5').record_date, '2026-09-15');
   });
 
-  test('کاربر بدون شیفت/شیفت عادی: record_date مثل قبل (todayDateString، بدون تغییر)', opts, () => {
+  test('کاربر بدون شیفت/شیفت عادی: record_date = «امروزِ شرکت» (تهران)، نه UTC (رفع باگ ورود بامداد)', opts, () => {
     const plain = makeUser();
-    setNow('2026-09-15', '00:40'); // ۲۱:۱۰ روز قبل به UTC
+    setNow('2026-09-15', '00:40'); // ۲۱:۱۰ روز قبل به UTC؛ ولی در تهران هنوز/از همین ۱۵ شهریور-میلادی است
     const r = attendanceRepo.recordCheckIn(plain.id, '192.168.10.6');
-    assert.equal(r.record_date, new Date().toISOString().slice(0, 10));
+    assert.equal(r.record_date, '2026-09-15'); // قبلاً (UTC) اشتباهاً 2026-09-14 ثبت می‌شد
     const day = makeUser();
     usersRepo.setUserShift(day.id, shiftsRepo.createShift(shiftOf({ name: 'روز', startTime: '08:00', endTime: '16:00' })).id);
-    assert.equal(attendanceRepo.recordCheckIn(day.id, '192.168.10.7').record_date, new Date().toISOString().slice(0, 10));
+    assert.equal(attendanceRepo.recordCheckIn(day.id, '192.168.10.7').record_date, '2026-09-15');
   });
 
   test('Job بستن خودکار: شیفتِ در جریان امروز دست نمی‌خورد، شیفتِ تمام‌شده‌ی دیروز علامت می‌خورد، کاربر عادی مثل قبل', opts, async () => {

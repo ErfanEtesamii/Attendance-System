@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -58,7 +61,7 @@ class AlarmActivity : ComponentActivity() {
             val body = if (live != null && AlarmService.playing) live.second else intentBody
             FarazTheme {
                 Column(
-                    Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF322C79), Color(0xFF17143A)))).padding(32.dp),
+                    Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF322C79), Color(0xFF17143A)))).verticalScroll(rememberScrollState()).padding(32.dp),
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(1f, 1.18f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "s")
@@ -74,13 +77,13 @@ class AlarmActivity : ComponentActivity() {
                     Spacer(Modifier.height(12.dp))
                     androidx.compose.material3.OutlinedButton(
                         onClick = { try { Scheduler.snooze(this@AlarmActivity, title, body, 5) } catch (e: Exception) { }; stop() },
-                        modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(26.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                     ) { Text("💤  ۵ دقیقه بعد یادم بنداز", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
                     Spacer(Modifier.height(10.dp))
                     Button(
                         onClick = { stop() },
-                        modifier = Modifier.fillMaxWidth().height(60.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
                         shape = RoundedCornerShape(30.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink),
                     ) { Text("متوقف کن", fontSize = 20.sp, fontWeight = FontWeight.Bold) }

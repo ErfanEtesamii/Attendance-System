@@ -53,7 +53,9 @@ object Presence {
     fun check(ctx: Context): Boolean {
         val token = Store.token(ctx) ?: return false
         val server: Boolean? = try {
-            Api.presence(token).optBoolean("present", false).also { Store.saveLastPresence(ctx, it) }
+            val j = Api.presence(token)
+            if (!j.has("present")) null // پاسخ ناقص ⇒ نامعلوم (نه «غایب»)
+            else j.optBoolean("present", false).also { Store.saveLastPresence(ctx, it) }
         } catch (e: ApiException) {
             if (e.status == 401) { Store.saveLastPresence(ctx, false); false } else null
         } catch (e: Exception) { null }
