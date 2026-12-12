@@ -64,9 +64,11 @@
 #app { width: 100%; max-width: 640px; margin-inline: auto; }
 .bottom-nav { max-width: 640px; margin-inline: auto; }
 /* تایمر داخل حلقه: روی عرض‌های ≥۷۶۸ فونت ۴۰px در حلقه‌ی ~۱۸۰px دو خطه می‌شد («07:25:5» و «8»). تک‌خط + اندازه نسبت به خودِ حلقه. */
-.timer { white-space: nowrap; }
+/* ساعتِ «07:25:58» بدون فاصله است و خودش نمی‌شکند؛ ولی متن فارسی «1 ساعت و 57 دقیقه» باید بتواند بین کلمات بشکند (قبلاً nowrap بود و از حلقه بیرون می‌زد). */
+.timer { white-space: normal; text-wrap: balance; text-align: center; max-width: 100%; }
 .progress-ring { container-type: inline-size; }
-.progress-ring .timer { font-size: clamp(22px, 12.5cqw, 36px); }
+.progress-ring-content { grid-template-columns: minmax(0, 1fr); }
+.progress-ring .timer { font-size: clamp(20px, 11.5cqw, 34px); line-height: 1.25; }
 /* هدر در ≤۳۴۰px: عنوان و ساعت/تاریخ به هم نچسبند */
 @media (max-width: 340px) {
   .app-header { flex-wrap: wrap; row-gap: 6px; }
