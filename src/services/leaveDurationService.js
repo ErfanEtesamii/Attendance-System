@@ -11,13 +11,21 @@ const leaveRepository = require('../repositories/leaveRepository');
 const { getCalendarDay } = require('../engine/calendarService');
 const { validateUnitInput, computeDuration, overlapDates, requestRowToValue: rowToValue } = require('../utils/leaveUnits');
 
-// تقویم روزِ کاربر با کش در همین فراخوانی (شیفت یک‌بار خوانده می‌شود)
+// تقویم روزِ کاربر با کش در همین فراخوانی. شیفتِ مؤثرِ «همان روز» خوانده می‌شود (نه شیفتِ امروز): در شیفت چرخشی ساعتِ ثابتِ هر روز هفته فرق دارد.
+// روزِ کاریِ بدون ساعت (شیفت چرخشی/بدون ساعت) ⇒ برای محاسبه‌ی مرخصی از ساعت کاری سراسری (تنظیمات) استفاده می‌شود؛ وگرنه «هیچ روز کاری» حساب می‌شد.
 function makeDayResolver(user) {
   const settings = settingsRepository.getAll();
-  const shift = user ? require('../repositories/shiftsRepository').findByUserId(user.id) : null;
+  const shiftsRepository = require('../repositories/shiftsRepository');
   const cache = new Map();
   return (date) => {
-    if (!cache.has(date)) cache.set(date, getCalendarDay(user, date, { settings, shift, holidays: holidaysRepository.listByDate(date) }));
+    if (!cache.has(date)) {
+      const shift = user ? shiftsRepository.shiftOn(user.id, date) : null;
+      let cal = getCalendarDay(user, date, { settings, shift, holidays: holidaysRepository.listByDate(date) });
+      if (cal && cal.isWorkingDay && (!cal.expectedStart || !cal.expectedEnd) && settings.workDayStart && settings.workDayEnd) {
+        cal = { ...cal, expectedStart: settings.workDayStart, expectedEnd: settings.workDayEnd };
+      }
+      cache.set(date, cal);
+    }
     return cache.get(date);
   };
 }
