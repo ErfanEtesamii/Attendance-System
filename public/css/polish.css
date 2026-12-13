@@ -544,8 +544,8 @@ body {
 .earnings-card .ux-collapse > summary::before { content: none; }
 .earnings-card .ux-collapse > summary svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .earnings-card .ux-collapse .earnings-note {
-  position: absolute; z-index: 3; inset-inline-end: 0; top: calc(100% + 6px);
-  width: max-content; max-width: 230px; margin: 0; padding: 8px 10px;
+  position: absolute; z-index: 3; inset-inline-end: 0; bottom: calc(100% + 6px); top: auto; /* بالای آیکون باز شود: کارت overflow:hidden دارد و پاپ‌اورِ پایین‌رو بریده می‌شد */
+  width: max-content; max-width: min(230px, 70vw); margin: 0; padding: 8px 10px;
   border-radius: 10px; background: #161246; border: 1px solid rgba(255,255,255,.18);
   color: #f6f8ed; font-size: 11px; line-height: 1.6;
 }
