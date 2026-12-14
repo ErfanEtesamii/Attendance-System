@@ -131,10 +131,20 @@ function parseQueueQuery(q, ctx) {
 
 const minutesBetween = (a, b) => (Date.parse(b) - Date.parse(a)) / 60000;
 
-// مدت استراحت‌های بسته‌شده و ساعت کار خالص (بر پایه‌ی ساعت‌های ثبت‌شده‌ی کارمند، نه ساعت اصلاح‌شده). نشست باز ⇒ workedMinutes = null.
+// مدت استراحت‌های بسته‌شده و ساعت کار خالص. اگر ساعتِ نشست «اصلاح/تأیید» شده (approved_start_at/approved_end_at)، همان بازه‌ی اصلاح‌شده مبناست
+// و استراحت‌ها به همان بازه بریده می‌شوند (مثل اصلاح ساعت که استراحت‌ها را به بازه‌ی جدید برش می‌دهد)؛ وگرنه ساعت‌های ثبت‌شده‌ی کارمند. نشست باز ⇒ workedMinutes = null.
 function sessionMinutes(row, breaks) {
-  const breakMinutes = Math.round(breaks.filter((b) => b.end_at).reduce((sum, b) => sum + minutesBetween(b.start_at, b.end_at), 0));
-  const workedMinutes = row.end_at ? Math.max(0, Math.round(minutesBetween(row.start_at, row.end_at)) - breakMinutes) : null;
+  const startAt = row.approved_start_at || row.start_at;
+  const endAt = row.approved_end_at || row.end_at;
+  const t0 = Date.parse(startAt);
+  const t1 = endAt ? Date.parse(endAt) : null;
+  const clip = (b) => {
+    const s = Math.max(Date.parse(b.start_at), t0);
+    const e = t1 === null ? Date.parse(b.end_at) : Math.min(Date.parse(b.end_at), t1);
+    return Math.max(0, e - s) / 60000;
+  };
+  const breakMinutes = Math.round(breaks.filter((b) => b.end_at).reduce((sum, b) => sum + clip(b), 0));
+  const workedMinutes = endAt ? Math.max(0, Math.round(minutesBetween(startAt, endAt)) - breakMinutes) : null;
   return { breakMinutes, workedMinutes };
 }
 
@@ -786,4 +796,4 @@ function reminderTargets() {
   return out;
 }
 
-module.exports = { PERM_READ, PERM_REVIEW, PERM_CREATE, createManual, adjustApproved, statusOf, readScopeFailure, reviewScopeFailure, queueScope, checkRead, checkReview, listQueue, approve, reject, approveBatch, pendingSummary, reminderTargets, rebuildMergedRecord, knownOnsiteSpan};
+module.exports = { sessionMinutes, PERM_READ, PERM_REVIEW, PERM_CREATE, createManual, adjustApproved, statusOf, readScopeFailure, reviewScopeFailure, queueScope, checkRead, checkReview, listQueue, approve, reject, approveBatch, pendingSummary, reminderTargets, rebuildMergedRecord, knownOnsiteSpan};
