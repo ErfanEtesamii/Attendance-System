@@ -37,7 +37,7 @@ describe('فیش بر اساس اداره‌ی کار', () => {
 
   test('گزینه‌ی فیش اداره‌ی کار در صفحه هست و به‌صورت پیش‌فرض خاموش است', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'public-admin', 'payslip.html'), 'utf8');
-    assert.match(html, /id="opt-labor"/);
+    assert.match(html, /name="tpl" value="labor"/);
     assert.equal(PS.DEFAULTS.labor, false);
   });
 });

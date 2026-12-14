@@ -358,7 +358,7 @@
     // --- اتصال کنترل‌ها به opts ---
     const bindCheck = (id, key) => { const el = $(id); el.checked = !!opts[key]; el.addEventListener('change', () => { opts[key] = el.checked; persist(); draw(); }); };
     { const el = $('opt-ins'); el.checked = !!opts.ins; el.addEventListener('change', () => { opts.ins = el.checked; persist(); state.sw.forEach((v, id) => { const sl = state.slips.get(id); const ed = state.edits.get(id) || {}; v.ins = opts.ins && ((sl && sl.insurance > 0) || parseAmount(ed.ins) > 0); }); draw(); }); }
- { const el = $('opt-labor'); el.checked = !!opts.labor; el.addEventListener('change', () => { opts.labor = el.checked; state.sw.clear(); persist(); draw(); }); }
+ doc.querySelectorAll('input[name="tpl"]').forEach((r) => { r.checked = (r.value === 'labor') === !!opts.labor; r.addEventListener('change', () => { if (r.checked) { opts.labor = r.value === 'labor'; state.sw.clear(); persist(); draw(); } }); });
  bindCheck('opt-extras', 'extras'); bindCheck('opt-ids', 'ids'); bindCheck('opt-sign', 'sign'); bindCheck('opt-stamp', 'stamp');
     const wageIn = $('opt-wage'); wageIn.value = num(opts.wage);
     wageIn.addEventListener('change', () => { opts.wage = parseAmount(wageIn.value) || DEFAULT_DAILY_WAGE; wageIn.value = num(opts.wage); persist(); draw(); });

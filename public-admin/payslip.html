@@ -38,11 +38,15 @@
 
       <section class="ps-card">
         <h2>نوع فیش</h2>
+        <div class="ps-seg" role="radiogroup" aria-label="قالب فیش">
+          <label><input type="radio" name="tpl" value="normal" checked /><span>فیش معمولی</span></label>
+          <label><input type="radio" name="tpl" value="labor" /><span>فیش اداره‌ی کار</span></label>
+        </div>
+        <p class="ps-help">فیش اداره‌ی کار: روز کارکرد، مزد روزانه، بن کارگری، حق مسکن و بیمه ۷٪؛ بدون عیدی و سنوات.</p>
         <div class="ps-seg" role="radiogroup" aria-label="نوع فیش">
           <label><input type="radio" name="kind" value="plain" checked /><span>بدون عیدی و سنوات</span></label>
           <label><input type="radio" name="kind" value="eidi" /><span>با عیدی و سنوات</span></label>
         </div>
-        <label class="ps-sw"><input type="checkbox" id="opt-labor" /><i></i><span>فیش بر اساس اداره‌ی کار (روز کارکرد، مزد روزانه، بن کارگری، حق مسکن، بیمه ۷٪)</span></label>
         <p class="ps-help">عیدی = مزد روزانه × ۶۰ ÷ ۳۶۵ × روز مبنا؛ سنوات = نصف عیدی. روز مبنا روی هر فیش قابل ویرایش است.</p>
         <label class="ps-field"><span>مزد روزانه‌ی اداره‌ی کار (تومان)</span><input id="opt-wage" class="ps-input ltr" inputmode="numeric" autocomplete="off" /></label>
       </section>
