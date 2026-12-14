@@ -96,6 +96,9 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font-family: 
 .ic .l { color: #444; white-space: nowrap; font-size: 12px; }
 .ic .v { font-weight: 700; flex: 1; min-width: 20px; }
 .p-cols { display: grid; grid-template-columns: repeat(3, 1fr); }
+.p-cols.two { grid-template-columns: 1.3fr 1fr; }
+.slip.labor .p-info { grid-template-columns: repeat(4, 1fr); }
+.slip.labor .p-col:nth-child(2) .p-col-h { box-shadow: inset 0 -2px 0 #f7a01d; }
 .p-col { padding: 0 10px 6px; border-inline-start: 1px solid var(--paper-line); }
 .p-col:first-child { border-inline-start: 0; }
 .p-col-h { margin: 0 -10px 4px; padding: 4px; text-align: center; font-weight: 800; background: var(--paper-soft); border-bottom: 1px solid var(--paper-line); }

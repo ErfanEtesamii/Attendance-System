@@ -23,6 +23,28 @@
   const DEFAULT_DAILY_WAGE = 541850;
   const eidiOf = (wage, days) => Math.round((Number(wage) * 60 / 365) * Math.max(0, Number(days) || 0));
   const sanavatOf = (eidi) => Math.round(eidi / 2);
+  // فیش «بر اساس اداره‌ی کار» (مصوبه‌ی ۱۴۰۵؛ تومان). سال بعد فقط همین عددها عوض می‌شود.
+  //   حقوق ماهانه‌ی اداره‌ی کار = مزد روزانه×۳۰ + بن کارگری + حق مسکن = ۲۱٬۸۲۵٬۵۵۰ ⇒ روزی ۷۲۷٬۵۱۸ (÷۳۰)
+  //   روزهای کارکرد = مبلغ پرداختی کارمند ÷ آن روزانه (جزء صحیح، حداکثر ۳۰)؛ مزد = مزد روزانه × روز؛ بن و مسکن متناسب با روز؛
+  //   باقی‌مانده (تا برسد به مبلغ پرداختی) = بن کالا و سایر مزایا. بیمه‌ی سهم بیمه‌شده = ۷٪ جمع ناخالص.
+  const LABOR = { dailyWage: 554185, bon: 2200000, housing: 3000000, monthDays: 30, insuranceRate: 0.07 };
+  LABOR.monthly = LABOR.dailyWage * LABOR.monthDays + LABOR.bon + LABOR.housing;
+  LABOR.dailyTotal = LABOR.monthly / LABOR.monthDays;
+  function laborDaysOf(gross) {
+    const g = Math.max(0, Number(gross) || 0);
+    return Math.min(LABOR.monthDays, Math.floor(g / LABOR.dailyTotal + 1e-9));
+  }
+  // gross: مبلغ پرداختی (تومان)؛ days: اختیاری (ویرایش دستی)
+  function laborBreakdown(gross, days) {
+    const g = Math.max(0, Math.round(Number(gross) || 0));
+    const d = days == null ? laborDaysOf(g) : Math.max(0, Math.min(LABOR.monthDays, Math.round(Number(days) || 0)));
+    const wage = Math.round(LABOR.dailyWage * d);
+    const bon = Math.round((LABOR.bon / LABOR.monthDays) * d);
+    const housing = Math.round((LABOR.housing / LABOR.monthDays) * d);
+    const other = Math.max(0, g - wage - bon - housing);
+    const total = wage + bon + housing + other;
+    return { days: d, wage, bon, housing, other, gross: total, insurance: Math.round(total * LABOR.insuranceRate) };
+  }
   const dayOfYear = (jm, jd) => (jm <= 6 ? (jm - 1) * 31 + jd : 186 + (jm - 7) * 30 + jd);
 
   function jalaliDate(iso, J) {
@@ -30,6 +52,9 @@
       const j = (J || (root && root.Jalali)).isoToJalali(iso);
       return fa(`${j.jy}/${String(j.jm).padStart(2, '0')}/${String(j.jd).padStart(2, '0')}`);
     } catch (_) { return iso || ''; }
+  }
+  function jalaliYear(iso, J) {
+    try { return fa((J || (root && root.Jalali)).isoToJalali(iso).jy); } catch (_) { return ''; }
   }
   function jalaliDayOfYear(iso, J) {
     try { const j = (J || (root && root.Jalali)).isoToJalali(iso); return Math.min(365, dayOfYear(j.jm, j.jd)); } catch (_) { return 365; }
@@ -45,6 +70,7 @@
       userId: u.id,
       title: `فیش حقوقی فراز هنر / ${MONTHS[(meta.month || 1) - 1]} ماه`,
       monthName: MONTHS[(meta.month || 1) - 1],
+      year: jalaliYear(meta.to, J),
       date: jalaliDate(meta.to, J),
       eidiDays: jalaliDayOfYear(meta.to, J), // پیش‌فرض: از ۱ فروردین تا پایان همین ماه (قابل ویرایش برای هر کارمند)
       name: u.fullName || '',
@@ -69,7 +95,7 @@
 
   // ---------- تنظیمات شخصی ----------
   const STORE = 'payslip.opts.v1';
-  const DEFAULTS = { eidi: false, wage: DEFAULT_DAILY_WAGE, paper: 'a5', perPage: 1, ins: true, extras: true, ids: true, sign: true, stamp: true, company: 'فراز هنر', note: '' };
+  const DEFAULTS = { labor: false, eidi: false, wage: DEFAULT_DAILY_WAGE, paper: 'a5', perPage: 1, ins: true, extras: true, ids: true, sign: true, stamp: true, company: 'فراز هنر', note: '' };
   function loadOpts(storage) {
     try {
       const raw = storage && storage.getItem(STORE);
@@ -89,6 +115,7 @@
   function makeSlip(doc, s, st) {
     const mk = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
     const o = st.opts; const ed = st.ed || {}; const sw = st.sw;
+    if (o.labor) return makeLaborSlip(doc, s, st);
     const money = (v) => (v == null ? '' : num(v));
     const art = mk('article', 'slip');
     art.dataset.id = String(s.userId);
@@ -183,8 +210,117 @@
     return art;
   }
 
+
+  // ---------- فیش «بر اساس اداره‌ی کار» ----------
+  function makeLaborSlip(doc, s, st) {
+    const mk = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    const o = st.opts; const ed = st.ed || {}; const sw = st.sw;
+    const gross0 = s.amount == null ? 0 : s.amount;
+    const art = mk('article', 'slip labor');
+    art.dataset.id = String(s.userId);
+    art.dataset.base = s.amount == null ? '' : String(s.amount);
+    art.dataset.labor = '1';
+    if (ed.ins != null) art.dataset.insManual = '1';
+
+    const bar = mk('div', 'slip-bar no-print');
+    bar.appendChild(mk('b', 'slip-bar-name', s.name || '—'));
+    const l = mk('label', 'ps-mini'); const ci = doc.createElement('input'); ci.type = 'checkbox'; ci.checked = !!sw.ins; ci.dataset.sw = 'ins';
+    l.appendChild(ci); l.appendChild(mk('span', '', 'کسر بیمه (۷٪)')); bar.appendChild(l);
+    const amt = doc.createElement('input'); amt.type = 'text'; amt.className = 'ps-amt ltr'; amt.inputMode = 'numeric'; amt.autocomplete = 'off'; amt.dataset.insAmt = '1';
+    amt.placeholder = 'مبلغ بیمه (تومان)'; amt.setAttribute('aria-label', 'مبلغ کسر بیمه (تومان)');
+    amt.value = ed.ins != null ? ed.ins : num(laborBreakdown(gross0, ed.days != null ? parseAmount(ed.days) : undefined).insurance);
+    bar.appendChild(amt);
+    const rm = mk('button', 'ps-mini-btn', '✕ حذف از چاپ'); rm.type = 'button'; rm.dataset.act = 'remove'; bar.appendChild(rm);
+    art.appendChild(bar);
+
+    const paper = mk('div', 'paper');
+    const head = mk('div', 'p-head');
+    head.appendChild(mk('div', 'p-co', `فیش حقوق و دستمزد ${o.company || ''}`.trim()));
+    head.appendChild(mk('div', 'p-mid', 'هوالرزاق'));
+    const hd = mk('div', 'p-date'); hd.appendChild(mk('span', '', `دوره پرداخت: ${s.monthName} ${s.year || ''}`.trim())); hd.appendChild(mk('b', '', s.date)); head.appendChild(hd);
+    paper.appendChild(head);
+
+    const editable = (el, key, text) => { el.contentEditable = 'true'; el.dataset.key = key; el.setAttribute('role', 'textbox'); el.textContent = (ed[key] != null && key !== 'ins') ? ed[key] : text; return el; };
+    const info = mk('div', 'p-info');
+    const ic = (label, valEl) => { const c = mk('div', 'ic'); c.appendChild(mk('span', 'l', `${label}:`)); c.appendChild(valEl); info.appendChild(c); };
+    const days0 = ed.days != null ? parseAmount(ed.days) : laborDaysOf(gross0);
+    ic('نام و نام خانوادگی', mk('b', 'v', s.name));
+    ic('عنوان شغلی', editable(mk('b', 'v edit'), 'job', ''));
+    ic('وضعیت تأهل', editable(mk('b', 'v edit'), 'marital', ''));
+    ic('کد پرسنلی', mk('b', 'v', s.personnelCode ? fa(s.personnelCode) : ''));
+    const dv = editable(mk('b', 'v edit'), 'days', fa(days0)); dv.dataset.kind = 'ldays'; ic('روزهای کارکرد', dv);
+    const iv = mk('b', 'v'); iv.dataset.role = 'idays'; iv.textContent = fa(days0); ic('روزهای بیمه', iv);
+    const wv = mk('b', 'v'); wv.dataset.role = 'dwage'; wv.textContent = num(LABOR.dailyWage); ic('مزد روزانه', wv);
+    ic('واحد / دپارتمان', mk('b', 'v', s.department));
+    paper.appendChild(info);
+
+    const cols = mk('div', 'p-cols two');
+    const col = (title, items, cls) => {
+      const c = mk('div', `p-col ${cls || ''}`); c.appendChild(mk('div', 'p-col-h', title));
+      items.forEach(([lab, v, opt]) => {
+        const r = mk('div', `ln${opt && opt.total ? ' tot' : ''}`); r.appendChild(mk('span', 'l', lab));
+        const val = mk('span', 'v', v);
+        if (opt && opt.key) { editable(val, opt.key, v); val.classList.add('edit'); val.dataset.kind = opt.kind; val.setAttribute('aria-label', lab); }
+        if (opt && opt.role) val.dataset.role = opt.role;
+        r.appendChild(val); c.appendChild(r);
+      });
+      cols.appendChild(c);
+    };
+    col('دریافتی‌ها', [
+      ['مزد روزهای کارکرد', '', { role: 'lwage' }], ['بن کارگری (متناسب با روز کارکرد)', '', { role: 'lbon' }], ['حق مسکن (متناسب با روز کارکرد)', '', { role: 'lhousing' }],
+      ['بن کالا و سایر مزایا', '', { role: 'lother' }], ['جمع ناخالص', '', { role: 'lgross', total: true }],
+    ]);
+    col('کسورات', [
+      ['بیمه سهم بیمه‌شده (٪۷)', sw.ins ? (ed.ins != null ? ed.ins : '') : '', { key: 'ins', kind: 'lins' }],
+      ['سایر کسورات (مساعده، وام، مالیات)', '', { key: 'lother_sub', kind: 'sub' }],
+      ['جمع کسورات', '۰', { role: 'subs', total: true }],
+    ], 'last');
+    paper.appendChild(cols);
+
+    const paid = mk('div', 'p-paid');
+    paid.appendChild(mk('span', 'l', 'خالص پرداختی (تومان):')); const pv = mk('b', 'v big', ''); pv.dataset.role = 'paid'; paid.appendChild(pv);
+    paid.appendChild(mk('span', 'l', 'تاریخ پرداخت:')); paid.appendChild(editable(mk('b', 'v edit date'), 'paidDate', ''));
+    paper.appendChild(paid);
+    paper.appendChild(mk('div', 'p-note', 'مبنای محاسبه بیمه: ۷٪ از جمع ناخالص. روزهای کارکرد بر پایه‌ی مزد روزانه، بن کارگری و حق مسکن مصوب اداره‌ی کار محاسبه شده است.'));
+
+    if (o.sign || o.stamp) {
+      const sig = mk('div', 'p-sig');
+      sig.appendChild(mk('div', 'sg', 'امضای کارفرما / مهر شرکت'));
+      sig.appendChild(mk('div', 'sg', 'امضای مسئول مالی'));
+      sig.appendChild(mk('div', 'sg', 'امضای دریافت‌کننده'));
+      sig.style.gridTemplateColumns = '1fr 1fr 1fr';
+      paper.appendChild(sig);
+    }
+    if (o.note) paper.appendChild(mk('div', 'p-note', o.note));
+    art.appendChild(paper);
+    if (s.noRate) art.appendChild(mk('div', 'ps-warn no-print', 'برای این کارمند نرخ ساعتی تعریف نشده است.'));
+    else if (s.excludedDays) art.appendChild(mk('div', 'ps-warn no-print', `${fa(s.excludedDays)} روز (اعتراض باز / ورود بدون خروج) از محاسبه خارج شده است.`));
+    return art;
+  }
+
+  function recomputeLabor(slip) {
+    const base = slip.dataset.base === '' ? 0 : parseInt(slip.dataset.base, 10);
+    const q = (role) => slip.querySelector(`[data-role="${role}"]`);
+    const dEl = slip.querySelector('[data-kind="ldays"]');
+    const typed = dEl ? parseAmount(dEl.textContent) : null;
+    const b = laborBreakdown(base, typed);
+    const insEl = slip.querySelector('[data-kind="lins"]');
+    const insOn = !!(slip.querySelector('input[data-sw="ins"]') || {}).checked;
+    const manual = slip.dataset.insManual === '1';
+    const ins = !insOn ? 0 : manual ? parseAmount(insEl ? insEl.textContent : '') : b.insurance;
+    const set = (role, v) => { const e = q(role); if (e) e.textContent = slip.dataset.base === '' ? '' : num(v); };
+    set('lwage', b.wage); set('lbon', b.bon); set('lhousing', b.housing); set('lother', b.other); set('lgross', b.gross);
+    const iday = q('idays'); if (iday) iday.textContent = fa(b.days);
+    if (insEl && !manual) insEl.textContent = insOn ? num(b.insurance) : '';
+    const amt = slip.querySelector('[data-ins-amt]'); if (amt && !manual && slip.ownerDocument.activeElement !== amt) amt.value = insOn ? num(b.insurance) : '';
+    let other = 0; slip.querySelectorAll('[data-kind="sub"]').forEach((e) => { other += parseAmount(e.textContent); });
+    const subs = ins + other;
+    set('subs', subs); set('paid', b.gross - subs);
+  }
+
   // محاسبه‌ی دوباره‌ی جمع‌ها وقتی خانه‌ای ویرایش شد
   function recompute(slip, wage, refreshEidi) {
+    if (slip.dataset.labor === '1') return recomputeLabor(slip);
     if (refreshEidi) {
       const d = slip.querySelector('[data-kind="days"]');
       const ee = slip.querySelector('[data-role="eidi"]'); const ss = slip.querySelector('[data-role="sanavat"]');
@@ -222,6 +358,7 @@
     // --- اتصال کنترل‌ها به opts ---
     const bindCheck = (id, key) => { const el = $(id); el.checked = !!opts[key]; el.addEventListener('change', () => { opts[key] = el.checked; persist(); draw(); }); };
     { const el = $('opt-ins'); el.checked = !!opts.ins; el.addEventListener('change', () => { opts.ins = el.checked; persist(); state.sw.forEach((v, id) => { const sl = state.slips.get(id); const ed = state.edits.get(id) || {}; v.ins = opts.ins && ((sl && sl.insurance > 0) || parseAmount(ed.ins) > 0); }); draw(); }); }
+ { const el = $('opt-labor'); el.checked = !!opts.labor; el.addEventListener('change', () => { opts.labor = el.checked; state.sw.clear(); persist(); draw(); }); }
  bindCheck('opt-extras', 'extras'); bindCheck('opt-ids', 'ids'); bindCheck('opt-sign', 'sign'); bindCheck('opt-stamp', 'stamp');
     const wageIn = $('opt-wage'); wageIn.value = num(opts.wage);
     wageIn.addEventListener('change', () => { opts.wage = parseAmount(wageIn.value) || DEFAULT_DAILY_WAGE; wageIn.value = num(opts.wage); persist(); draw(); });
@@ -273,7 +410,7 @@
         if (!state.selected.has(r.user.id)) return;
         const s = state.slips.get(r.user.id);
         if (!state.edits.has(s.userId)) state.edits.set(s.userId, {});
-        if (!state.sw.has(s.userId)) state.sw.set(s.userId, { ins: opts.ins && s.insurance > 0, eidi: opts.eidi });
+        if (!state.sw.has(s.userId)) state.sw.set(s.userId, { ins: opts.labor ? !!opts.ins : opts.ins && s.insurance > 0, eidi: opts.eidi });
         const sw = state.sw.get(s.userId);
         const art = makeSlip(doc, s, { opts, ed: state.edits.get(s.userId), sw: { ins: sw.ins, eidi: sw.eidi } });
         host.appendChild(art); recompute(art, opts.wage, false); n += 1;
@@ -292,14 +429,14 @@
       if (t.dataset && t.dataset.insAmt) { // مبلغ بیمه از نوار بالای فیش
         const slip0 = t.closest('.slip'); const id0 = Number(slip0.dataset.id);
         const txt = t.value.trim() === '' ? '' : num(parseAmount(t.value));
-        state.edits.get(id0).ins = txt; state.sw.get(id0).ins = true;
+        state.edits.get(id0).ins = txt; state.sw.get(id0).ins = true; slip0.dataset.insManual = '1';
         const cb = slip0.querySelector('input[data-sw="ins"]'); if (cb) cb.checked = true;
         const cell = slip0.querySelector('[data-key="ins"]'); if (cell) cell.textContent = txt;
         recompute(slip0, opts.wage, false); sumUpdate(); return;
       }
       const slip = t.closest && t.closest('.slip'); if (!slip || !t.dataset.key) return;
       const id = Number(slip.dataset.id); const ed = state.edits.get(id); ed[t.dataset.key] = t.textContent;
-      if (t.dataset.key === 'ins') { const a = slip.querySelector('[data-ins-amt]'); if (a) a.value = t.textContent; state.sw.get(id).ins = true; const cb = slip.querySelector('input[data-sw="ins"]'); if (cb) cb.checked = true; }
+      if (t.dataset.key === 'ins') { slip.dataset.insManual = '1'; const a = slip.querySelector('[data-ins-amt]'); if (a) a.value = t.textContent; state.sw.get(id).ins = true; const cb = slip.querySelector('input[data-sw="ins"]'); if (cb) cb.checked = true; }
       if (t.dataset.key === 'days') { delete ed.eidi; delete ed.san; recompute(slip, opts.wage, true); } else recompute(slip, opts.wage, false);
       sumUpdate();
     });
@@ -335,7 +472,7 @@
     }
   }
 
-  const api = { eidiOf, sanavatOf, dayOfYear, DEFAULT_DAILY_WAGE, DEFAULTS, loadOpts, saveOpts, buildSlip, selectRows, makeSlip, recompute, apiUrlFrom, userIdFrom, parseAmount, jalaliDate, hhmm, num, fa };
+  const api = { LABOR, laborDaysOf, laborBreakdown, eidiOf, sanavatOf, dayOfYear, DEFAULT_DAILY_WAGE, DEFAULTS, loadOpts, saveOpts, buildSlip, selectRows, makeSlip, recompute, apiUrlFrom, userIdFrom, parseAmount, jalaliDate, hhmm, num, fa };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root && root.document && root.addEventListener) {
     root.Payslip = api;
