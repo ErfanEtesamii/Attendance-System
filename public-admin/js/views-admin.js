@@ -48,22 +48,45 @@
       const t = d.totals;
       const sortKeys = { name: (r) => r.user.fullName, presentDays: (r) => r.presentDays, totalEffective: (r) => r.totalEffective, avgEffective: (r) => r.avgEffective, lateCount: (r) => r.lateCount, earlyLeaveCount: (r) => r.earlyLeaveCount, incompleteCount: (r) => r.incompleteCount, leaveDays: (r) => r.leaveDays, overtimeMinutes: (r) => r.overtimeMinutes };
       const th = (k, l) => `<th class="sortable" data-sort="${k}">${l}${repUi.sort === k ? (repUi.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
-      // مدت‌زمان در کاشی: عدد درشت + واحد کوچک (به‌جای یک جمله‌ی بلند که چند خط می‌شکست)
-      const dur = (m) => {
-        if (m == null || Number.isNaN(m)) return '—';
+      // مدت‌زمان به سبک کاشی‌های «یک‌نگاه» (prk-v/prk-u) برای استفاده داخل AP.glance
+      const glanceDur = (m) => {
+        if (m == null || Number.isNaN(m)) return '<span class="prk-v">—</span>';
         const abs = Math.abs(Math.round(m)); const h = Math.floor(abs / 60); const r = abs % 60;
-        const part = (n, u) => `<span class="dur-part"><b>${fmt.num(n)}</b><small>${u}</small></span>`;
-        return `<span class="dur" aria-label="${esc(fmt.min(m))}">${h ? part(h, 'ساعت') : ''}${r || !h ? part(r, 'دقیقه') : ''}</span>`;
+        const part = (n, u) => `<span class="prk-v">${fmt.num(n)}</span><span class="prk-u">${u}</span>`;
+        if (!h) return part(r, 'دقیقه');
+        return part(h, 'ساعت') + (r ? part(r, 'دقیقه') : '');
       };
-      // کاشی به سبک پرونده‌ی کارمند؛ zero=true ⇒ «بدون مورد» کم‌رنگ و با تیک
-      const stat = (g, ic, v, l, o = {}) => `<div class="stat${o.zero ? ' is-zero' : ''}"><div class="stat-icon ${o.zero ? 'g-gray' : g}">${icon(o.zero ? 'check' : ic)}</div><div class="stat-label">${l}</div><div class="stat-value u-stat-value-sm">${v}</div>${o.hint || o.zero ? `<div class="stat-hint">${o.hint || 'بدون مورد'}</div>` : ''}</div>`;
-
       const now = new Date();
       const monthlyDefault = window.Jalali.toJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
       const monthNames = window.Jalali.MONTH_NAMES;
+      const attnTotal = (t.lateCount || 0) + (t.earlyLeaveCount || 0) + (t.incompleteCount || 0);
       const html = `
-        <div class="view-header"><div><h2>گزارش‌های تحلیلی</h2><div class="sub">${esc(fmt.dateLong(d.from))} تا ${esc(fmt.dateLong(d.to))}</div></div>
-          <div class="header-actions rep-export-top"><span class="export-cap">دانلود همین گزارش (بازه‌ی انتخاب‌شده):</span>${AP.exportBar({ path: '/api/admin/reports/export', params: { from: d.from, to: d.to, department: repUi.department } })}</div></div>
+        ${AP.glance({
+          hero: {
+            title: 'گزارش‌های تحلیلی', icon: 'reports',
+            metaHtml: `${esc(fmt.dateLong(d.from))} تا ${esc(fmt.dateLong(d.to))}`,
+            actionsHtml: `<span class="header-actions">${AP.exportBar({ path: '/api/admin/reports/export', params: { from: d.from, to: d.to, department: repUi.department } })}</span>`,
+          },
+          groups: [
+            {
+              label: 'عملکرد', tone: 'green',
+              tiles: [
+                { tone: 'green', icon: 'in', label: 'حضور', valueHtml: `<span class="prk-v">${fmt.num(t.presentDays)}</span>`, hint: 'روز-نفر' },
+                { tone: 'blue', icon: 'clock', label: 'ساعت مفید', valueHtml: glanceDur(t.totalEffective), hint: `میانگین روزانه ${esc(fmt.min(t.avgEffective))}` },
+                { tone: 'purple', icon: 'clock', label: 'اضافه‌کاری', valueHtml: glanceDur(t.overtimeMinutes), zero: !t.overtimeMinutes },
+                { tone: 'blue', icon: 'leave', label: 'مرخصی', valueHtml: `<span class="prk-v">${fmt.num(t.leaveDays)}</span>`, hint: 'روز', zero: !t.leaveDays },
+              ],
+            },
+            {
+              label: 'توجه', tone: attnTotal ? 'orange' : 'gray', count: attnTotal,
+              tiles: [
+                { tone: 'orange', icon: 'alert', label: 'تأخیر', valueHtml: `<span class="prk-v">${fmt.num(t.lateCount)}</span>`, zero: !t.lateCount },
+                { tone: 'red', icon: 'out', label: 'خروج زود', valueHtml: `<span class="prk-v">${fmt.num(t.earlyLeaveCount)}</span>`, zero: !t.earlyLeaveCount },
+                { tone: 'red', icon: 'alert', label: 'ناقص', valueHtml: `<span class="prk-v">${fmt.num(t.incompleteCount)}</span>`, zero: !t.incompleteCount },
+              ],
+            },
+          ],
+        })}
         <form class="filters" id="rep-filters">
           ${AP.rangeBar.html({ from: d.from, to: d.to, label: 'بازه‌ی گزارش', presets: ['7', '30', 'month', 'lastMonth', '90'] })}
           <label class="field"><span>دپارتمان</span><select name="department"><option value="">همه</option>${d.departmentOptions.map((x) => `<option ${x === repUi.department ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
@@ -84,19 +107,6 @@
             <div class="header-actions" id="monthly-export"></div>
           </div>
           <div class="mc-foot">فایل شامل شیت‌های «گزارش ماهانه»، «مرخصی و مأموریت»، «مانده مرخصی»، «ریز روزانه» و «راهنما» است. ماهِ بسته‌شده همان اعدادِ لحظه‌ی بسته‌شدن را نشان می‌دهد و ماه جاری زنده محاسبه می‌شود. «چاپ» نسخه‌ی A4 را در تب جدید باز می‌کند.</div>
-        </div>
-        <div class="prk-kpis">
-          <section><h3 class="prk-title">عملکرد در این بازه</h3><div class="stat-grid rep-stats">
-            ${stat('g-green', 'in', fmt.num(t.presentDays), 'مجموع روز-نفر حضور')}
-            ${stat('g-blue', 'clock', dur(t.totalEffective), 'مجموع ساعت مفید', { hint: `میانگین روزانه ${esc(fmt.min(t.avgEffective))}` })}
-            ${stat('g-purple', 'clock', dur(t.overtimeMinutes), 'اضافه‌کاری')}
-            ${stat('g-blue', 'leave', fmt.num(t.leaveDays), 'روز مرخصی')}
-          </div></section>
-          <section><h3 class="prk-title">موارد نیازمند توجه</h3><div class="stat-grid rep-stats">
-            ${stat('g-orange', 'alert', fmt.num(t.lateCount), 'ورود با تأخیر', { zero: !t.lateCount })}
-            ${stat('g-red', 'out', fmt.num(t.earlyLeaveCount), 'خروج زودهنگام', { zero: !t.earlyLeaveCount })}
-            ${stat('g-gray', 'alert', fmt.num(t.incompleteCount), 'رکورد ناقص', { zero: !t.incompleteCount })}
-          </div></section>
         </div>
         <div class="card"><h3>تعداد حاضرین به تفکیک روز</h3>${dailyChart(d.daily)}</div>
         <div class="card flush mt"><div class="u-panel-head"><h3>دپارتمان‌ها</h3></div><div class="table-wrap"><table id="rep-dept-table">
@@ -161,7 +171,7 @@
       const depts = [...new Set(users.map((u) => u.department).filter(Boolean))];
       const withTg = users.filter((u) => u.telegramUserId);
       const html = `
-        <div class="view-header"><div><h2>ارسال پیام گروهی</h2><div class="sub">پیام از طریق بات تلگرام برای کارمندانِ دارای آیدی تلگرام ارسال می‌شود (${fmt.num(withTg.length)} نفر)</div></div></div>
+        ${AP.glance({ hero: { title: 'ارسال پیام گروهی', icon: 'broadcast', metaHtml: `پیام از طریق بات تلگرام برای کارمندانِ دارای آیدی تلگرام ارسال می‌شود (${fmt.num(withTg.length)} نفر)` } })}
         <div class="card"><form class="form" id="bc-form">
           <div class="form-grid">
             <label class="field"><span>گیرندگان</span><select name="scope" id="bc-scope"><option value="all">${AP.can('users.write') ? 'همه‌ی کارمندان فعال' : 'همه‌ی اعضای تیم من'}</option><option value="department">یک دپارتمان</option><option value="users">انتخاب دستی</option></select></label>
@@ -640,7 +650,7 @@
       };
 
       const html = `
-        <div class="view-header st-page-header"><div><h2>تنظیمات</h2><p class="sub st-page-intro">تنظیمات اصلی سامانه را به تفکیک بخش مدیریت کنید. هر تغییر با دلیل ذخیره و در «گزارش رویدادها» ثبت می‌شود؛ تعطیلات در صفحه‌ی «تعطیلات» است.</p></div></div>
+        ${AP.glance({ hero: { title: 'تنظیمات', icon: 'settings', metaHtml: 'تنظیمات اصلی سامانه را به تفکیک بخش مدیریت کنید. هر تغییر با دلیل ذخیره و در «گزارش رویدادها» ثبت می‌شود؛ تعطیلات در صفحه‌ی «تعطیلات» است.' } })}
         <div class="st-layout">
           <aside class="card st-nav">
             <div class="st-nav-head">
@@ -995,8 +1005,13 @@
       const scopeText = (h) => (h.scope === 'department' ? `دپارتمان «${h.department}»` : 'همه‌ی کارمندان');
 
       const html = `
-        <div class="view-header"><div><h2>تعطیلات</h2><div class="sub">تعطیلی کامل روز را غیرکاری می‌کند؛ نیم‌روز فقط ساعت پایان کار همان روز را زودتر می‌کند · ${fmt.num(all.length)} مورد ثبت‌شده</div></div>
-          <div class="header-actions"><button class="btn ghost" id="hol-import">${icon('download')} ورود گروهی</button><button class="btn primary" id="hol-add">${icon('plus')} افزودن تعطیلی</button></div></div>
+        ${AP.glance({
+          hero: {
+            title: 'تعطیلات', icon: 'calendar',
+            metaHtml: `تعطیلی کامل روز را غیرکاری می‌کند؛ نیم‌روز فقط ساعت پایان کار همان روز را زودتر می‌کند · ${fmt.num(all.length)} مورد ثبت‌شده`,
+            actionsHtml: `<button class="btn ghost small" id="hol-import">${icon('download')} ورود گروهی</button><button class="btn primary small" id="hol-add">${icon('plus')} افزودن تعطیلی</button>`,
+          },
+        })}
         <form class="filters" id="hol-filters"><label class="field"><span>نمایش</span>
           <select name="when">${[['upcoming', 'از امروز به بعد'], ['past', 'گذشته'], ['all', 'همه']].map(([v, l]) => `<option value="${v}"${holUi.when === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></form>
         <div class="card flush">${rows.length ? `<div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>عنوان</th><th>نوع</th><th>شامل</th><th></th></tr></thead><tbody>
@@ -1226,8 +1241,13 @@
       const qs = new URLSearchParams(Object.entries(auUi).filter(([, v]) => v)).toString();
       const [rows, actions, users] = await Promise.all([AP.api(`/admin/audit-log?${qs}`), AP.api('/admin/audit-actions'), AP.loadUsers()]);
       const html = `
-        <div class="view-header"><div><h2>گزارش رویدادها</h2><div class="sub">لاگ غیرقابل‌ویرایش همه‌ی عملیات حساس · ${fmt.num(rows.length)} مورد نمایش داده می‌شود</div></div>
-          <div class="header-actions">${AP.exportBar({ path: '/api/admin/audit-log/export', params: auUi })}</div></div>
+        ${AP.glance({
+          hero: {
+            title: 'گزارش رویدادها', icon: 'audit',
+            metaHtml: `لاگ غیرقابل‌ویرایش همه‌ی عملیات حساس · ${fmt.num(rows.length)} مورد نمایش داده می‌شود`,
+            actionsHtml: `<span class="header-actions">${AP.exportBar({ path: '/api/admin/audit-log/export', params: auUi })}</span>`,
+          },
+        })}
         <form class="filters" id="au-filters">
           <label class="field grow"><span>جستجو در جزئیات / IP</span><input type="search" name="q" value="${esc(auUi.q)}" /></label>
           <label class="field"><span>رویداد</span><select name="action"><option value="">همه</option>${actions.map((a) => `<option value="${esc(a.action)}" ${a.action === auUi.action ? 'selected' : ''}>${esc(a.action)} (${fmt.num(a.count)})</option>`).join('')}</select></label>
@@ -1319,8 +1339,13 @@
     async render() {
       const s = await AP.api('/admin/system');
       const html = `
-        <div class="view-header"><div><h2>سیستم و پشتیبان‌گیری</h2><div class="sub">وضعیت سرور، دیتابیس و اتصال‌ها</div></div>
-          <div class="header-actions">${AP.can('system.manage') ? `<button type="button" class="btn danger" id="sys-revoke-all">خروج همه‌ی کاربران</button><a class="btn primary" href="/api/admin/system/backup" download>${icon('download')} دانلود نسخه‌ی پشتیبان دیتابیس</a>` : ''}</div></div>
+        ${AP.glance({
+          hero: {
+            title: 'سیستم و پشتیبان‌گیری', icon: 'system',
+            metaHtml: 'وضعیت سرور، دیتابیس و اتصال‌ها',
+            actionsHtml: AP.can('system.manage') ? `<button type="button" class="btn danger small" id="sys-revoke-all">خروج همه‌ی کاربران</button><a class="btn primary small" href="/api/admin/system/backup" download>${icon('download')} دانلود نسخه‌ی پشتیبان دیتابیس</a>` : '',
+          },
+        })}
         <div class="grid-2">
           <div class="card"><h3>سرور</h3><div class="kv">
             <div class="kv-row"><span>زمان سرور</span><span>${esc(fmt.dateTime(s.serverTime))}</span></div>
@@ -1527,9 +1552,28 @@
         ? s.activeAlerts.map((a) => `<div class="kv-row"><span class="ltr">${esc(a.alert_key)}</span><span>${esc(a.detail || '')}</span></div>`).join('')
         : '<div class="muted health-empty">هشدار فعالی وجود ندارد.</div>';
 
+      const okTile = (icon_, label, ok, applicable = true) => ({
+        tone: !applicable ? 'gray' : ok ? 'green' : 'red', icon: icon_, label,
+        valueHtml: `<span class="prk-v">${!applicable ? '—' : ok ? 'سالم' : 'خطا'}</span>`, zero: !applicable,
+      });
       const html = `
-        <div class="view-header"><div><h2>وضعیت سیستم</h2><div class="sub">سلامت دیتابیس، بات، دیسک، بک‌آپ و Jobها · آخرین بررسی ${esc(fmt.dateTime(s.checkedAt))}</div></div>
-          <div class="header-actions">${overall}<button type="button" class="btn" id="st-refresh">تازه‌سازی</button></div></div>
+        ${AP.glance({
+          hero: {
+            title: 'وضعیت سیستم', icon: 'alert',
+            metaHtml: `آخرین بررسی ${esc(fmt.dateTime(s.checkedAt))}`,
+            actionsHtml: `${overall}<button type="button" class="btn small" id="st-refresh">تازه‌سازی</button>`,
+          },
+          groups: [{
+            label: 'سلامت', tone: s.status === 'ok' ? 'green' : 'orange',
+            tiles: [
+              okTile('system', 'دیتابیس', c.db.ok),
+              okTile('live', 'بات تلگرام', bot.ok, bot.applicable),
+              okTile('attendance', 'فضای دیسک', disk.ok, disk.freeMb != null),
+              okTile('download', 'بک‌آپ', backup.ok, backup.applicable),
+              okTile('check', 'Jobها', c.jobs.ok),
+            ],
+          }],
+        })}
         <div class="grid-2">
           <div class="card"><h3>سلامت</h3><div class="kv">
             <div class="kv-row"><span>دیتابیس (خواندن/نوشتن آزمایشی)</span><span>${healthBadge(c.db.ok, 'سالم', 'خطا')}${c.db.detail ? ` <span class="muted ltr">${esc(c.db.detail)}</span>` : ''}</span></div>

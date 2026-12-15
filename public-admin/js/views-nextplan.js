@@ -199,10 +199,13 @@
       }
 
       const html = `
-        <div class="view-header">
-          <div><h2 class="np-title">برنامه‌ی هفته</h2><p class="sub">هفته‌ی ${esc(ov.jalaliStart)} تا ${esc(ov.jalaliEnd)}${ov.isNextWeek ? ' (هفته‌ی بعد)' : ''}</p></div>
-          <div class="header-actions">${weekNavHtml(ov)}<button type="button" class="btn ghost small" data-print>${icon('download', 14)} چاپ</button></div>
-        </div>
+        ${AP.glance({
+          hero: {
+            title: 'برنامه‌ی هفته', icon: 'attendance',
+            metaHtml: `هفته‌ی ${esc(ov.jalaliStart)} تا ${esc(ov.jalaliEnd)}${ov.isNextWeek ? ' (هفته‌ی بعد)' : ''}`,
+            actionsHtml: `${weekNavHtml(ov)}<button type="button" class="btn ghost small" data-print>${icon('download', 14)} چاپ</button>`,
+          },
+        })}
         <div class="np-layout">
           ${sideHtml(ov, userId)}
           <section class="np-main" aria-label="برنامه‌ی هفته‌ی کارمند">${mainHtml(ov, userId, r, err)}</section>

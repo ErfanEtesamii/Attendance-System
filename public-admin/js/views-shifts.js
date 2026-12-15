@@ -90,9 +90,13 @@
     async render() {
       const shifts = await AP.api('/admin/shifts');
       const html = `
-        <div class="view-header"><div><h2>شیفت‌ها</h2>
-          <div class="sub">کارمندِ بدون شیفت با ساعات پیش‌فرض «تنظیمات» محاسبه می‌شود · ${fmt.num(shifts.length)} شیفت تعریف‌شده</div></div>
-          <div class="header-actions"><button class="btn primary" id="shift-add">${icon('plus')} افزودن شیفت</button></div></div>
+        ${AP.glance({
+          hero: {
+            title: 'شیفت‌ها', icon: 'clock',
+            metaHtml: `کارمندِ بدون شیفت با ساعات پیش‌فرض «تنظیمات» محاسبه می‌شود · ${fmt.num(shifts.length)} شیفت تعریف‌شده`,
+            actionsHtml: `<button class="btn primary small" id="shift-add">${icon('plus')} افزودن شیفت</button>`,
+          },
+        })}
         <div class="card flush">${shifts.length ? `<div class="table-wrap"><table><thead><tr>
           <th>نام</th><th>ساعت کار</th><th>روزهای کاری</th><th>مهلت تأخیر / زودتر رفتن</th><th>ناهار</th><th>کارمندان</th><th></th></tr></thead><tbody>
           ${shifts.map((s) => `<tr data-id="${s.id}">

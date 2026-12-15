@@ -77,7 +77,7 @@
     } else if (d.targetMonth) {
       next = `<div class="cm-hero-ring">${ring(0, '—', 'بدون هدف')}<p class="cm-ring-cap">برای ${esc(d.targetMonth.label)} هنوز هدفی تعیین نشده است</p>${editBtn}</div>`;
     }
-    return `<div class="view-header"><div><h2>${esc(title || 'پورسانت من')}</h2><div class="sub">معامله‌های موفق ${esc(d.monthLabel)} در دیدار</div></div></div>
+    return `${AP.glance({ hero: { title: title || 'پورسانت من', icon: 'wallet', metaHtml: `معامله‌های موفق ${esc(d.monthLabel)} در دیدار` } })}
       <section class="card cm-hero"><div class="cm-hero-main"><div class="cm-hero-head"><span class="cm-hero-chip" aria-hidden="true">${AP.icon('wallet')}</span><h3>پورسانت ${esc(d.monthLabel)}</h3></div><p class="cm-hero-intro">${fmt.num(t.dealsCount)} معامله‌ی موفق در دیدار</p>
         <p class="cm-hero-amount"><span>${fmt.num(t.commissionToman)}</span><small>تومان</small></p>
         <div class="cm-hero-foot">${t.targetRewardToman > 0 ? `<span class="cm-season cm-season--reward"><span aria-hidden="true">🎁</span> شامل تشویقی هدف: <b>${fmt.num(t.targetRewardToman)}</b> تومان</span>` : ''}${d.season ? `<span class="cm-season">${esc(d.season.label)}: <b>${fmt.num(d.season.commissionToman)}</b> تومان از ${fmt.num(d.season.dealsCount)} فاکتور</span>` : ''}<span class="cm-note"><span aria-hidden="true">ⓘ</span> تخمینی؛ مبلغ نهایی با تأیید حسابداری است</span></div></div>${next}</section>
@@ -371,7 +371,7 @@
       const mine = await AP.api(`/admin/me/commission?${qs(r0.from, r0.to)}`).catch(() => null);
       let data = mine && mine.commission;
       const demo = !data && AP.isOwnerMe(); if (demo) data = sampleData();
-      if (!data) return { html: '<div class="view-header"><div><h2>پورسانت من</h2></div></div><div class="card"><div class="empty">پورسانت فقط برای تیم فروش است (یا ایمیل دیدار شما هنوز ثبت نشده).</div></div>', mount() {} };
+      if (!data) return { html: `${AP.glance({ hero: { title: 'پورسانت من', icon: 'wallet' } })}<div class="card"><div class="empty">پورسانت فقط برای تیم فروش است (یا ایمیل دیدار شما هنوز ثبت نشده).</div></div>`, mount() {} };
       if (demo) return { html: `<div class="cm-demo-banner">${demoTag} این صفحه فقط یک نمونه برای دیدن ظاهر است؛ داده‌ی واقعی نیست.</div>${commissionHtml(data)}<div data-growth></div>`, mount(page) { mountGrowth(page.querySelector('[data-growth]'), '/admin/me/growth?demo=1'); } };
       return {
         html: `${rangeShell(['admin', 'owner'].includes(AP.state.me.role) || !!AP.state.salesTeam, ['month', 'lastMonth', 'season'])}<div data-sales-body>${commissionHtml(data, undefined, { canSetTarget: mine.canSetTarget })}</div><div data-growth></div>`,
@@ -383,11 +383,17 @@
     skeleton: 'plan',
     perm: 'me.read',
     async render() {
-      if (!AP.state.sales && !AP.state.salesTeam && !AP.isOwnerMe()) return { html: '<div class="view-header"><div><h2>وضعیت تیمی فروش</h2></div></div><div class="card"><div class="empty">این بخش مخصوص تیم فروش است.</div></div>', mount() {} };
+      if (!AP.state.sales && !AP.state.salesTeam && !AP.isOwnerMe()) return { html: `${AP.glance({ hero: { title: 'وضعیت تیمی فروش', icon: 'trend' } })}<div class="card"><div class="empty">این بخش مخصوص تیم فروش است.</div></div>`, mount() {} };
       const r0 = defaultRange();
       const body = await teamBody(r0.from, r0.to);
       return {
-        html: `<div class="view-header"><div><h2>وضعیت تیمی فروش</h2><div class="sub">رتبه‌ی تیم فروش · مبلغ فاکتور هر نفر فقط برای خودش (و سرپرست/مدیریت) نمایش داده می‌شود</div></div>${AP.state.salesTeam ? `<div class="header-actions" data-sales-export>${exportBtn(r0.from, r0.to)}</div>` : ''}</div>${rangeShell(!!AP.state.salesTeam)}<div data-sales-body>${body || '<div class="card"><div class="empty">در این بازه فاکتور فروشی ثبت نشده است.</div></div>'}</div>`,
+        html: `${AP.glance({
+          hero: {
+            title: 'وضعیت تیمی فروش', icon: 'trend',
+            metaHtml: 'رتبه‌ی تیم فروش · مبلغ فاکتور هر نفر فقط برای خودش (و سرپرست/مدیریت) نمایش داده می‌شود',
+            actionsHtml: AP.state.salesTeam ? `<span data-sales-export>${exportBtn(r0.from, r0.to)}</span>` : '',
+          },
+        })}${rangeShell(!!AP.state.salesTeam)}<div data-sales-body>${body || '<div class="card"><div class="empty">در این بازه فاکتور فروشی ثبت نشده است.</div></div>'}</div>`,
         mount(page) { mountBoard(page); mountRange(page, teamBody); },
       };
     },

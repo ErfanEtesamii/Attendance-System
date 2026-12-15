@@ -428,10 +428,13 @@
       let data = await loadAll();
       const { cur, sel } = data;
       const html = `
-        <div class="view-header">
-          <div><h2>وضعیت من</h2><div class="sub">${esc(weekTitle(sel, cur))} · ${esc(sel.week.jalaliStart)} تا ${esc(sel.week.jalaliEnd)}</div></div>
-          <div class="header-actions">${weekNav(sel, cur)}${weekExports(sel)}${data.urgentCfg && data.urgentCfg.enabled ? '<button type="button" class="btn ghost small" data-act="su-add-any">⚡ تسک فوری</button>' : ''}<button type="button" class="btn ghost small" data-print>${icon('download', 14)} چاپ</button></div>
-        </div>
+        ${AP.glance({
+          hero: {
+            title: 'وضعیت من', icon: 'employees',
+            metaHtml: `${esc(weekTitle(sel, cur))} · ${esc(sel.week.jalaliStart)} تا ${esc(sel.week.jalaliEnd)}`,
+            actionsHtml: `${weekNav(sel, cur)}${weekExports(sel)}${data.urgentCfg && data.urgentCfg.enabled ? '<button type="button" class="btn ghost small" data-act="su-add-any">⚡ تسک فوری</button>' : ''}<button type="button" class="btn ghost small" data-print>${icon('download', 14)} چاپ</button>`,
+          },
+        })}
         <div id="ms-live">${liveHtml(data)}</div>`;
 
       const post = (path, body, method) => AP.api(tasksUrl(path), { method: method || 'POST', body });

@@ -22,39 +22,20 @@
   function kpi(group, ic, value, label, hint) {
     return `<div class="stat"><div class="stat-icon ${group}">${icon(ic)}</div><div class="stat-value u-stat-value-sm">${value}</div><div class="stat-label">${esc(label)}</div>${hint ? `<div class="stat-hint">${hint}</div>` : ''}</div>`;
   }
+  // مدت‌زمان به سبک کاشی‌های «یک‌نگاه» (prk-v/prk-u) برای استفاده داخل AP.glance
+  function glanceDur(m) {
+    if (m == null || Number.isNaN(m)) return '<span class="prk-v">—</span>';
+    const abs = Math.abs(Math.round(m)); const h = Math.floor(abs / 60); const r = abs % 60;
+    const part = (n, u) => `<span class="prk-v">${fmt.num(n)}</span><span class="prk-u">${u}</span>`;
+    if (!h) return part(r, 'دقیقه');
+    return part(h, 'ساعت') + (r ? part(r, 'دقیقه') : '');
+  }
 
   function completionBar(tasks) {
     const pct = tasks.completionPercent;
     return `<div class="hbar"><div class="hbar-top"><span>تکمیل تسک‌های هفته</span><span>${pct == null ? '—' : `${fmt.num(pct)}٪`}</span></div>
       <div class="hbar-track"><div class="hbar-fill" data-progress="${pct == null ? 0 : pct}"></div></div>
       <div class="muted task-summary-meta">${fmt.num(tasks.done)} انجام‌شده، ${fmt.num(tasks.partial)} ناقص، ${fmt.num(tasks.notDone)} انجام‌نشده از ${fmt.num(tasks.total)} سررسیدشده</div></div>`;
-  }
-
-  function weekHeader(r) {
-    const u = r.user;
-    const shiftText = u.shift ? `${esc(u.shift.name)} (${esc(u.shift.startTime || '')}–${esc(u.shift.endTime || '')})` : 'بدون شیفت اختصاصی';
-    return `
-      <div class="card profile-head">
-        ${AP.avatar(u.fullName, 'lg', u.id)}
-        <div class="grow">
-          <h2>${esc(u.fullName)}</h2>
-          <div class="tags">
-            ${AP.badge(['admin', 'owner'].includes(u.role) ? 'purple' : u.role === 'manager' ? 'blue' : '', AP.ROLE[u.role])}
-            ${AP.badge('', u.department || 'بدون دپارتمان')}
-            ${planBadge(r.plan)}
-            ${r.summary.closed.allClosed ? AP.badge('', 'ماه بسته (فقط‌خواندنی)') : r.summary.closed.partlyClosed ? AP.badge('', 'بخشی از هفته در ماه بسته') : ''}
-          </div>
-          <div class="muted mt profile-meta">شیفت مؤثر امروز: ${shiftText}</div>
-        </div>
-        <div class="header-actions">
-          <div class="week-nav" role="group" aria-label="ناوبری هفته">
-            <button type="button" class="btn ghost small" data-week-nav="${esc(r.week.prevWeekStart)}">◀ هفته‌ی قبل</button>
-            <button type="button" class="btn ghost small" data-week-nav="${esc(r.week.today)}" ${r.week.isCurrentWeek ? 'disabled' : ''}>هفته‌ی جاری</button>
-            <button type="button" class="btn ghost small" data-week-nav="${esc(r.week.nextWeekStart)}">هفته‌ی بعد ▶</button>
-          </div>
-        </div>
-      </div>
-      <p class="sub week-range">هفته‌ی ${esc(r.week.jalaliStart)} تا ${esc(r.week.jalaliEnd)}</p>`;
   }
 
   function weekExports(r, userId) {
@@ -257,20 +238,24 @@
     return `<div class="week-grid">${r.days.map((d) => dayCard(d, isSelf, canEdit ? { editReport: true, date: d.date } : undefined)).join('')}</div>`;
   }
 
-  function kpiRow(r) {
+  function kpiGlanceGroup(r) {
     const s = r.summary;
     const t = s.tasks;
     const a = s.attendance;
-    return `
-      <div class="stat-grid">
-        ${kpi('g-green', 'check', t.completionPercent == null ? '—' : `${fmt.num(t.completionPercent)}٪`, 'تکمیل تسک‌ها', `${fmt.num(t.total)} تسک سررسیدشده`)}
-        ${kpi('g-blue', 'clock', fmt.min(a.usefulMinutes), 'ساعت مفید', a.expectedMinutes ? `از ${fmt.min(a.expectedMinutes)} مورد انتظار (${a.usefulPercent == null ? '—' : `${fmt.num(a.usefulPercent)}٪`})` : '')}
-        ${kpi('g-orange', 'alert', fmt.num(a.lateDays), 'روز تأخیر')}
-        ${kpi('g-red', 'alert', fmt.num(t.urgent), 'تسک فوری', t.selfUrgent ? `${fmt.num(t.selfUrgent)} توسط خود کارمند` : '')}
-        ${kpi('g-purple', 'clock', fmt.min(a.overtimeMinutes), 'اضافه‌کاری')}
-        ${kpi('g-gray', 'alert', fmt.num(a.noReportDays), 'روز بدون گزارش')}
-      </div>
-      <div class="card">${completionBar(t)}</div>`;
+    return [{
+      label: 'این هفته', tone: (a.lateDays || t.urgent) ? 'orange' : 'green',
+      tiles: [
+        { tone: 'green', icon: 'check', label: 'تکمیل تسک‌ها', valueHtml: `<span class="prk-v">${t.completionPercent == null ? '—' : `${fmt.num(t.completionPercent)}٪`}</span>`, hint: `${fmt.num(t.total)} تسک سررسیدشده` },
+        { tone: 'blue', icon: 'clock', label: 'ساعت مفید', valueHtml: glanceDur(a.usefulMinutes), hint: a.expectedMinutes ? `از ${fmt.min(a.expectedMinutes)} مورد انتظار (${a.usefulPercent == null ? '—' : `${fmt.num(a.usefulPercent)}٪`})` : '' },
+        { tone: 'orange', icon: 'alert', label: 'روز تأخیر', valueHtml: `<span class="prk-v">${fmt.num(a.lateDays)}</span>`, zero: !a.lateDays },
+        { tone: 'red', icon: 'alert', label: 'تسک فوری', valueHtml: `<span class="prk-v">${fmt.num(t.urgent)}</span>`, hint: t.selfUrgent ? `${fmt.num(t.selfUrgent)} توسط خود کارمند` : '', zero: !t.urgent },
+        { tone: 'purple', icon: 'clock', label: 'اضافه‌کاری', valueHtml: glanceDur(a.overtimeMinutes), zero: !a.overtimeMinutes },
+        { tone: 'gray', icon: 'alert', label: 'بدون گزارش', valueHtml: `<span class="prk-v">${fmt.num(a.noReportDays)}</span>`, hint: 'روز', zero: !a.noReportDays },
+      ],
+    }];
+  }
+  function completionCard(r) {
+    return `<div class="card">${completionBar(r.summary.tasks)}</div>`;
   }
 
   // M2/M3 («وضعیت من»): استفاده‌ی مجدد از همین قطعه‌ها (بدون کپی؛ REASONS برای فهرست علت‌ها در M3)؛ dayCard با { readOnly: true } دکمه‌های مدیریتی را نمی‌سازد.
@@ -286,13 +271,25 @@
       if (ui.userId !== userId) { ui.userId = userId; ui.start = ''; } // کارمند عوض شد ⇒ برگشت به هفته‌ی جاری
       const r = await AP.api(`/admin/users/${userId}/week${ui.start ? `?start=${encodeURIComponent(ui.start)}` : ''}`);
 
+      const u = r.user;
+      const shiftText = u.shift ? `${esc(u.shift.name)} (${esc(u.shift.startTime || '')}–${esc(u.shift.endTime || '')})` : 'بدون شیفت اختصاصی';
       const html = `
-        <div class="view-header">
-          <button class="btn ghost small" data-go="profile" data-param="${userId}">→ بازگشت به پروفایل کارمند</button>
-          <div class="header-actions">${AP.can('team.week_view') ? `<button type="button" class="btn ghost small" data-go="nextplan" data-param="${userId}">📓 برنامه‌ی هفته بعد</button>` : ''}${weekExports(r, userId)}<button type="button" class="btn ghost small" data-print>${icon('download', 14)} چاپ</button></div>
-        </div>
-        ${weekHeader(r)}
-        ${kpiRow(r)}
+        ${AP.glance({
+          hero: {
+            title: u.fullName, avatarHtml: AP.avatar(u.fullName, 'lg', u.id),
+            tagsHtml: `${AP.badge(['admin', 'owner'].includes(u.role) ? 'purple' : u.role === 'manager' ? 'blue' : '', AP.ROLE[u.role])}${AP.badge('', u.department || 'بدون دپارتمان')}${planBadge(r.plan)}${r.summary.closed.allClosed ? AP.badge('', 'ماه بسته (فقط‌خواندنی)') : r.summary.closed.partlyClosed ? AP.badge('', 'بخشی از هفته در ماه بسته') : ''}`,
+            metaHtml: `شیفت مؤثر امروز: ${shiftText} · هفته‌ی ${esc(r.week.jalaliStart)} تا ${esc(r.week.jalaliEnd)}`,
+            actionsHtml: `<button class="btn ghost small" data-go="profile" data-param="${userId}">→ بازگشت به پروفایل کارمند</button>
+              <div class="week-nav" role="group" aria-label="ناوبری هفته">
+                <button type="button" class="btn ghost small" data-week-nav="${esc(r.week.prevWeekStart)}">◀ هفته‌ی قبل</button>
+                <button type="button" class="btn ghost small" data-week-nav="${esc(r.week.today)}" ${r.week.isCurrentWeek ? 'disabled' : ''}>هفته‌ی جاری</button>
+                <button type="button" class="btn ghost small" data-week-nav="${esc(r.week.nextWeekStart)}">هفته‌ی بعد ▶</button>
+              </div>
+              ${AP.can('team.week_view') ? `<button type="button" class="btn ghost small" data-go="nextplan" data-param="${userId}">📓 برنامه‌ی هفته بعد</button>` : ''}${weekExports(r, userId)}<button type="button" class="btn ghost small" data-print>${icon('download', 14)} چاپ</button>`,
+          },
+          groups: kpiGlanceGroup(r),
+        })}
+        ${completionCard(r)}
         ${weekGrid(r)}`;
 
       return {

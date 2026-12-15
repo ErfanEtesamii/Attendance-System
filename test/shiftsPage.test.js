@@ -18,6 +18,7 @@ function loadShiftViews(apiImpl, { reasonAnswer = 'دلیل تست' } = {}) {
     $: (...a) => AP.$impl(...a), $impl: () => null, $$: () => [], esc,
     fmt: { num: (n) => String(n) },
     icon: () => '', badge: (cls, text) => `<span class="badge ${cls}">${esc(text)}</span>`, avatar: (n) => `<i>${esc(n)}</i>`,
+    glance: Object.assign((o) => `<section class="card pfx"><h2>${esc(o && o.hero && o.hero.title)}</h2><p>${(o && o.hero && o.hero.metaHtml) || ''}</p>${(o && o.hero && o.hero.actionsHtml) || ''}</section>`, { mount: () => {} }), // glance.js جداگانه تست می‌شود
     view(id, def) { AP.views[id] = def; if (def.nav) AP.nav.push({ id, ...def.nav }); },
     api: apiImpl, toast: (m, err) => toasts.push([m, !!err]), refresh: () => { toasts.push(['refresh']); },
     attempt: async (fn, ok) => { try { const r = await fn(); if (ok) AP.toast(ok); return r === undefined ? true : r; } catch (e) { AP.toast(e.message, true); return false; } },

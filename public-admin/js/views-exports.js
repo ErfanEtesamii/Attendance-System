@@ -179,12 +179,20 @@
       const items = ITEMS.filter((i) => AP.can(i.perm));
       const cats = CATS.filter(([id]) => items.some((i) => i.cat === id));
       const html = `
-        <div class="view-header"><div><h2>خروجی‌های اکسل و CSV</h2><div class="sub">همه‌ی گزارش‌ها و فهرست‌های پنل را با فیلتر دلخواه به‌صورت فایل دانلود کنید.</div></div></div>
-        <div class="ex-chips">
-          <div class="ex-chip"><span>خروجی در دسترس شما</span><b>${fmt.num(items.length)}</b></div>
-          <div class="ex-chip"><span>دسته‌بندی</span><b>${fmt.num(cats.length)}</b></div>
-          <div class="ex-chip"><span>قالب‌ها</span><b class="ex-chip-fm">Excel · CSV</b></div>
-        </div>
+        ${AP.glance({
+          hero: {
+            title: 'خروجی‌های اکسل و CSV', icon: 'download',
+            metaHtml: 'همه‌ی گزارش‌ها و فهرست‌های پنل را با فیلتر دلخواه به‌صورت فایل دانلود کنید.',
+          },
+          groups: [{
+            label: 'خروجی‌ها', tone: 'blue',
+            tiles: [
+              { tone: 'blue', icon: 'download', label: 'خروجی در دسترس', valueHtml: `<span class="prk-v">${fmt.num(items.length)}</span>` },
+              { tone: 'purple', icon: 'reports', label: 'دسته‌بندی', valueHtml: `<span class="prk-v">${fmt.num(cats.length)}</span>` },
+              { tone: 'green', icon: 'check', label: 'قالب‌ها', valueHtml: '<span class="prk-v">Excel · CSV</span>' },
+            ],
+          }],
+        })}
         <div class="ex-bar">
           <div class="ex-tabs" role="tablist" aria-label="دسته‌ی خروجی">
             <button type="button" class="ex-tab active" role="tab" data-cat="all" aria-selected="true">همه <i>${fmt.num(items.length)}</i></button>

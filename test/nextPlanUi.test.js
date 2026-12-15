@@ -42,6 +42,7 @@ function setup({ ov = OV(), plan = PLAN(), planError = null, ovError = null, per
     esc, icon: () => '',
     badge: (cls, text) => `<span class="badge ${esc(cls)}">${esc(text)}</span>`, isRemoteTask: (t) => !!t && t.systemKey === 'remote_work', urgentBadge: (t, txt = '⚡ فوری') => `<span class="badge ${t && t.systemKey === 'remote_work' ? 'blue' : 'red'}">${esc(t && t.systemKey === 'remote_work' ? '🏠 دورکاری' : txt)}</span>`,
     avatar: (n) => `<span class="avatar">${esc(n)}</span>`,
+    glance: Object.assign((o) => `<section class="card pfx"><h2>${esc(o && o.hero && o.hero.title)}</h2><p>${(o && o.hero && o.hero.metaHtml) || ''}</p>${(o && o.hero && o.hero.actionsHtml) || ''}</section>`, { mount: () => {} }), // glance.js جداگانه تست می‌شود
     ROLE: { admin: 'ادمین', manager: 'سرپرست', employee: 'کارمند', hr: 'منابع انسانی' },
     $: (sel, r) => (r && r.querySelector ? r.querySelector(sel) : null),
     $$: (sel, r) => (r && r.querySelectorAll ? Array.from(r.querySelectorAll(sel)) : []),

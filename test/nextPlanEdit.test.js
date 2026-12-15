@@ -320,6 +320,7 @@ describe('نوار «تغییر اطلاع‌داده‌نشده» و اطلاع
       views: {}, nav: [], state: { me: { id: 1, role: 'admin' } },
       can: (...p) => p.every((x) => perms.includes(x)),
       esc: (v) => String(v), icon: () => '', badge: (c, t) => `<b>${t}</b>`, avatar: () => '', ROLE: {},
+      glance: Object.assign((o) => `<section class="card pfx"><h2>${String(o && o.hero && o.hero.title)}</h2><p>${(o && o.hero && o.hero.metaHtml) || ''}</p>${(o && o.hero && o.hero.actionsHtml) || ''}</section>`, { mount: () => {} }), // glance.js جداگانه تست می‌شود
       $: (s, r) => r.querySelector(s), $$: (s, r) => r.querySelectorAll(s),
       view(id, def) { AP.views[id] = def; }, go() {}, refresh() {},
       toast: (m, isErr) => toasts.push({ m, isErr: !!isErr }),

@@ -219,8 +219,8 @@ describe('T7: دفترچه‌ی «برنامه هفته بعد»', () => {
     assert.deepEqual(shared.filter((name) => !allowed.has(name)), []);
     for (const name of ['bg', 'card', 'text', 'hint', 'border', 'brand', 'brand-soft', 'on-brand']) assert.ok(shared.includes(name), name);
   });
-  test('قاب بیرونی (سرتیتر صفحه) از همان view-header پنل است', () => {
-    assert.match(read('public-admin/js/views-nextplan.js'), /class="view-header"/);
+  test('قاب بیرونی (سرتیتر صفحه) از همان «یک‌نگاه» (AP.glance) پنل است', () => {
+    assert.match(read('public-admin/js/views-nextplan.js'), /AP\.glance\(\{/);
   });
 });
 

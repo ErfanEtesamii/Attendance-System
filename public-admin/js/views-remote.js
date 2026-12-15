@@ -301,9 +301,13 @@
       const canReview = AP.can('remote_work.review');
       const canCreate = AP.can('remote_work.create');
       const html = `
-        <div class="view-header"><div><h2>دورکاری</h2>
-          <div class="sub">ساعت‌هایی که کارمندان بیرون از شبکه ثبت کرده‌اند؛ تا تأیید شما در حضور و غیاب، گزارش‌ها و حقوق حساب نمی‌شوند.${canReview ? '' : ' (فقط‌خواندنی)'}</div></div>
-          <div class="header-actions">${canCreate ? '<button type="button" class="btn ghost" id="rw-add">ثبت دستی دورکاری</button>' : ''}${canReview ? '<button type="button" class="btn primary" id="rw-batch">تأیید دسته‌ای</button>' : ''}</div></div>
+        ${AP.glance({
+          hero: {
+            title: 'دورکاری', icon: 'clock',
+            metaHtml: `ساعت‌هایی که کارمندان بیرون از شبکه ثبت کرده‌اند؛ تا تأیید شما در حضور و غیاب، گزارش‌ها و حقوق حساب نمی‌شوند.${canReview ? '' : ' (فقط‌خواندنی)'}`,
+            actionsHtml: `${canCreate ? '<button type="button" class="btn ghost small" id="rw-add">ثبت دستی دورکاری</button>' : ''}${canReview ? '<button type="button" class="btn primary small" id="rw-batch">تأیید دسته‌ای</button>' : ''}`,
+          },
+        })}
         <div id="rw-mine-rejected"></div>
         <div class="chips" id="rw-chips">${STATUSES.map(([k, l]) => `<button type="button" class="chip ${k === ui.status ? 'active' : ''}" data-s="${k}">${l}</button>`).join('')}</div>
         <form class="filters" id="rw-filters">

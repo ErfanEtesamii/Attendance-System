@@ -420,15 +420,30 @@
       const depts = [...new Set(users.map((u) => u.department).filter(Boolean))];
       const qs = () => new URLSearchParams(Object.entries(attUi).filter(([, v]) => v)).toString();
       const data = await AP.api(`/admin/attendance?${qs()}`);
+      // شمارش وضعیت رکوردهای همین بازه/فیلتر: یک‌نگاه قبل از رفتن سراغ جدول (محاسبه از همان data.records)
+      const groupOf = (st) => (st === 'normal' ? 'normal' : st === 'late' ? 'late' : st === 'incomplete' ? 'incomplete' : 'other');
+      const cnt = { normal: 0, late: 0, incomplete: 0, other: 0 };
+      data.records.forEach((r) => { cnt[groupOf(r.status)] += 1; });
+      const glance = AP.glance({
+        hero: {
+          title: 'رکوردهای تردد', icon: 'attendance',
+          metaHtml: `${fmt.num(data.count)} رکورد · از ${esc(fmt.dateLong(data.from))} تا ${esc(fmt.dateLong(data.to))}`,
+          actionsHtml: `${AP.exportBar({ path: '/api/admin/attendance/export', params: attUi })}${AP.can('records.edit') ? `<button class="btn primary small" id="att-new">${icon('plus')} ثبت دستی</button>` : ''}`,
+        },
+        groups: [{
+          label: 'وضعیت رکوردها', tone: 'blue',
+          tiles: [
+            { tone: 'blue', icon: 'attendance', label: 'کل رکوردها', valueHtml: `<span class="prk-v">${fmt.num(data.count)}</span>` },
+            { tone: 'green', icon: 'check', label: 'عادی', valueHtml: `<span class="prk-v">${fmt.num(cnt.normal)}</span>`, zero: !cnt.normal },
+            { tone: 'orange', icon: 'clock', label: 'با تأخیر', valueHtml: `<span class="prk-v">${fmt.num(cnt.late)}</span>`, zero: !cnt.late },
+            { tone: 'red', icon: 'alert', label: 'ناقص', valueHtml: `<span class="prk-v">${fmt.num(cnt.incomplete)}</span>`, zero: !cnt.incomplete },
+            { tone: 'purple', icon: 'leave', label: 'مرخصی / تعطیل', valueHtml: `<span class="prk-v">${fmt.num(cnt.other)}</span>`, zero: !cnt.other },
+          ],
+        }],
+      });
 
       const html = `
-        <div class="view-header">
-          <div><h2>رکوردهای تردد</h2><div class="sub">${fmt.num(data.count)} رکورد · از ${esc(fmt.dateLong(data.from))} تا ${esc(fmt.dateLong(data.to))}</div></div>
-          <div class="header-actions">
-            ${AP.exportBar({ path: '/api/admin/attendance/export', params: attUi })}
-            ${AP.can('records.edit') ? `<button class="btn primary" id="att-new">${icon('plus')} ثبت دستی</button>` : ''}
-          </div>
-        </div>
+        ${glance}
         <form class="filters" id="att-filters">
           ${AP.rangeBar.html({ from: attUi.from, to: attUi.to, presets: ['today', 'week', '7', '30', 'month', 'lastMonth'] })}
           <label class="field"><span>کارمند</span><select name="userId"><option value="">همه</option>${userOptions(users, attUi.userId)}</select></label>
@@ -561,10 +576,13 @@
   async function renderLeaveSimple() {
     const items = await AP.api(`/admin/leave-requests?status=${leaveUi.status}`);
     const html = `
-      <div class="view-header">
-        <div><h2>مرخصی و مأموریت</h2><div class="sub">${fmt.num(items.length)} درخواست</div></div>
-        <div class="header-actions">${AP.can('leave.edit') ? `<button class="btn primary" id="lv-new">${icon('plus')} ثبت برای کارمند</button>` : ''}</div>
-      </div>
+      ${AP.glance({
+        hero: {
+          title: 'مرخصی و مأموریت', icon: 'leave',
+          metaHtml: `${fmt.num(items.length)} درخواست`,
+          actionsHtml: AP.can('leave.edit') ? `<button class="btn primary small" id="lv-new">${icon('plus')} ثبت برای کارمند</button>` : '',
+        },
+      })}
       <div class="chips" id="lv-chips">${[['pending', 'در انتظار'], ['approved', 'تأییدشده'], ['rejected', 'ردشده'], ['all', 'همه']]
         .map(([k, l]) => `<button class="chip ${k === leaveUi.status ? 'active' : ''}" data-s="${k}">${l}</button>`).join('')}</div>
       <div class="list">${items.length ? items.map((l) => `
@@ -701,9 +719,13 @@
     const to = queueUi.offset + data.items.length;
 
     const html = `
-      <div class="view-header"><div><h2>مرخصی و مأموریت</h2>
-        <div class="sub">${fmt.num(data.total)} درخواست${data.items.length ? ` · نمایش ${fmt.num(from)} تا ${fmt.num(to)}` : ''}</div></div>
-        <div class="header-actions">${AP.can('leave.edit') ? `<button class="btn primary" id="lv-new">${icon('plus')} ثبت برای کارمند</button>` : ''}</div></div>
+      ${AP.glance({
+        hero: {
+          title: 'مرخصی و مأموریت', icon: 'leave',
+          metaHtml: `${fmt.num(data.total)} درخواست${data.items.length ? ` · نمایش ${fmt.num(from)} تا ${fmt.num(to)}` : ''}`,
+          actionsHtml: AP.can('leave.edit') ? `<button class="btn primary small" id="lv-new">${icon('plus')} ثبت برای کارمند</button>` : '',
+        },
+      })}
       <div class="chips" id="q-chips">${[['pending', 'در انتظار'], ['approved', 'تأییدشده'], ['rejected', 'ردشده'], ['all', 'همه']]
         .map(([k, l]) => `<button class="chip ${k === queueUi.status ? 'active' : ''}" data-s="${k}">${l}</button>`).join('')}</div>
       <form class="filters" id="q-filters">
@@ -837,8 +859,12 @@
       const data = await AP.api(`/admin/checkin-permissions?status=${encodeURIComponent(cpUi.status)}`);
       const items = data.items || [];
       const html = `
-        <div class="view-header"><div><h2>درخواست‌های اجازه‌ی ورود</h2>
-          <div class="sub">${fmt.num(items.length)} درخواست · کارمندی که در یک ماه شمسی به سقف تأخیر برسد، برای ثبت ورودِ دیر به اجازه‌ی سرپرست نیاز دارد.</div></div></div>
+        ${AP.glance({
+          hero: {
+            title: 'درخواست‌های اجازه‌ی ورود', icon: 'clock',
+            metaHtml: `${fmt.num(items.length)} درخواست · کارمندی که در یک ماه شمسی به سقف تأخیر برسد، برای ثبت ورودِ دیر به اجازه‌ی سرپرست نیاز دارد.`,
+          },
+        })}
         <div class="chips" id="cp-chips">${CP_FILTERS.map(([k, l]) => `<button class="chip ${k === cpUi.status ? 'active' : ''}" data-s="${k}">${l}</button>`).join('')}</div>
         <div class="list">${items.length ? items.map(cpItemHtml).join('') : `<div class="card">${emptyBox('درخواستی با این فیلتر وجود ندارد.')}</div>`}</div>`;
       return {
@@ -998,8 +1024,23 @@
             ${!canWrite ? '' : d.status === 'open' ? `<button class="btn success small" data-resolve="${d.id}">${icon('check')} بستن و پاسخ</button>` : `<button class="btn ghost small" data-reopen="${d.id}">بازگشایی</button>`}
             ${d.employee && AP.can('records.edit') ? `<button class="btn ghost small" data-new="${d.employee.id}">ثبت/اصلاح تردد</button>` : ''}
           </div></div>`).join('');
+      const c = counts || {};
       const html = `
-        <div class="view-header"><div><h2>${AP.selfOnly() ? 'اعتراض‌های من' : 'اعتراض‌های کارمندان'}</h2><div class="sub">${fmt.num(items.length)} مورد</div></div></div>
+        ${AP.glance({
+          hero: {
+            title: AP.selfOnly() ? 'اعتراض‌های من' : 'اعتراض‌های کارمندان', icon: 'disputes',
+            metaHtml: `${fmt.num(items.length)} مورد`,
+          },
+          groups: counts ? [{
+            label: 'وضعیت', tone: c.open ? 'orange' : 'gray',
+            tiles: [
+              { tone: 'blue', icon: 'disputes', label: 'کل', valueHtml: `<span class="prk-v">${fmt.num(c.total || 0)}</span>` },
+              { tone: 'orange', icon: 'alert', label: 'باز', valueHtml: `<span class="prk-v">${fmt.num(c.open || 0)}</span>`, zero: !c.open },
+              { tone: 'orange', icon: 'clock', label: 'منتظر پاسخ', valueHtml: `<span class="prk-v">${fmt.num(c.awaitingAdmin || 0)}</span>`, zero: !c.awaitingAdmin },
+              { tone: 'green', icon: 'check', label: 'حل‌شده', valueHtml: `<span class="prk-v">${fmt.num(c.resolvedByAdmin || 0)}</span>`, zero: !c.resolvedByAdmin },
+            ],
+          }] : [],
+        })}
         <div class="chips" id="d-chips">${chips}</div>
         <div class="list">${items.length ? rows : `<div class="card">${emptyBox('اعتراضی وجود ندارد.')}</div>`}</div>`;
       return {
@@ -1063,7 +1104,7 @@
       const qs = suspUi.status === 'all' ? '' : `?status=${suspUi.status}`;
       const items = await AP.api(`/admin/suspicious${qs}`);
       const html = `
-        <div class="view-header"><div><h2>موارد مشکوک</h2><div class="sub">${fmt.num(items.length)} نشانه</div></div></div>
+        ${AP.glance({ hero: { title: 'موارد مشکوک', icon: 'alert', metaHtml: `${fmt.num(items.length)} نشانه` } })}
         <div class="card u-mb-12"><p class="muted import-help">
           اینجا فقط «نشانه» می‌بینید، نه اتهام یا مدرک. شناسه‌ی دستگاه توسط خود برنامه در مرورگر ساخته می‌شود و قابل جعل یا پاک‌شدن است؛
           هر نشانه باید با گفتگو و بررسی انسانی تأیید یا نادیده گرفته شود. ثبت نتیجه‌ی بررسی (با ذکر دلیل) در گزارش رویدادها می‌ماند.</p></div>
@@ -1180,16 +1221,33 @@
             ${AP.can('disputes.resolve') ? `<button class="btn success small" data-resolve="${d.id}">${icon('check')} بستن و پاسخ</button>` : ''}
           </div></div>`).join('');
 
+      const attnTiles = (leaves.length || disputes.length) ? [
+        { tone: 'orange', icon: 'leave', label: 'مرخصی منتظر پاسخ', valueHtml: `<span class="prk-v">${fmt.num(leaves.length)}</span>`, zero: !leaves.length, go: 'leave' },
+        { tone: 'purple', icon: 'disputes', label: 'اعتراض باز', valueHtml: `<span class="prk-v">${fmt.num(disputes.length)}</span>`, zero: !disputes.length, go: 'disputes' },
+      ] : [];
       const html = `
-        <div class="view-header">
-          <div><h2>مرور شبانه</h2>
-            <div class="sub cal-sub"><span class="cal-chip">${esc(fmt.dateLong(data.date))}</span>${data.holiday ? '<span class="cal-chip cal-chip-off">تعطیل رسمی</span>' : ''}<span class="cal-chip">${fmt.num(t.total)} نفر</span><span class="cal-chip nt-chip-warn">${fmt.num(t.attention)} مورد نیازمند بررسی</span></div></div>
-          <div class="header-actions">
-            <label class="field u-m0"><input type="date" id="nt-date" name="ntDate" value="${esc(data.date)}" max="${esc(data.today)}" /></label>
-          </div>
-        </div>
+        ${AP.glance({
+          hero: {
+            title: 'مرور شبانه', icon: 'clock',
+            tagsHtml: data.holiday ? AP.badge('holiday', 'تعطیل رسمی') : '',
+            metaHtml: `${esc(fmt.dateLong(data.date))} · ${fmt.num(t.total)} نفر`,
+            actionsHtml: `<label class="field u-m0"><input type="date" id="nt-date" name="ntDate" value="${esc(data.date)}" max="${esc(data.today)}" /></label>`,
+          },
+          groups: [
+            {
+              label: 'وضعیت امروز', tone: t.attention ? 'orange' : 'green',
+              tiles: [
+                { tone: 'green', icon: 'in', label: 'حاضر', valueHtml: `<span class="prk-v">${fmt.num(t.present)}</span>` },
+                { tone: 'orange', icon: 'alert', label: 'متأخر', valueHtml: `<span class="prk-v">${fmt.num(t.late)}</span>`, zero: !t.late },
+                { tone: 'red', icon: 'alert', label: 'بدون خروج', valueHtml: `<span class="prk-v">${fmt.num(t.noCheckout)}</span>`, zero: !t.noCheckout },
+                { tone: 'red', icon: 'out', label: 'غایب', valueHtml: `<span class="prk-v">${fmt.num(t.absent)}</span>`, zero: !t.absent },
+                { tone: 'blue', icon: 'leave', label: 'مرخصی', valueHtml: `<span class="prk-v">${fmt.num(t.leave)}</span>`, zero: !t.leave },
+              ],
+            },
+            ...(attnTiles.length ? [{ label: 'توجه', tone: (leaves.length || disputes.length) ? 'orange' : 'gray', tiles: attnTiles }] : []),
+          ],
+        })}
         <div class="chips" id="nt-chips">${chips.map(([k, l, c]) => `<button class="chip ${k === nightUi.filter ? 'active' : ''}" data-f="${k}">${esc(l)}<b>${fmt.num(c)}</b></button>`).join('')}</div>
-        <div class="nt-stats"><div class="nt-stat nt-present"><b>${fmt.num(t.present)}</b><span>حاضر</span></div><div class="nt-stat nt-late"><b>${fmt.num(t.late)}</b><span>متأخر</span></div><div class="nt-stat nt-noCheckout"><b>${fmt.num(t.noCheckout)}</b><span>بدون خروج</span></div><div class="nt-stat nt-absent"><b>${fmt.num(t.absent)}</b><span>غایب</span></div><div class="nt-stat nt-leave"><b>${fmt.num(t.leave)}</b><span>مرخصی</span></div></div>
         <div class="card card--primary flush"><div class="table-wrap"><table>
           <thead><tr><th>کارمند</th><th>وضعیت</th><th>ورود</th><th>خروج</th><th>ساعت مفید</th><th>نکات</th><th>عملیات</th></tr></thead>
           <tbody id="nt-body"></tbody></table></div></div>
@@ -1203,7 +1261,8 @@
       return {
         html,
         mount(page) {
-          AP.dates.mount($('.header-actions', page)); // تاریخ مرور شمسی؛ مقدار ISO در input مخفی ntDate (S3-11b)
+          AP.dates.mount($('.pfx-actions', page)); // تاریخ مرور شمسی؛ مقدار ISO در input مخفی ntDate (S3-11b)
+          AP.glance.mount(page);
           const body = $('#nt-body', page);
           const chipsEl = $('#nt-chips', page);
           const draw = () => {

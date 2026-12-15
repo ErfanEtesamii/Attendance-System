@@ -71,6 +71,7 @@ describe('موارد مشکوک در پنل و مرور شبانه (S2-5b)', () 
       fmt: { num: (n) => String(n), dateLong: (d) => d, dateTime: (d) => d, date: (d) => d, clock: (d) => d },
       icon: () => '',
       badge: (cls, text) => `<span class="badge ${cls}">${AP.esc(text)}</span>`,
+      glance: Object.assign((o) => `<section class="card pfx"><h2>${AP.esc(o && o.hero && o.hero.title)}</h2>${(o && o.hero && o.hero.actionsHtml) || ''}</section>`, { mount: () => {} }), // glance.js جداگانه تست می‌شود
       view(id, def) { AP.views[id] = def; },
       api: async () => items,
     };

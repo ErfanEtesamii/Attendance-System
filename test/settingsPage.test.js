@@ -25,6 +25,7 @@ describe('صفحه‌های تنظیمات و تعطیلات پنل (S3-9a/9b)',
       $: () => null, $$: () => [], esc,
       fmt: { num: (n) => String(n), dateLong: (d) => d, dateTime: (d) => d, date: (d) => d, clock: (d) => d, min: (m) => `${m}m` },
       icon: () => '', badge: (cls, text) => `<span class="badge ${cls}">${esc(text)}</span>`,
+      glance: Object.assign((o) => `<section class="card pfx"><h2>${esc(o && o.hero && o.hero.title)}</h2>${(o && o.hero && o.hero.actionsHtml) || ''}</section>`, { mount: () => {} }), // glance.js جداگانه تست می‌شود
       view(id, def) { AP.views[id] = def; if (def.nav) AP.nav.push({ id, ...def.nav }); },
       api: apiImpl, loadUsers: async () => users,
       ...extra,

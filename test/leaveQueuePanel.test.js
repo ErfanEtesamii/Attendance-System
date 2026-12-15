@@ -45,6 +45,7 @@ function setup({ queue, types = [{ id: 1, title: 'استحقاقی' }], users = 
     icon: () => '',
     badge: (cls, text) => `<span class="badge ${esc(cls)}">${esc(text)}</span>`, isRemoteTask: (t) => !!t && t.systemKey === 'remote_work', urgentBadge: (t, txt = '⚡ فوری') => `<span class="badge ${t && t.systemKey === 'remote_work' ? 'blue' : 'red'}">${esc(t && t.systemKey === 'remote_work' ? '🏠 دورکاری' : txt)}</span>`,
     avatar: (name) => `<span class="avatar">${esc(name)}</span>`,
+    glance: Object.assign((o) => `<section class="card pfx"><h2>${esc(o && o.hero && o.hero.title)}</h2>${(o && o.hero && o.hero.actionsHtml) || ''}</section>`, { mount: () => {} }), // glance.js جداگانه تست می‌شود
     LEAVE_TYPE: { leave: 'مرخصی', mission: 'مأموریت' },
     LEAVE_STATUS: { pending: 'در انتظار', approved: 'تأییدشده', rejected: 'ردشده' },
     view(id, def) { AP.views[id] = def; if (def.nav) AP.nav.push({ id, ...def.nav }); },
