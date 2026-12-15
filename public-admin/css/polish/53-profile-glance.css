@@ -174,3 +174,4 @@
   .pfx-bar { border-radius: 3px 3px 1px 1px; }
 }
 @media (prefers-reduced-motion: reduce) { .pfx-t, .pfx-bar { transition: none; } .pfx-bar:hover { transform: none; } }
+.pfx-t.is-selected { box-shadow: inset 0 -3px 0 var(--tone), 1px 0 0 var(--pfx-line); background: linear-gradient(165deg, color-mix(in srgb, var(--tone) 18%, var(--card)), var(--card) 85%); }

@@ -367,6 +367,7 @@
       const users = await AP.loadUsers(true);
       const byId = new Map(users.map((u) => [u.id, u]));
       const depts = [...new Set(users.map((u) => u.department).filter(Boolean))];
+      const actU = users.filter((u) => u.isActive);
       const SEARCH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
       const html = `
         <div class="emp-v2">
@@ -376,8 +377,18 @@
             metaHtml: `${fmt.num(users.length)} نفر ثبت‌شده`,
             actionsHtml: `<span id="emp-export" class="header-actions"></span>${AP.can('users.write') ? `<button class="btn primary small" id="add-emp">${icon('plus')} افزودن کارمند</button>` : ''}`,
           },
+          groups: [{
+            label: 'امروز', tone: 'blue',
+            tiles: [
+              { tone: 'brand', icon: 'employees', label: 'کل', valueHtml: `<span class="prk-v">${fmt.num(users.length)}</span>`, hint: 'کارمند' },
+              { tone: 'green', icon: 'check', label: 'فعال', valueHtml: `<span class="prk-v">${fmt.num(actU.length)}</span>`, hint: `${fmt.num(users.length - actU.length)} غیرفعال` },
+              ...[['blue', 'in', 'داخل شرکت', 'checked_in'], ['purple', 'out', 'خارج‌شده', 'checked_out'], ['red', 'alert', 'غایب', 'not_checked_in']].map(([tn, ic, lb, st]) => {
+                const n = actU.filter((u) => u.todayStatus === st).length;
+                return { tone: tn, icon: ic, label: lb, valueHtml: `<span class="prk-v">${fmt.num(n)}</span>`, hint: 'نمایش لیست', zero: !n, go: st };
+              }),
+            ],
+          }],
         })}
-        <div class="emp-stats" id="emp-stats"></div>
         <div class="card emp-drill" id="emp-drill" role="region" aria-live="polite" hidden></div>
         <div class="emp-toolbar">
           <label class="emp-search">${SEARCH_SVG}<input id="f-q" type="search" placeholder="جستجوی نام یا کد پرسنلی…" aria-label="جستجو" /></label>
@@ -445,29 +456,21 @@
             }).join('') : emptyBox('کارمندی با این فیلتر پیدا نشد.');
           };
           const active = users.filter((u) => u.isActive);
-          const cntBy = (st) => active.filter((u) => u.todayStatus === st).length;
           // کاشی‌های «داخل شرکت / خارج‌شده / غایب» کلیک‌پذیرند و لیست کارمندانِ همان وضعیت را زیر کاشی‌ها باز می‌کنند
           const DRILL = { checked_in: 'داخل شرکت', checked_out: 'خارج‌شده', not_checked_in: 'غایب / نیامده' };
-          const tile = (cls, ic, label, n, st) => {
-            const inner = `<span class="emp-stat-ico">${icon(ic)}</span><span class="emp-stat-txt"><span class="emp-stat-n">${fmt.num(n)}</span><span class="emp-stat-l">${label}</span></span>`;
-            return st
-              ? `<button type="button" class="emp-stat is-click ${cls}" data-st="${st}" aria-pressed="false" aria-controls="emp-drill" title="نمایش لیست کارمندان">${inner}<span class="emp-stat-go" aria-hidden="true">لیست ‹</span></button>`
-              : `<div class="emp-stat ${cls}">${inner}</div>`;
-          };
-          $('#emp-stats', page).innerHTML = tile('', 'employees', 'کل کارمندان', users.length) + tile('is-ok', 'check', 'فعال', active.length) + tile('is-in', 'in', 'داخل شرکت', cntBy('checked_in'), 'checked_in') + tile('is-out', 'out', 'خارج‌شده', cntBy('checked_out'), 'checked_out') + tile('is-abs', 'alert', 'غایب / نیامده', cntBy('not_checked_in'), 'not_checked_in');
           const drill = $('#emp-drill', page);
           let drillSt = null;
           const closeDrill = () => {
             drillSt = null;
             drill.hidden = true;
             drill.innerHTML = '';
-            $$('.emp-stat.is-click', page).forEach((b) => { b.classList.remove('is-selected'); b.setAttribute('aria-pressed', 'false'); });
+            $$('.pfx-t.is-link', page).forEach((b) => { b.classList.remove('is-selected'); b.setAttribute('aria-pressed', 'false'); });
           };
           const openDrill = (st) => {
             drillSt = st;
             const list = active.filter((u) => u.todayStatus === st);
-            $$('.emp-stat.is-click', page).forEach((b) => {
-              const on = b.dataset.st === st;
+            $$('.pfx-t.is-link', page).forEach((b) => {
+              const on = b.dataset.go === st;
               b.classList.toggle('is-selected', on);
               b.setAttribute('aria-pressed', on ? 'true' : 'false');
             });
@@ -484,10 +487,10 @@
                 </button>`).join('')}</div>` : emptyBox('کارمندی در این وضعیت نیست.')}`;
             drill.hidden = false;
           };
-          $('#emp-stats', page).addEventListener('click', (e) => {
-            const b = e.target.closest('.emp-stat.is-click');
+          $('.pfx-grid', page).addEventListener('click', (e) => {
+            const b = e.target.closest('.pfx-t.is-link');
             if (!b) return;
-            if (drillSt === b.dataset.st) closeDrill(); else openDrill(b.dataset.st);
+            if (drillSt === b.dataset.go) closeDrill(); else openDrill(b.dataset.go);
           });
           drill.addEventListener('click', (e) => {
             if (e.target.closest('[data-close]')) { closeDrill(); return; }

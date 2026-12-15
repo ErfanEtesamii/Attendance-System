@@ -633,7 +633,6 @@
       const deps = [...new Set(users.map((u) => (u.department || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fa'));
       const t = data.totals; const pt = data.previous.totals;
       const mom = pt.amountToman ? Math.round(((t.amountToman - pt.amountToman) / pt.amountToman) * 100) : null;
-      const money = { good: 'up' };
       const html = `
         ${AP.glance({
           hero: {
@@ -642,14 +641,20 @@
             actionsHtml: `<a class="btn primary small" id="pay-slips" target="_blank" rel="noopener" href="/admin/payslip.html?${q({ year: pay.year, month: pay.month, department: pay.department })}">${AP.icon('download')} فیش حقوقی (PDF)</a><button type="button" class="btn ghost small" id="pay-csv">${AP.icon('download')} خروجی CSV</button>${AP.exportBar({ path: '/api/admin/payroll/export', params: { year: pay.year, month: pay.month, department: pay.department }, formats: [['xlsx', 'اکسل کامل حقوق (چندشیتی)']], print: false })}`,
           },
           groups: [{
-            label: 'خلاصه‌ی حقوق', tone: 'green',
+            label: 'حقوق', tone: 'green',
             tiles: [
-              { tone: 'green', icon: 'wallet', label: 'جمع حقوق ماه', valueHtml: `<span class="prk-v">${toman(t.amountToman)}</span>`, hint: mom == null ? '' : `${delta(money, t.amountToman, pt.amountToman)} نسبت به ${esc(data.previous.label)}` },
-              { tone: 'blue', icon: 'wallet', label: 'میانگین هر نفر', valueHtml: `<span class="prk-v">${toman(t.averageToman)}</span>`, hint: `میانه ${mToman(t.medianToman)}` },
-              { tone: 'blue', icon: 'clock', label: 'ساعت مفید', valueHtml: glanceDur(t.usefulMinutes), hint: t.usefulMinutes && t.amountToman ? `هر ساعت ≈ ${toman(Math.round(t.amountToman / (t.usefulMinutes / 60)))}` : '' },
+              { tone: 'green', icon: 'wallet', label: 'جمع ماه', valueHtml: AP.glanceMoney(t.amountToman) },
+              { tone: 'blue', icon: 'wallet', label: 'میانگین نفر', valueHtml: AP.glanceMoney(t.averageToman), hint: `میانه ${mToman(t.medianToman)}` },
+              { tone: 'blue', icon: 'clock', label: 'ساعت مفید', valueHtml: glanceDur(t.usefulMinutes) },
               { tone: 'orange', icon: 'clock', label: 'اضافه‌کاری', valueHtml: glanceDur(t.overtimeMinutes), zero: !t.overtimeMinutes },
+              { tone: 'purple', icon: 'wallet', label: 'نرخ ساعتی', valueHtml: AP.glanceMoney(t.usefulMinutes && t.amountToman ? Math.round(t.amountToman / (t.usefulMinutes / 60)) : null), hint: 'میانگین', zero: !t.usefulMinutes },
+            ],
+          }, {
+            label: 'توجه', tone: 'orange', count: (t.withoutRate || 0) + (t.excludedDays || 0),
+            tiles: [
               { tone: 'green', icon: 'check', label: 'دارای نرخ', valueHtml: `<span class="prk-v">${fmt.num(t.employees - t.withoutRate)}</span><span class="prk-u">از ${fmt.num(t.employees)}</span>`, hint: t.withoutRate ? `${fmt.num(t.withoutRate)} بدون نرخ` : '' },
-              { tone: 'red', icon: 'alert', label: 'خارج از محاسبه', valueHtml: `<span class="prk-v">${fmt.num(t.excludedDays)}</span>`, hint: 'اعتراض باز / ورود بدون خروج', zero: !t.excludedDays },
+              { tone: 'red', icon: 'alert', label: 'خارج از محاسبه', valueHtml: `<span class="prk-v">${fmt.num(t.excludedDays)}</span><span class="prk-u">روز</span>`, hint: 'اعتراض یا ورود بدون خروج', zero: !t.excludedDays },
+              { tone: mom != null && mom < 0 ? 'orange' : 'blue', icon: 'trend', label: 'تغییر ماه', valueHtml: mom == null ? '<span class="prk-v">—</span>' : `<span class="prk-v">${fa(Math.abs(mom))}٪${mom > 0 ? '+' : mom < 0 ? '−' : ''}</span>`, hint: `نسبت به ${data.previous.label}`, zero: mom === 0 },
             ],
           }],
         })}

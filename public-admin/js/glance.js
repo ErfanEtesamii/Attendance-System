@@ -95,6 +95,15 @@
     if (!h) return `<span class="prk-v">${fmt.num(r)}</span><span class="prk-u">دقیقه</span>`;
     return `<span class="prk-v">${window.Jalali.toFaDigits(`${h}:${String(r).padStart(2, '0')}`)}</span><span class="prk-u">ساعت</span>`;
   };
+  // پول فشرده: از یک میلیون به بالا «۱۷۱٫۴ میلیون تومان»، کمتر از آن عدد کامل + «تومان»
+  AP.glanceMoney = (n) => {
+    if (n == null || Number.isNaN(n)) return '<span class="prk-v">—</span>';
+    if (Math.abs(n) >= 1e6) {
+      const v = (Math.round(n / 1e5) / 10).toFixed(1).replace(/\.0$/, '').replace('.', '٫');
+      return `<span class="prk-v">${window.Jalali.toFaDigits(v)}</span><span class="prk-u">میلیون تومان</span>`;
+    }
+    return `<span class="prk-v">${fmt.num(Math.round(n))}</span><span class="prk-u">تومان</span>`;
+  };
   // همان مدت به‌صورت متن کوتاه برای توضیح زیر عدد
   AP.glanceDurText = (m) => {
     const abs = Math.abs(Math.round(m || 0)); const h = Math.floor(abs / 60);
