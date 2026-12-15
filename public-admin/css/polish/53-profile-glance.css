@@ -7,24 +7,18 @@
 
 /* ---------- هویت + اقدام‌ها ---------- */
 .pfx-id { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 18px 20px 16px; }
-.pfx-hero { --h-a: #3d3699; --h-b: #231e5c; --h-c: #15123a; --h-ink: #ffffff; position: relative; isolation: isolate; color: var(--h-ink);
-  background: radial-gradient(420px 200px at 100% -20%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%), radial-gradient(380px 220px at 0% 120%, color-mix(in srgb, var(--accent-2) 30%, transparent), transparent 70%), linear-gradient(135deg, var(--h-a), var(--h-b) 55%, var(--h-c)); }
-.pfx-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .5; background-image: radial-gradient(color-mix(in srgb, var(--h-ink) 16%, transparent) 1px, transparent 1.4px); background-size: 14px 14px; mask-image: linear-gradient(90deg, transparent, #000 85%); -webkit-mask-image: linear-gradient(90deg, transparent, #000 85%); }
-.pfx-id .avatar { flex: none; width: 62px; height: 62px; font-size: var(--fs-lg); color: var(--h-ink); background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 80%, var(--h-a)), var(--h-a)); box-shadow: 0 0 0 3px var(--h-b), 0 0 0 5px color-mix(in srgb, var(--accent) 80%, transparent), 0 12px 22px -10px #000; }
+.pfx-hero { --h-b: var(--card); position: relative; isolation: isolate; color: var(--text);
+  background: radial-gradient(380px 190px at 100% -30%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 70%), radial-gradient(340px 200px at 0% 130%, color-mix(in srgb, var(--accent-2) 20%, transparent), transparent 70%), linear-gradient(135deg, color-mix(in srgb, var(--brand) 15%, var(--card)), color-mix(in srgb, var(--brand) 5%, var(--card)) 70%); }
+.pfx-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .55; background-image: radial-gradient(color-mix(in srgb, var(--brand) 22%, transparent) 1px, transparent 1.4px); background-size: 14px 14px; mask-image: linear-gradient(90deg, transparent, #000 85%); -webkit-mask-image: linear-gradient(90deg, transparent, #000 85%); }
+.pfx-id .avatar { flex: none; width: 62px; height: 62px; font-size: var(--fs-lg); color: var(--on-brand); background: linear-gradient(145deg, color-mix(in srgb, var(--brand) 78%, var(--accent-2)), var(--brand)); box-shadow: 0 0 0 3px var(--card), 0 0 0 5px color-mix(in srgb, var(--accent) 85%, transparent), 0 12px 22px -12px color-mix(in srgb, var(--brand) 70%, transparent); }
 .pfx-who { flex: 1 1 340px; min-width: 0; }
-.pfx-who h2 { margin: 0 0 7px; font-size: 21px; font-weight: 800; line-height: 1.25; color: var(--h-ink); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pfx-who h2 { margin: 0 0 7px; font-size: 21px; font-weight: 800; line-height: 1.25; color: var(--text); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pfx-who .tags { display: flex; flex-wrap: wrap; gap: 5px 6px; }
-.pfx-hero .badge { color: var(--h-ink); background: color-mix(in srgb, var(--h-ink) 14%, transparent); border: 1px solid color-mix(in srgb, var(--h-ink) 20%, transparent); backdrop-filter: blur(6px); }
-.pfx-hero .badge.green { background: color-mix(in srgb, var(--green) 38%, transparent); }
-.pfx-hero .badge.red { background: color-mix(in srgb, var(--red-solid) 55%, transparent); }
-.pfx-hero .badge.orange { background: color-mix(in srgb, var(--accent) 38%, transparent); }
-.pfx-meta { margin-top: 7px; font-size: 11.5px; line-height: 1.5; color: color-mix(in srgb, var(--h-ink) 72%, transparent); }
-.pfx-demo { font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 999px; color: var(--h-b); background: var(--accent-hi); }
+.pfx-meta { margin-top: 7px; font-size: 11.5px; line-height: 1.5; color: var(--hint); }
+.pfx-demo { font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 999px; color: var(--text); background: var(--accent-hi); }
 .pfx-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; margin-inline-start: auto; max-width: 100%; }
-.pfx-actions .btn { min-height: 32px; padding: 0 12px; font-size: 12px; gap: 6px; border-radius: 999px; color: var(--h-ink); background: color-mix(in srgb, var(--h-ink) 13%, transparent); border: 1px solid color-mix(in srgb, var(--h-ink) 22%, transparent); box-shadow: none; backdrop-filter: blur(6px); }
-.pfx-actions .btn:hover { background: color-mix(in srgb, var(--h-ink) 24%, transparent); }
-.pfx-actions .btn.danger { background: color-mix(in srgb, var(--red-solid) 48%, transparent); border-color: color-mix(in srgb, var(--red-solid) 60%, transparent); }
-.pfx-actions .btn.primary { color: var(--h-b); background: var(--accent-hi); border-color: transparent; }
+.pfx-actions .btn { min-height: 32px; padding: 0 12px; font-size: 12px; gap: 6px; border-radius: 999px; background: color-mix(in srgb, var(--card) 82%, transparent); backdrop-filter: blur(6px); }
+.pfx-actions .btn.primary { color: var(--text); background: var(--accent-hi); border-color: transparent; }
 .pfx-actions .btn svg { width: 15px; height: 15px; }
 
 /* ---------- نوار بازه: یک ردیف فشرده داخل همان کارت ---------- */
@@ -120,7 +114,7 @@
   /* گوشی: همه‌ی اطلاعات در همان صفحه‌ی اول؛ هدر و بازه فشرده، کاشی‌ها ۳ستونه */
   .pfx { margin-bottom: var(--space-2); }
   .pfx-id { padding: 10px 12px 8px; gap: 6px 10px; flex-wrap: wrap; }
-  .pfx-id .avatar { width: 38px; height: 38px; font-size: var(--fs-sm); box-shadow: 0 0 0 2px var(--h-b), 0 0 0 3.5px color-mix(in srgb, var(--accent) 80%, transparent); }
+  .pfx-id .avatar { width: 38px; height: 38px; font-size: var(--fs-sm); box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px color-mix(in srgb, var(--accent) 80%, transparent); }
   .pfx-who { flex: 1 1 0; }
   .pfx-who h2 { margin: 0 0 4px; font-size: var(--fs-md); }
   .pfx-who .tags { gap: 3px 4px; }
