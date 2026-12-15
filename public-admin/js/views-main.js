@@ -724,7 +724,7 @@
               </span>
               <span class="atd-metrics">
                 <span class="atd-m"><em>ساعت مفید</em><b>${eff != null ? fmt.min(eff) : '—'}</b>${eff > 0 ? `<i class="atd-bar"><i data-progress="${Math.max(4, Math.round((eff / maxEff) * 100))}"></i></i>` : ''}</span>
-                <span class="atd-m"><em>استراحت</em><b>${r.breaks.length ? `${fmt.num(r.breaks.length)} بار · ${fmt.min(r.breakMinutes)}` : 'بدون استراحت'}</b></span>
+                ${r.breaks.length ? r.breaks.map((b) => { const bs = b.start_time || b.start; const be = b.end_time || b.end; let bm = b.minutes != null ? b.minutes : null; if (bm == null && bs && be) { const dm = Math.round((new Date(be) - new Date(bs)) / 60000); bm = Number.isFinite(dm) && dm >= 0 ? dm : null; } return `<span class="atd-m atd-brk"><em>استراحت</em><b>${bs ? fmt.clock(bs) : '—'} ← ${be ? fmt.clock(be) : '…'}${bm != null ? ` · ${fmt.min(bm)}` : ''}</b></span>`; }).join('') : `<span class="atd-m"><em>استراحت</em><b>بدون استراحت</b></span>`}
                 ${r.idleMinutes ? `<span class="atd-m is-idle"><em>تایم پرت</em><b>${fmt.min(r.idleMinutes)}</b></span>` : ''}
                 ${late ? `<span class="atd-m is-late"><em>تأخیر</em><b>${fmt.min(late)}</b></span>` : ''}
               </span>

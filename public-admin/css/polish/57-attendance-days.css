@@ -73,3 +73,16 @@
   .atd-day { grid-template-columns: 52px minmax(0, 1fr); }
   .atd-times { padding: 5px 12px; gap: 9px; }
 }
+
+/* چیپ‌های استراحت / تایم پرت / تأخیر زیر هم (ستون کنار «ساعت مفید») */
+.atd-metrics { display: grid; grid-template-columns: minmax(170px, 360px) auto; align-items: center; justify-content: start; column-gap: 22px; row-gap: 0; }
+.atd-m:first-child { grid-column: 1; grid-row: 1 / span 12; max-width: none; margin-inline-end: 0; }
+.atd-m:not(:first-child) { grid-column: 2; justify-self: start; }
+.atd-m:not(:first-child) ~ .atd-m:not(:first-child) { margin-top: 5px; }
+@media (max-width: 1000px) {
+  .atd-metrics { grid-template-columns: minmax(0, 1fr) auto; }
+  .atd-m:first-child { flex-basis: auto; }
+}
+
+.atd-brk { direction: rtl; }
+.atd-brk b { font-variant-numeric: tabular-nums; }
