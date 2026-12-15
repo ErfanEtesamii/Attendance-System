@@ -570,15 +570,6 @@
       } else if (d.onLeaveToday) todayKey = 'leave';
 
       // کاشی‌های آمار پروفایل: عدد و واحد در یک خط؛ گروه «نیازمند توجه» وقتی صفر است کم‌رنگ و با تیک نشان داده می‌شود
-      const durHtml = (m) => {
-        if (m == null || Number.isNaN(m)) return '<span class="prk-v">—</span>';
-        const abs = Math.abs(Math.round(m));
-        const h = Math.floor(abs / 60);
-        const r = abs % 60;
-        const part = (n, u) => `<span class="prk-v">${fmt.num(n)}</span><span class="prk-u">${u}</span>`;
-        if (!h) return part(r, 'دقیقه');
-        return part(h, 'ساعت') + (r ? part(r, 'دقیقه') : '');
-      };
       const cntHtml = (n, unit) => `<span class="prk-v">${fmt.num(n)}</span><span class="prk-u">${unit}</span>`;
       // ---- نمای یک‌نگاه بالای پرونده (.pfx): هویت + بازه + همه‌ی شاخص‌ها + روند روزانه در یک کارت فشرده ----
       const demo = profileUi.demo && AP.isOwnerMe();
@@ -649,8 +640,8 @@
             label: 'عملکرد', tone: 'green',
             tiles: [
               tile('green', 'in', 'حضور', cntHtml(ms.presentDays, 'روز'), ms.avgCheckIn ? `ورود ${faD(ms.avgCheckIn.slice(0, 5))}` : '', false, '', ser.present),
-              tile('blue', 'clock', 'ساعت مفید', durHtml(ms.totalEffective), `روزانه ${fmt.min(ms.avgEffective)}`, false, '', ser.eff),
-              tile('purple', 'clock', 'اضافه‌کاری', durHtml(ms.overtimeMinutes), '', !ms.overtimeMinutes, '', ser.ot),
+              tile('blue', 'clock', 'ساعت مفید', AP.glanceDur(ms.totalEffective), `روزانه ${AP.glanceDurText(ms.avgEffective)}`, false, '', ser.eff),
+              tile('purple', 'clock', 'اضافه‌کاری', AP.glanceDur(ms.overtimeMinutes), '', !ms.overtimeMinutes, '', ser.ot),
               tile('blue', 'leave', 'مرخصی', cntHtml(ms.leaveDays, 'روز'), '', !ms.leaveDays, '', ser.leave),
               tile('purple', 'user', 'دورکاری', cntHtml(M.remoteCount, 'روز'), '', !M.remoteCount),
             ],
@@ -658,8 +649,8 @@
           {
             label: 'توجه', tone: attnTotal ? 'orange' : 'gray', count: attnTotal,
             tiles: [
-              tile('orange', 'alert', 'تأخیر', cntHtml(ms.lateCount, 'بار'), ms.totalLateMinutes ? fmt.min(ms.totalLateMinutes) : '', !ms.lateCount, '', ser.late),
-              tile('red', 'out', 'خروج زود', cntHtml(ms.earlyLeaveCount, 'بار'), ms.totalEarlyMinutes ? fmt.min(ms.totalEarlyMinutes) : '', !ms.earlyLeaveCount, '', ser.early),
+              tile('orange', 'alert', 'تأخیر', cntHtml(ms.lateCount, 'بار'), ms.totalLateMinutes ? AP.glanceDurText(ms.totalLateMinutes) : '', !ms.lateCount, '', ser.late),
+              tile('red', 'out', 'خروج زود', cntHtml(ms.earlyLeaveCount, 'بار'), ms.totalEarlyMinutes ? AP.glanceDurText(ms.totalEarlyMinutes) : '', !ms.earlyLeaveCount, '', ser.early),
               tile('red', 'alert', 'ناقص', cntHtml(ms.incompleteCount, 'رکورد'), '', !ms.incompleteCount, '', ser.inc),
               tile('orange', 'disputes', 'اعتراض', cntHtml(M.openDisputes, 'باز'), '', !M.openDisputes, M.openDisputes && !demo ? 'disputes' : ''),
               tile('orange', 'leave', 'درخواست', cntHtml(M.pendingLeaves, 'در انتظار'), '', !M.pendingLeaves, M.pendingLeaves && !demo ? 'leave' : ''),

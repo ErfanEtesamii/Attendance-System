@@ -21,13 +21,7 @@
   const mToman = (n) => (n == null ? '—' : `${fa(Math.round((n / 1e6) * 100) / 100)} میلیون`);
   const pctText = (v) => (v == null ? '—' : `${fa(v)}٪`);
   // مدت‌زمان به سبک کاشی‌های «یک‌نگاه» (prk-v/prk-u) برای استفاده داخل AP.glance
-  const glanceDur = (m) => {
-    if (m == null || Number.isNaN(m)) return '<span class="prk-v">—</span>';
-    const abs = Math.abs(Math.round(m)); const h = Math.floor(abs / 60); const r = abs % 60;
-    const part = (n, u) => `<span class="prk-v">${fmt.num(n)}</span><span class="prk-u">${u}</span>`;
-    if (!h) return part(r, 'دقیقه');
-    return part(h, 'ساعت') + (r ? part(r, 'دقیقه') : '');
-  };
+  const glanceDur = (m) => AP.glanceDur(m);
   const WEEKDAYS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
   const persianWeekday = (iso) => (new Date(`${iso}T00:00:00Z`).getUTCDay() + 1) % 7;
   const q = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== '' && v != null)).toString();

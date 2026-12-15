@@ -88,5 +88,17 @@
     });
   };
 
+  // مدت فشرده برای کاشی‌ها: «۲۳۴:۱۹ ساعت» (یک عدد + یک واحد)؛ زیر یک ساعت «۳۵ دقیقه»
+  AP.glanceDur = (m) => {
+    if (m == null || Number.isNaN(m)) return '<span class="prk-v">—</span>';
+    const abs = Math.abs(Math.round(m)); const h = Math.floor(abs / 60); const r = abs % 60;
+    if (!h) return `<span class="prk-v">${fmt.num(r)}</span><span class="prk-u">دقیقه</span>`;
+    return `<span class="prk-v">${window.Jalali.toFaDigits(`${h}:${String(r).padStart(2, '0')}`)}</span><span class="prk-u">ساعت</span>`;
+  };
+  // همان مدت به‌صورت متن کوتاه برای توضیح زیر عدد
+  AP.glanceDurText = (m) => {
+    const abs = Math.abs(Math.round(m || 0)); const h = Math.floor(abs / 60);
+    return h ? `${window.Jalali.toFaDigits(`${h}:${String(abs % 60).padStart(2, '0')}`)} ساعت` : `${fmt.num(abs)} دقیقه`;
+  };
   AP.glance = glance;
 }());

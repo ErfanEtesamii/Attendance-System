@@ -49,13 +49,7 @@
       const sortKeys = { name: (r) => r.user.fullName, presentDays: (r) => r.presentDays, totalEffective: (r) => r.totalEffective, avgEffective: (r) => r.avgEffective, lateCount: (r) => r.lateCount, earlyLeaveCount: (r) => r.earlyLeaveCount, incompleteCount: (r) => r.incompleteCount, leaveDays: (r) => r.leaveDays, overtimeMinutes: (r) => r.overtimeMinutes };
       const th = (k, l) => `<th class="sortable" data-sort="${k}">${l}${repUi.sort === k ? (repUi.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
       // مدت‌زمان به سبک کاشی‌های «یک‌نگاه» (prk-v/prk-u) برای استفاده داخل AP.glance
-      const glanceDur = (m) => {
-        if (m == null || Number.isNaN(m)) return '<span class="prk-v">—</span>';
-        const abs = Math.abs(Math.round(m)); const h = Math.floor(abs / 60); const r = abs % 60;
-        const part = (n, u) => `<span class="prk-v">${fmt.num(n)}</span><span class="prk-u">${u}</span>`;
-        if (!h) return part(r, 'دقیقه');
-        return part(h, 'ساعت') + (r ? part(r, 'دقیقه') : '');
-      };
+      const glanceDur = (m) => AP.glanceDur(m);
       const now = new Date();
       const monthlyDefault = window.Jalali.toJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
       const monthNames = window.Jalali.MONTH_NAMES;
