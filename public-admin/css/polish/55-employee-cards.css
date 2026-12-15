@@ -26,3 +26,21 @@
 .emp-v2 .emp-card-meta > span { gap: 1px; padding: 6px 9px; border-radius: 10px; background: color-mix(in srgb, var(--text) 4.5%, transparent); }
 .emp-v2 .emp-card-meta em { font-size: 10px; font-weight: 600; }
 .emp-v2 .emp-card-meta b { font-size: 12px; font-weight: 700; }
+
+/* ---- فیلترهای بالای فهرست: انتخابگرهای سفارشی با آیکون و فلش ---- */
+.emp-v2 .emp-toolbar { gap: 8px; padding: 8px; border-radius: 18px; box-shadow: 0 10px 24px -20px color-mix(in srgb, var(--brand) 60%, transparent); }
+.emp-v2 .emp-sel { position: relative; display: flex; align-items: center; flex: 0 1 178px; min-width: 140px; margin: 0; }
+.emp-v2 .emp-sel > svg { position: absolute; inset-inline-start: 13px; width: 16px; height: 16px; fill: none; stroke: var(--brand); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; z-index: 1; }
+.emp-v2 .emp-sel::after { content: ""; position: absolute; inset-inline-end: 14px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border-right: 2px solid var(--hint); border-bottom: 2px solid var(--hint); transform: rotate(45deg); pointer-events: none; }
+.emp-v2 .emp-sel:hover::after, .emp-v2 .emp-sel:focus-within::after { border-right-color: var(--brand); border-bottom-color: var(--brand); }
+.emp-v2 .emp-toolbar .emp-sel select {
+  appearance: none; -webkit-appearance: none; width: 100%; flex: 1; height: 42px; min-width: 0; padding-inline: 38px 34px; border-radius: 999px; cursor: pointer;
+  font-size: var(--fs-sm); font-weight: 700; color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--brand) 16%, var(--border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 6%, var(--card)), var(--card));
+  transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
+}
+.emp-v2 .emp-toolbar .emp-sel select:hover { border-color: color-mix(in srgb, var(--brand) 40%, var(--border)); }
+.emp-v2 .emp-toolbar .emp-sel select:focus-visible { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent); }
+.emp-v2 .emp-search input { border: 1px solid color-mix(in srgb, var(--brand) 16%, var(--border)); background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 6%, var(--card)), var(--card)); }
+@media (max-width: 600px) { .emp-v2 .emp-sel { flex: 1 1 140px; } }

@@ -394,9 +394,9 @@
         <div class="card emp-drill" id="emp-drill" role="region" aria-live="polite" hidden></div>
         <div class="emp-toolbar">
           <label class="emp-search">${SEARCH_SVG}<input id="f-q" type="search" placeholder="جستجوی نام یا کد پرسنلی…" aria-label="جستجو" /></label>
-          <select id="f-dept" aria-label="دپارتمان"><option value="">همه‌ی دپارتمان‌ها</option>${depts.map((d) => `<option>${esc(d)}</option>`).join('')}</select>
-          <select id="f-role" aria-label="نقش"><option value="">همه‌ی نقش‌ها</option>${Object.entries(AP.ROLE).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
-          <select id="f-active" aria-label="وضعیت حساب"><option value="">همه‌ی حساب‌ها</option><option value="1">فقط فعال</option><option value="0">فقط غیرفعال</option></select>
+          <label class="emp-sel">${icon('reports')}<select id="f-dept" aria-label="دپارتمان"><option value="">همه‌ی دپارتمان‌ها</option>${depts.map((d) => `<option>${esc(d)}</option>`).join('')}</select></label>
+          <label class="emp-sel">${icon('user')}<select id="f-role" aria-label="نقش"><option value="">همه‌ی نقش‌ها</option>${Object.entries(AP.ROLE).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <label class="emp-sel">${icon('check')}<select id="f-active" aria-label="وضعیت حساب"><option value="">همه‌ی حساب‌ها</option><option value="1">فقط فعال</option><option value="0">فقط غیرفعال</option></select></label>
           <div class="emp-view-toggle" role="group" aria-label="نحوه‌ی نمایش">
             <button type="button" data-emp-view="cards" aria-pressed="true">کارتی</button>
             <button type="button" data-emp-view="table" aria-pressed="false">جدولی</button>
