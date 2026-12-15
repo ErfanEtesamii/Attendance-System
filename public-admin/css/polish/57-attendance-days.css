@@ -92,3 +92,11 @@
   .atd-m:first-child { align-self: stretch; }
   .atd-m:not(:first-child) { align-self: flex-start; margin-top: 0; }
 }
+
+/* ستون‌های ثابت: استراحت‌ها در همه‌ی ردیف‌ها از یک نقطه شروع می‌شوند */
+@media (min-width: 1001px) {
+  .atd-day { grid-template-columns: 62px 262px minmax(0, 1fr) auto; }
+  .atd-times { justify-self: stretch; justify-content: center; }
+  .atd-metrics { grid-template-columns: 340px minmax(0, 1fr); }
+  .atd-m:not(:first-child) { justify-self: start; }
+}
