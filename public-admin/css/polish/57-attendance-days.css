@@ -122,3 +122,6 @@
 .atd-brk { position: relative; padding-inline-start: 22px; }
 .atd-brk::before { content: ""; position: absolute; inset-inline-start: 10px; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); transform: translateY(-50%); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent); }
 .atd-state .badge { padding: 3px 12px; font-weight: 800; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+
+.atd-m.atd-brk:not(:first-child) { padding: 5px 24px 5px 12px; }
+.atd-m.atd-brk:not(:first-child)::before { inset-inline-start: auto; right: 11px; left: auto; }
