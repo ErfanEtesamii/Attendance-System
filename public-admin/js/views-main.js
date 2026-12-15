@@ -364,7 +364,9 @@
     perm: 'users.read',
     nav: { icon: 'employees', label: 'کارمندان', group: 'کارمندان و تردد' },
     async render() {
-      const users = await AP.loadUsers(true);
+      // چیدمان پیش‌فرض: مدیریت (مالک/ادمین/منابع انسانی) ← سرپرست‌ها ← کارمندان ساده؛ داخل هر گروه الفبایی
+      const ROLE_ORDER = { owner: 0, admin: 0, hr: 1, manager: 2 };
+      const users = [...(await AP.loadUsers(true))].sort((a, b) => (ROLE_ORDER[a.role] ?? 3) - (ROLE_ORDER[b.role] ?? 3) || String(a.fullName).localeCompare(String(b.fullName), 'fa'));
       const byId = new Map(users.map((u) => [u.id, u]));
       const depts = [...new Set(users.map((u) => u.department).filter(Boolean))];
       const actU = users.filter((u) => u.isActive);
@@ -450,7 +452,7 @@
                   <span><em>کد پرسنلی</em><b>${esc(faD(u.personnelCode || '—'))}</b></span>
                   <span><em>نقش</em><b>${esc(AP.ROLE[u.role] || '—')}</b></span>
                   <span><em>سرپرست</em><b>${esc(mgr)}</b></span>
-                  <span><em>شیفت امروز</em><b>${u.shiftName ? `${esc(u.shiftName)} <i class="ltr">${esc(u.shiftTime)}</i>` : 'پیش‌فرض'}</b></span>
+                  <span><em>ورود امروز</em><b>${u.todayCheckIn ? `${esc(fmt.clock(u.todayCheckIn))}${u.todayCheckOut ? ` <i>تا ${esc(fmt.clock(u.todayCheckOut))}</i>` : ''}` : '—'}</b></span>
                 </span>
               </button>`;
             }).join('') : emptyBox('کارمندی با این فیلتر پیدا نشد.');

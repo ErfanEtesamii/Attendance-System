@@ -85,6 +85,8 @@ router.get('/admin/users', requirePermission('users.read'), (req, res) => {
       shiftName: effShift ? effShift.name : null,
       shiftTime: effShift ? `${effShift.startTime}–${effShift.endTime}` : null,
       todayStatus,
+      todayCheckIn: record ? record.check_in_time || null : null,
+      todayCheckOut: record ? record.check_out_time || null : null,
     };
   });
 
