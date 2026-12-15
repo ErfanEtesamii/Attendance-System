@@ -73,17 +73,21 @@
     return r ? `${part(h, 'ساعت')} ${part(r, 'دقیقه')}` : part(h, 'ساعت');
   }
 
-  function kpiRow(r, earningsHtml) {
-    const s = r.summary; const t = s.tasks; const a = s.attendance; const W = AP.weekUi;
-    return `<div class="stat-grid ms-stats${earningsHtml ? ' ms-stats-earn' : ''}">
-      ${W.kpi('g-blue', 'clock', minHtml(a.usefulMinutes), 'ساعت مفید', `${a.workedGrossMinutes ? `${a.usefulOfWorkedPercent == null ? '—' : `${fmt.num(a.usefulOfWorkedPercent)}٪`} از کل حضور ثبت‌شده (${fmt.min(a.workedGrossMinutes)})` : (a.expectedMinutes ? `از ${fmt.min(a.expectedMinutes)} مورد انتظار (${a.usefulPercent == null ? '—' : `${fmt.num(a.usefulPercent)}٪`})` : '')}${a.latePenaltyMinutes ? ` · امتیاز پس از تأخیر: ${fmt.min(a.performanceUsefulMinutes)}` : ''}`)}
-      ${W.kpi('g-orange', 'alert', fmt.num(a.lateDays), 'روز تأخیر')}
-      ${W.kpi('g-purple', 'clock', minHtml(a.overtimeMinutes), 'اضافه‌کاری')}
-      ${W.kpi('g-green', 'check', t.completionPercent == null ? '—' : `${fmt.num(t.completionPercent)}٪`, 'تکمیل تسک‌ها', `${fmt.num(t.total)} تسک سررسیدشده`)}
-      ${earningsHtml || ''}
-    </div>`;
+  // کاشی‌های «یک‌نگاه» بالای صفحه (داخل کارت هیرو)
+  function kpiGroups(r) {
+    const a = r.summary.attendance; const t = r.summary.tasks;
+    return [{
+      label: 'این هفته', tone: a.lateDays ? 'orange' : 'green',
+      tiles: [
+        { tone: 'green', icon: 'check', label: 'تسک‌ها', valueHtml: `<span class="prk-v">${t.completionPercent == null ? '—' : `${fmt.num(t.completionPercent)}٪`}</span>`, hint: `${fmt.num(t.total)} تسک سررسیدشده`, zero: !t.total },
+        { tone: 'blue', icon: 'clock', label: 'ساعت مفید', valueHtml: AP.glanceDur(a.usefulMinutes), hint: a.expectedMinutes ? `از ${AP.glanceDurText(a.expectedMinutes)}${a.usefulPercent == null ? '' : ` (${fmt.num(a.usefulPercent)}٪)`}` : '' },
+        { tone: 'orange', icon: 'alert', label: 'تأخیر', valueHtml: `<span class="prk-v">${fmt.num(a.lateDays)}</span><span class="prk-u">روز</span>`, zero: !a.lateDays },
+        { tone: 'purple', icon: 'clock', label: 'اضافه‌کاری', valueHtml: AP.glanceDur(a.overtimeMinutes), zero: !a.overtimeMinutes },
+      ],
+    }];
   }
-
+  // کارت‌های درآمد/پورسانت (اگر باشند) زیر کارت یک‌نگاه می‌نشینند
+  const moneyRow = (x) => (x ? `<div class="ms-money">${x}</div>` : '');
   // فقط‌خواندنی (فالبک وقتی فهرست تعاملی نیامد، و نمایش تسک واجب)
   function taskLine(t) {
     const [cls, label] = AP.weekUi.TASK_STATUS[t.status] || ['', t.status];
@@ -409,10 +413,10 @@
     const earnHtml = earningsCard(d.earnings || (owner ? sampleEarn : null), live && !!d.earnings);
     const cmHtml = AP.commissionUi ? (d.commission ? AP.commissionUi.commissionCard(d.commission) : (owner ? AP.commissionUi.commissionCard(AP.commissionUi.sampleData(), true) : '')) : '';
     // چیدمان بدون فضای خالی: دو کارت ⇒ ردیف دو ستونه‌ی زیر کاشی‌ها؛ فقط یک کارت ⇒ همان‌جا کنار کاشی‌ها (۲fr) می‌نشیند
-    const layout = (e, c) => (e && c ? `${kpiRow(d.sel, '')}<div class="ms-money">${e}${c}</div>` : kpiRow(d.sel, e || c));
+    const layout = (e, c) => moneyRow(e && c ? `${e}${c}` : (e || c));
     const money = owner && !d.commission
       ? `<div class="ms-money-wrap"><div class="ms-demo-switch" role="radiogroup" aria-label="نمونه‌ی نمایش برای مالک"><input type="radio" name="ms-demo" id="ms-demo-sales" aria-label="نمونه‌ی کارشناس فروش" checked><label for="ms-demo-sales">کارشناس فروش</label><input type="radio" name="ms-demo" id="ms-demo-plain" aria-label="نمونه‌ی کارمند بدون پورسانت"><label for="ms-demo-plain">کارمند بدون پورسانت</label></div>
-          <div class="ms-demo-a">${layout(earnHtml, cmHtml)}</div><div class="ms-demo-b">${kpiRow(d.sel, earnHtml.replace(/ id="[^"]*"/g, '').replace(/ aria-labelledby="[^"]*"/g, ''))}</div></div>`
+          <div class="ms-demo-a">${layout(earnHtml, cmHtml)}</div><div class="ms-demo-b">${moneyRow(earnHtml.replace(/ id="[^"]*"/g, '').replace(/ aria-labelledby="[^"]*"/g, ''))}</div></div>`
       : layout(earnHtml, cmHtml);
     return `${d.demoPlan ? '<div class="cm-demo-banner"><span class="cm-demo">نمونه</span> برنامه‌ی هفتگی و تسک‌های این صفحه فقط نمونه‌اند تا ظاهر پنل کارمند را ببینید؛ داده‌ی واقعی نیست و چیزی ذخیره نمی‌شود.</div>' : ''}${money}
         <div class="ms-top">${todayCard(d.cur, d.daily, d.backfill, d.urgentCfg)}<div class="ms-side">${nextPlanCard(d.cur, d.next)}${weekGlance(d.sel)}</div></div>
@@ -434,6 +438,7 @@
             metaHtml: `${esc(weekTitle(sel, cur))} · ${esc(sel.week.jalaliStart)} تا ${esc(sel.week.jalaliEnd)}`,
             actionsHtml: `${weekNav(sel, cur)}${weekExports(sel)}${data.urgentCfg && data.urgentCfg.enabled ? '<button type="button" class="btn ghost small" data-act="su-add-any">⚡ تسک فوری</button>' : ''}<button type="button" class="btn ghost small" data-print>${icon('download', 14)} چاپ</button>`,
           },
+          groups: kpiGroups(data.sel),
         })}
         <div id="ms-live">${liveHtml(data)}</div>`;
 
@@ -446,6 +451,8 @@
         if (!live) { AP.refresh(); return; }
         try { data = await loadAll(); } catch (err) { AP.toast(err.message, true); return; }
         live.innerHTML = liveHtml(data);
+        const gridEl = $('.pfx-grid', page);
+        if (gridEl) { gridEl.outerHTML = AP.glance.grid(kpiGroups(data.sel)); AP.glance.mount(page); }
         bindLive(live, page);
         if (AP.refreshMyTasksCount) AP.refreshMyTasksCount(); // M4: نشان منو بعد از هر تیک/برداشتن تیک به‌روز شود (بدون انتظار)
         const target = (focusId != null && $(`[data-task="${focusId}"] button`, live)) || $('#ms-today-h', live);

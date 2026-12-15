@@ -35,7 +35,9 @@
 /* ---------- شاخص‌ها: دو ردیف ۵+۵؛ ستون اول ریل رنگی گروه ---------- */
 .pfx-grid { display: flex; flex-direction: column; border-top: 1px solid var(--pfx-line); }
 .pfx-grp { display: grid; grid-template-columns: 78px repeat(5, minmax(0, 1fr)); }
+.pfx-grp[data-cols="2"] { grid-template-columns: 78px repeat(2, minmax(0, 1fr)); }
 .pfx-grp[data-cols="3"] { grid-template-columns: 78px repeat(3, minmax(0, 1fr)); }
+.pfx--solo .pfx-grid { border-top: 0; }
 .pfx-grp[data-cols="4"] { grid-template-columns: 78px repeat(4, minmax(0, 1fr)); }
 .pfx-grp[data-rows="2"] .pfx-cap { grid-row: span 2; }
 .pfx-grp + .pfx-grp { border-top: 1px solid var(--pfx-line); }
@@ -107,13 +109,13 @@
 
 /* ---------- واکنش‌گرا ---------- */
 @media (max-width: 1180px) {
-  .pfx-grp, .pfx-grp[data-cols="3"], .pfx-grp[data-cols="4"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .pfx-grp, .pfx-grp[data-cols="2"], .pfx-grp[data-cols="3"], .pfx-grp[data-cols="4"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .pfx-grp[data-rows="2"] .pfx-cap { grid-row: auto; }
   .pfx-cap { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 5px 16px; background: linear-gradient(90deg, var(--tone), color-mix(in srgb, var(--tone) 68%, var(--text))); }
   .pfx-t { box-shadow: 1px 0 0 var(--pfx-line); }
 }
 @media (max-width: 860px) {
-  .pfx-grp, .pfx-grp[data-cols="3"], .pfx-grp[data-cols="4"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pfx-grp, .pfx-grp[data-cols="2"], .pfx-grp[data-cols="3"], .pfx-grp[data-cols="4"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pfx-actions { margin-inline-start: 0; justify-content: flex-start; flex: 1 1 100%; }
 }
 @media (max-width: 700px) { .pfx-ms { display: none; } }

@@ -77,16 +77,22 @@
     } else if (d.targetMonth) {
       next = `<div class="cm-hero-ring">${ring(0, '—', 'بدون هدف')}<p class="cm-ring-cap">برای ${esc(d.targetMonth.label)} هنوز هدفی تعیین نشده است</p>${editBtn}</div>`;
     }
-    return `${AP.glance({ hero: { title: title || 'پورسانت من', icon: 'wallet', metaHtml: `معامله‌های موفق ${esc(d.monthLabel)} در دیدار` } })}
+    return `${AP.glance({
+      hero: { title: title || 'پورسانت من', icon: 'wallet', metaHtml: `معامله‌های موفق ${esc(d.monthLabel)} در دیدار` },
+      groups: [{
+        label: 'این ماه', tone: 'green',
+        tiles: [
+          { tone: 'green', icon: 'check', label: 'معامله', valueHtml: `<span class="prk-v">${fmt.num(t.dealsCount)}</span>`, hint: 'موفق' },
+          { tone: 'blue', icon: 'trend', label: 'جمع فروش', valueHtml: AP.glanceMoney(t.salesToman), zero: !t.salesToman },
+          { tone: 'orange', icon: 'wallet', label: 'درصد پورسانت', valueHtml: `<span class="prk-v">${fmt.num(t.avgRatePercent)}٪</span>`, hint: 'میانگین' },
+          { tone: 'purple', icon: 'info', label: 'تخفیف', valueHtml: `<span class="prk-v">${fmt.num(t.avgDiscountPercent)}٪</span>`, hint: 'میانگین' },
+        ],
+      }],
+    })}
       <section class="card cm-hero"><div class="cm-hero-main"><div class="cm-hero-head"><span class="cm-hero-chip" aria-hidden="true">${AP.icon('wallet')}</span><h3>پورسانت ${esc(d.monthLabel)}</h3></div><p class="cm-hero-intro">${fmt.num(t.dealsCount)} معامله‌ی موفق در دیدار</p>
         <p class="cm-hero-amount"><span>${fmt.num(t.commissionToman)}</span><small>تومان</small></p>
         <div class="cm-hero-foot">${t.targetRewardToman > 0 ? `<span class="cm-season cm-season--reward"><span aria-hidden="true">🎁</span> شامل تشویقی هدف: <b>${fmt.num(t.targetRewardToman)}</b> تومان</span>` : ''}${d.season ? `<span class="cm-season">${esc(d.season.label)}: <b>${fmt.num(d.season.commissionToman)}</b> تومان از ${fmt.num(d.season.dealsCount)} فاکتور</span>` : ''}<span class="cm-note"><span aria-hidden="true">ⓘ</span> تخمینی؛ مبلغ نهایی با تأیید حسابداری است</span></div></div>${next}</section>
       ${opts.canSetTarget && d.targetMonth ? targetPanel(d) : ''}
-      <div class="stat-grid cm-stats">
-        <div class="stat"><div class="stat-icon g-green">${AP.icon('check')}</div><div class="stat-value">${fmt.num(t.dealsCount)}</div><div class="stat-label">معامله‌ی موفق</div></div>
-        <div class="stat"><div class="stat-icon g-blue">${AP.icon('trend')}</div><div class="stat-value">${million(t.salesToman)}</div><div class="stat-label">جمع فروش (تومان)</div></div>
-        <div class="stat"><div class="stat-icon g-orange">${AP.icon('wallet')}</div><div class="stat-value">${fmt.num(t.avgRatePercent)}٪</div><div class="stat-label">میانگین درصد پورسانت</div></div>
-        <div class="stat"><div class="stat-icon g-purple">${AP.icon('info')}</div><div class="stat-value">${fmt.num(t.avgDiscountPercent)}٪</div><div class="stat-label">میانگین تخفیف</div></div></div>
       <section class="card cm-deals"><h3>معامله‌های موفق</h3>${d.deals.length ? `<ul class="cm-deal-list">${d.deals.map(dealRow).join('')}</ul>` : '<div class="empty">هنوز معامله‌ی موفقی در این ماه ثبت نشده است.</div>'}</section>
       ${rulesHtml()}`;
   }
@@ -167,9 +173,12 @@
   // نوار خلاصه‌ی بازه (تعداد فاکتور برای همه؛ مبلغ و پورسانت کل فقط ادمین/مالک)
   function summaryStrip(sm) {
     if (!sm) return '';
-    const tiles = [['g-blue', 'trend', fmt.num(sm.count), 'فاکتور فروش تیم'], ['g-green', 'employees', `${fmt.num(sm.activeMembers)} از ${fmt.num(sm.members)}`, 'فروشنده‌ی فعال']];
-    if (sm.amountToman != null) tiles.push(['g-purple', 'wallet', million(sm.amountToman), 'جمع فروش (تومان)'], ['g-orange', 'wallet', million(sm.commissionToman), 'جمع پورسانت (تومان)']);
-    return `<div class="stat-grid tb-summary">${tiles.map(([g, ic, v, l]) => `<div class="stat"><div class="stat-icon ${g}">${AP.icon(ic)}</div><div class="stat-value">${v}</div><div class="stat-label">${l}</div></div>`).join('')}</div>`;
+    const tiles = [
+      { tone: 'blue', icon: 'trend', label: 'فاکتور', valueHtml: `<span class="prk-v">${fmt.num(sm.count)}</span>`, hint: 'فروش تیم' },
+      { tone: 'green', icon: 'employees', label: 'فروشنده‌ی فعال', valueHtml: `<span class="prk-v">${fmt.num(sm.activeMembers)}</span><span class="prk-u">از ${fmt.num(sm.members)}</span>` },
+    ];
+    if (sm.amountToman != null) tiles.push({ tone: 'purple', icon: 'wallet', label: 'جمع فروش', valueHtml: AP.glanceMoney(sm.amountToman) }, { tone: 'orange', icon: 'wallet', label: 'جمع پورسانت', valueHtml: AP.glanceMoney(sm.commissionToman) });
+    return AP.glance.solo([{ label: 'تیم', tone: 'blue', tiles }]);
   }
 
   function boardPanel(id, p, active) {

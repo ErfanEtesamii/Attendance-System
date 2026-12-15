@@ -34,7 +34,7 @@
   function groupHtml(g) {
     const tiles = g.tiles || [];
     const n = tiles.length;
-    const cols = n > 5 ? 5 : Math.max(3, Math.min(5, n));
+    const cols = n > 5 ? 5 : Math.max(2, Math.min(5, n));
     const rows = Math.max(1, Math.ceil(n / 5));
     return `<div class="pfx-grp" data-cols="${cols}" data-rows="${rows}" aria-label="${esc(g.label || '')}">
       <div class="pfx-cap" data-tone="${esc(g.tone || 'gray')}"><b>${esc(g.label || '')}</b>${g.count ? `<span>${fmt.num(g.count)}</span>` : ''}</div>
@@ -81,6 +81,10 @@
       ${sparkHtml(o.spark)}
     </section>`;
   }
+
+  // فقط شبکه‌ی کاشی‌ها (برای به‌روزرسانی زنده‌ی کارت) و کارت مستقل بدون هیرو
+  glance.grid = (groups) => `<div class="pfx-grid">${(groups || []).slice(0, 3).map(groupHtml).join('')}</div>`;
+  glance.solo = (groups) => `<section class="card pfx pfx--solo">${glance.grid(groups)}</section>`;
 
   glance.mount = function mount(page) {
     AP.$$('.pfx-bar, .pfx-avg, .pfx-ms i', page).forEach((b) => {
