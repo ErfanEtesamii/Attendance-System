@@ -177,3 +177,15 @@
 }
 @media (prefers-reduced-motion: reduce) { .pfx-t, .pfx-bar { transition: none; } .pfx-bar:hover { transform: none; } }
 .pfx-t.is-selected { box-shadow: inset 0 -3px 0 var(--tone), 1px 0 0 var(--pfx-line); background: linear-gradient(165deg, color-mix(in srgb, var(--tone) 18%, var(--card)), var(--card) 85%); }
+
+/* کارت مستقل (بدون هیرو): نوار خلاصه‌ی فشرده؛ بدون ریل، متن وسط‌چین، ستون‌های هم‌عرض */
+.pfx--solo .pfx-cap { display: none; }
+.pfx--solo .pfx-t { grid-template-areas: "label" "value" "hint"; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: 14px 12px 12px; }
+.pfx--solo .pfx-tv { justify-content: center; }
+.pfx--solo .pfx-tl, .pfx--solo .pfx-th { align-self: auto; }
+@media (min-width: 1181px) {
+  .pfx--solo .pfx-grp[data-cols] { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
+  .pfx--solo .pfx-grp[data-cols="2"] { --n: 2; }
+  .pfx--solo .pfx-grp[data-cols="3"] { --n: 3; }
+  .pfx--solo .pfx-grp[data-cols="4"] { --n: 4; }
+}
