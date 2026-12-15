@@ -100,3 +100,12 @@
   .atd-metrics { grid-template-columns: 340px minmax(0, 1fr); }
   .atd-m:not(:first-child) { justify-self: start; }
 }
+
+/* ستون‌های ثابتِ وضعیت: «عادی» و «دورکاری» هر کدام در همه‌ی ردیف‌ها از یک نقطه شروع می‌شوند */
+@media (min-width: 1001px) {
+  .atd-state { display: grid; grid-template-columns: 30px 70px 76px; column-gap: 6px; direction: ltr; align-items: center; justify-items: start; }
+  .atd-state > .atd-ip { grid-column: 1; grid-row: 1; justify-self: end; }
+  .atd-state > .badge:first-of-type { grid-column: 2; grid-row: 1; }
+  .atd-state > .badge ~ .badge { grid-column: 3; grid-row: 1; }
+  .atd-state > .badge { direction: rtl; white-space: nowrap; }
+}
