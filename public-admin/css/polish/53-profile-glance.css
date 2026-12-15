@@ -117,20 +117,58 @@
 }
 @media (max-width: 700px) { .pfx-ms { display: none; } }
 @media (max-width: 560px) {
-  .pfx-id { padding: 12px; gap: 8px 10px; }
-  .pfx-id .avatar { width: 44px; height: 44px; }
+  /* گوشی: همه‌ی اطلاعات در همان صفحه‌ی اول؛ هدر و بازه فشرده، کاشی‌ها ۳ستونه */
+  .pfx { margin-bottom: var(--space-2); }
+  .pfx-id { padding: 10px 12px 8px; gap: 6px 10px; flex-wrap: wrap; }
+  .pfx-id .avatar { width: 38px; height: 38px; font-size: var(--fs-sm); box-shadow: 0 0 0 2px var(--h-b), 0 0 0 3.5px color-mix(in srgb, var(--accent) 80%, transparent); }
   .pfx-who { flex: 1 1 0; }
-  .pfx-who h2 { font-size: var(--fs-md); }
-  .pfx-grp { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pfx-t { padding: 9px 12px 8px; }
-  .pfx-tv .prk-v { font-size: 26px; }
-  .pfx-actions .btn { flex: 1 1 calc(50% - 6px); justify-content: center; min-height: 30px; padding: 0 6px; font-size: 11.5px; }
-  .pfx-range .rb, .pfx-range .rb-top, .pfx-range .rb-foot { width: 100%; min-width: 0; }
-  .pfx-range .rb { padding: 8px 12px; }
-  .pfx-range .rb-chips { width: 100%; justify-content: space-between; }
-  .pfx-range .rb-chip { padding: 4px 8px; }
-  .pfx-range .rb-fields .field { width: 104px; }
-  .pfx-range .rb-summary { margin-inline-start: 0; }
-  .pfx-spark { padding: 8px 12px 10px; }
+  .pfx-who h2 { margin: 0 0 4px; font-size: var(--fs-md); }
+  .pfx-who .tags { gap: 3px 4px; }
+  .pfx-hero .badge { font-size: 10.5px; padding: 2px 8px; }
+  .pfx-meta { display: none; }
+  .pfx-actions { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; gap: 5px; margin: 2px -12px 0; padding: 2px 12px; scrollbar-width: none; }
+  .pfx-actions::-webkit-scrollbar { display: none; }
+  .pfx-actions .btn { flex: none; min-height: 28px; padding: 0 10px; font-size: 11.5px; }
+  .pfx-actions .btn svg { width: 13px; height: 13px; }
+
+  .pfx-range .rb { padding: 6px 12px; gap: 6px; }
+  .pfx-range .rb-top, .pfx-range .rb-foot { width: 100%; min-width: 0; gap: 6px; }
+  .pfx-range .rb-label { display: none; }
+  .pfx-range .rb-chips { width: 100%; justify-content: space-between; padding: 2px; }
+  .pfx-range .rb-chip { min-height: 26px; padding: 3px 6px; font-size: 11px; }
+  .pfx-range .rb-months select { font-size: 11px; padding: 3px 4px; }
+  .pfx-range .rb-fields { width: 100%; min-height: 0; padding: 0 8px; gap: 6px; justify-content: space-between; border-radius: 12px; }
+  .pfx-range .rb-arrow { padding-top: 0; font-size: 13px; }
+  .pfx-range .rb-fields .field { width: auto; flex: 1 1 0; }
+  .pfx-range .rb-fields .field > span { display: none; }
+  .pfx-range .rb-fields input, .pfx-range .rb-fields .jdp-input { min-height: 26px; height: 26px; padding-block: 0; font-size: 12px; text-align: center; }
+  .pfx-range .rb-fields .field { margin: 0; }
+  .pfx-range .rb-summary { display: none; }
+
+  .pfx-grp { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pfx-cap { padding: 3px 12px; gap: 8px; }
+  .pfx-cap b { font-size: 12px; }
+  .pfx-cap span { font-size: 11px; padding: 0 7px; }
+  .pfx-grid > .pfx-grp:first-child > .pfx-t:nth-child(3) { grid-column: span 2; }
+  .pfx-grid > .pfx-grp:last-child > .pfx-t:last-child { grid-column: span 2; }
+  .pfx-t { grid-template-areas: "label icon" "value value" "hint hint"; padding: 5px 9px 5px; row-gap: 0; column-gap: 4px; }
+  .pfx-tl { font-size: 11.5px; }
+  .pfx-ti { width: 20px; height: 20px; border-radius: 7px; }
+  .pfx-ti svg { width: 12px; height: 12px; }
+  .pfx-tv { gap: 0 3px; }
+  .pfx-tv .prk-v { font-size: 19px; letter-spacing: 0; }
+  .pfx-tv .prk-u { font-size: 10px; margin-inline-end: 3px; }
+  .pfx-t.is-zero .prk-v { font-size: 16px; }
+  .pfx-t.is-zero .pfx-ti { display: none; }
+  .pfx-th { font-size: 10px; min-height: 0; }
+  .pfx-th:empty, .pfx-t.is-zero .pfx-th { display: none; }
+
+  .pfx-spark { padding: 6px 12px 8px; gap: 4px; }
+  .pfx-sp-head > b { display: none; }
+  .pfx-sp-head { gap: 0; }
+  .pfx-leg { margin-inline-start: 0; }
+  .pfx-leg { font-size: 10px; gap: 1px 8px; }
+  .pfx-bars { height: 30px; gap: 2px; }
+  .pfx-bar { border-radius: 3px 3px 1px 1px; }
 }
 @media (prefers-reduced-motion: reduce) { .pfx-t, .pfx-bar { transition: none; } .pfx-bar:hover { transform: none; } }
