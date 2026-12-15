@@ -63,7 +63,7 @@
 .pfx-t[data-tone="red"]    { --tone: var(--red-solid); --tone-num: var(--red-text); }
 .pfx-t[data-tone="purple"] { --tone: var(--purple); --tone-num: var(--purple-text); }
 .pfx-t[data-tone="gray"]   { --tone: var(--hint);   --tone-num: var(--hint); }
-.pfx-ti { grid-area: icon; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; color: var(--on-brand); background: linear-gradient(145deg, var(--tone), color-mix(in srgb, var(--tone) 70%, var(--text))); box-shadow: 0 6px 12px -8px var(--tone); }
+.pfx-ti { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 30px; height: 28px; border-radius: 0 0 11px 0; color: var(--on-brand); background: linear-gradient(145deg, var(--tone), color-mix(in srgb, var(--tone) 70%, var(--text))); box-shadow: 0 6px 12px -8px var(--tone); }
 .pfx-ti svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .pfx-tl { grid-area: label; align-self: center; font-size: 12.5px; font-weight: 700; line-height: 1.3; color: var(--text); }
 .pfx-tv { grid-area: value; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 5px; line-height: 1.15; white-space: nowrap; unicode-bidi: plaintext; }
@@ -154,7 +154,7 @@
   .pfx-t[data-mspan="3"] { grid-column: 1 / -1; }
   .pfx-t { grid-template-areas: "label icon" "value value" "hint hint"; padding: 5px 9px 5px; row-gap: 0; column-gap: 4px; }
   .pfx-tl { font-size: 11.5px; font-weight: 700; }
-  .pfx-ti { width: 20px; height: 20px; border-radius: 7px; }
+  .pfx-ti { width: 24px; height: 22px; border-radius: 0 0 9px 0; }
   .pfx-ti svg { width: 12px; height: 12px; }
   .pfx-tv { gap: 0 3px; }
   .pfx-tv .prk-v { font-size: 18px; letter-spacing: 0; }
