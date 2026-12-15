@@ -835,19 +835,19 @@
               <button class="btn ghost small" data-go-disputes>مدیریت اعتراض‌ها</button></div>`).join('')}</div>`;
         },
         info() {
-          const resumeHolder = AP.resume ? AP.resume.holder() : '';
+          const resumeHolder = AP.resume ? `<section class="inf-box"><h3 class="inf-title">رزومه</h3>${AP.resume.holder()}</section>` : '';
           if (!AP.can('users.write')) {
-            return `${resumeHolder}<div class="card"><div class="kv">
+            return `${resumeHolder}<section class="inf-box"><h3 class="inf-title">اطلاعات پنل</h3><div class="card"><div class="kv">
               <div class="kv-row"><span>نام</span><span>${esc(u.fullName)}</span></div>
               <div class="kv-row"><span>کد پرسنلی</span><span>${esc(faD(u.personnelCode || '—'))}</span></div>
               <div class="kv-row"><span>دپارتمان</span><span>${esc(u.department || '—')}</span></div>
               <div class="kv-row"><span>نقش</span><span>${esc(AP.ROLE[u.role])}</span></div>
-              <div class="kv-row"><span>آیدی تلگرام</span><span class="ltr">${esc(u.telegramUserId || '—')}</span></div></div></div>`;
+              <div class="kv-row"><span>آیدی تلگرام</span><span class="ltr">${esc(u.telegramUserId || '—')}</span></div></div></div></section>`;
           }
           const full = users.find((x) => x.id === u.id) || { ...u, managerId: u.managerId };
-          return `${resumeHolder}<div class="card"><form class="form" id="pf-form">${employeeFormFields({ ...full, managerId: u.managerId, isActive: u.isActive }, users)}
+          return `${resumeHolder}<section class="inf-box"><h3 class="inf-title">اطلاعات پنل</h3><div class="card"><form class="form" id="pf-form">${employeeFormFields({ ...full, managerId: u.managerId, isActive: u.isActive }, users)}
             <div class="form-msg"></div>
-            <div class="modal-actions"><button class="btn primary" type="submit">ذخیره تغییرات</button></div></form></div>${AP.shiftAssignCard && AP.can('shifts.edit') ? AP.shiftAssignCard(u, shiftList) : ''}`;
+            <div class="modal-actions"><button class="btn primary" type="submit">ذخیره تغییرات</button></div></form></div>${AP.shiftAssignCard && AP.can('shifts.edit') ? AP.shiftAssignCard(u, shiftList) : ''}</section>`;
         },
         team() {
           return `<div class="list">${d.team.map((m) => `

@@ -116,3 +116,12 @@
   .rs-sk3 { flex: 1; align-items: stretch; }
 }
 .rs-side::after { background: radial-gradient(circle, color-mix(in srgb, var(--accent, var(--brand)) 28%, transparent), transparent 70%); }
+
+/* دو باکس جدا در تب «اطلاعات و ویرایش»: رزومه / اطلاعات پنل */
+.inf-box { display: grid; gap: 12px; padding: 16px; margin-bottom: 18px; border-radius: 24px; background: color-mix(in srgb, var(--brand) 4%, var(--card)); border: 1px solid color-mix(in srgb, var(--brand) 12%, transparent); box-shadow: 0 18px 34px -28px color-mix(in srgb, var(--brand) 70%, transparent); }
+.inf-box:last-child { margin-bottom: 0; }
+.inf-title { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800; color: var(--brand); }
+.inf-title::before { content: ""; width: 5px; height: 20px; border-radius: 3px; background: linear-gradient(180deg, var(--brand), color-mix(in srgb, var(--brand) 30%, transparent)); }
+.inf-title::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--brand) 16%, transparent); }
+.inf-box > .card { margin: 0; box-shadow: none; background: transparent; border: 0; padding: 0; }
+.inf-box > .shift-card, .inf-box > #shift-card { margin: 0; }
