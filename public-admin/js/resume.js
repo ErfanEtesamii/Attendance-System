@@ -1,0 +1,197 @@
+// رزومه‌ی کارمند (تب «اطلاعات و ویرایش» در پروفایل) + آزمون MBTI.
+// نمایش: کارت دوستونه (ستون کناری: هویت/تماس/مهارت نرم/زبان/مهارت فنی؛ ستون اصلی: درباره‌ی من/تحصیلات/سوابق شغلی).
+// ویرایش: مودال؛ خودِ کارمند یا ادمین. فیلد خالی ⇒ «پر نشده» تا کارمند تکمیلش کند.
+(function () {
+  'use strict';
+  const AP = window.AP;
+  const { $, $$, esc } = AP;
+  const faD = (v) => window.Jalali.toFaDigits(String(v == null ? '' : v));
+  const EMPTY = '<span class="rs-empty">پر نشده</span>';
+  const val = (v) => (v ? esc(faD(v)) : EMPTY);
+  const LEVELS = ['مقدماتی', 'متوسط', 'پیشرفته', 'مسلط', 'زبان‌مادری'];
+  const AXES = [['E', 'I', 'برون‌گرا', 'درون‌گرا'], ['S', 'N', 'حسی', 'شهودی'], ['T', 'F', 'منطقی', 'احساسی'], ['J', 'P', 'اهل برنامه', 'منعطف']];
+
+  const blank = () => ({
+    about: '', birth: '',
+    contact: { phone: '', email: '', city: '', address: '', link: '' },
+    emergency: { name: '', relation: '', phone: '' },
+    education: [], jobs: [], softSkills: [], languages: [], techSkills: [],
+  });
+
+  const sample = () => ({
+    editable: false,
+    mbti: { type: 'ENFJ', title: 'مربی', scores: { E: 5, I: 2, S: 3, N: 4, T: 2, F: 5, J: 6, P: 1 } },
+    data: {
+      about: 'کارمند منظم و اهل کار تیمی؛ علاقه‌مند به بهبود فرایندها و یادگیری ابزارهای تازه.', birth: '۱۳۷۹/۰۴/۱۲',
+      contact: { phone: '۰۹۱۲۱۲۳۴۵۶۷', email: 'sample@example.com', city: 'اصفهان', address: '', link: '' },
+      emergency: { name: 'نمونه', relation: 'برادر', phone: '۰۹۱۳۱۲۳۴۵۶۷' },
+      education: [{ degree: 'کارشناسی علوم کامپیوتر', school: 'دانشگاه اصفهان', from: '۱۳۹۸', to: '۱۴۰۲' }],
+      jobs: [{ title: 'کارشناس انبار', org: 'فرازهنر', desc: 'مدیریت ورود و خروج کالا و کنترل موجودی', from: '۱۴۰۳', to: 'اکنون' }],
+      softSkills: ['کار تیمی', 'حل مسئله', 'مدیریت زمان'],
+      languages: [{ name: 'انگلیسی', level: 'پیشرفته' }],
+      techSkills: [{ name: 'Excel', level: 4 }, { name: 'Python', level: 3 }],
+    },
+  });
+
+  function mbtiBlock(m) {
+    if (!m) return `<div class="rs-mbti is-none"><b>MBTI</b><span>آزمون هنوز انجام نشده</span></div>`;
+    const s = m.scores || {};
+    const bars = AXES.map(([a, b, la, lb]) => {
+      const A = s[a] || 0; const B = s[b] || 0; const t = Math.max(1, A + B);
+      const pa = Math.round((A / t) * 100);
+      return `<div class="rs-ax"><span class="${A >= B ? 'is-win' : ''}">${la}</span><i class="rs-axbar" data-pa="${pa}"><i></i></i><span class="${B > A ? 'is-win' : ''}">${lb}</span></div>`;
+    }).join('');
+    return `<div class="rs-mbti"><div class="rs-mbti-head"><b class="ltr">${esc(m.type)}</b><span>${esc(m.title || '')}</span></div>${bars}</div>`;
+  }
+
+  function sideHtml(u, d, mbti) {
+    const c = d.contact || {};
+    return `<aside class="rs-side">
+      <div class="rs-id">${u.avatarHtml || AP.avatar(u.fullName, 'lg', u.id)}<h3>${esc(u.fullName)}</h3><p>${esc([AP.ROLE[u.role], u.department].filter(Boolean).join(' · '))}</p></div>
+      ${mbtiBlock(mbti)}
+      <h4>اطلاعات تماس</h4>
+      <div class="rs-kv"><span>تلفن</span><b class="ltr">${val(c.phone)}</b></div>
+      <div class="rs-kv"><span>ایمیل</span><b class="ltr">${c.email ? esc(c.email) : EMPTY}</b></div>
+      <div class="rs-kv"><span>شهر</span><b>${val(c.city)}</b></div>
+      <div class="rs-kv"><span>آدرس</span><b>${val(c.address)}</b></div>
+      <div class="rs-kv"><span>لینک</span><b class="ltr">${c.link ? esc(c.link) : EMPTY}</b></div>
+      <div class="rs-kv"><span>تولد</span><b>${val(d.birth)}</b></div>
+      <div class="rs-kv"><span>تماس اضطراری</span><b>${d.emergency && (d.emergency.name || d.emergency.phone) ? esc(faD([d.emergency.name, d.emergency.relation && `(${d.emergency.relation})`, d.emergency.phone].filter(Boolean).join(' '))) : EMPTY}</b></div>
+    </aside>`;
+  }
+
+  function skillsHtml(d) {
+    const chips = (d.softSkills || []).length ? `<div class="rs-chips">${d.softSkills.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : EMPTY;
+    const langs = (d.languages || []).length ? d.languages.map((l) => `<div class="rs-kv"><span>${esc(l.name)}</span><b>${esc(l.level || '')}</b></div>`).join('') : EMPTY;
+    const tech = (d.techSkills || []).length ? d.techSkills.map((t) => `<div class="rs-tech"><span class="ltr">${esc(t.name)}</span><i class="rs-dots" data-lv="${t.level}"><u></u><u></u><u></u><u></u><u></u></i></div>`).join('') : EMPTY;
+    return `<section class="rs-skills"><h4>مهارت‌ها</h4><div class="rs-sk3"><div><h5>نرم</h5>${chips}</div><div><h5>زبان‌ها</h5>${langs}</div><div><h5>فنی</h5>${tech}</div></div></section>`;
+  }
+
+  const range = (r) => [r.from, r.to].filter(Boolean).map(faD).join(' – ');
+  function mainHtml(d) {
+    const edu = (d.education || []).length ? d.education.map((e) => `<div class="rs-tl"><div class="rs-tl-t"><b>${esc(e.degree || '')}</b><span>${esc(range(e))}</span></div><p>${esc(e.school || '')}</p></div>`).join('') : EMPTY;
+    const jobs = (d.jobs || []).length ? d.jobs.map((j) => `<div class="rs-tl"><div class="rs-tl-t"><b>${esc(j.title || '')}</b><span>${esc(range(j))}</span></div><p>${esc([j.org, j.desc].filter(Boolean).join(' — '))}</p></div>`).join('') : EMPTY;
+    return `<div class="rs-main">
+      <section><h4>درباره‌ی من</h4><p class="rs-about">${d.about ? esc(d.about) : EMPTY}</p></section>
+      <section><h4>سوابق تحصیلی</h4>${edu}</section>
+      <section><h4>سوابق شغلی</h4>${jobs}</section>
+      ${skillsHtml(d)}
+    </div>`;
+  }
+
+  function paint(root) {
+    $$('.rs-axbar', root).forEach((el) => el.style.setProperty('--pa', `${el.dataset.pa}%`));
+    $$('.rs-dots', root).forEach((el) => $$('u', el).forEach((dot, i) => dot.classList.toggle('on', i < Number(el.dataset.lv))));
+  }
+
+  // ---------- ویرایش ----------
+  const inp = (name, label, v, cls = '') => `<label class="rs-f ${cls}"><span>${label}</span><input name="${name}" value="${esc(v || '')}" maxlength="120" autocomplete="off"></label>`;
+  const rowEdu = (e = {}) => `<div class="rs-row" data-row="education">${inp('degree', 'مقطع و رشته', e.degree)}${inp('school', 'دانشگاه', e.school)}${inp('from', 'از', e.from, 'sm')}${inp('to', 'تا', e.to, 'sm')}<button type="button" class="icon-btn" data-del aria-label="حذف">${AP.icon('x')}</button></div>`;
+  const rowJob = (j = {}) => `<div class="rs-row" data-row="jobs">${inp('title', 'عنوان شغلی', j.title)}${inp('org', 'شرکت', j.org)}${inp('from', 'از', j.from, 'sm')}${inp('to', 'تا', j.to, 'sm')}${inp('desc', 'توضیح کوتاه', j.desc, 'wide')}<button type="button" class="icon-btn" data-del aria-label="حذف">${AP.icon('x')}</button></div>`;
+  const rowLang = (l = {}) => `<div class="rs-row" data-row="languages">${inp('name', 'زبان', l.name)}<label class="rs-f"><span>سطح</span><select name="level"><option value="">—</option>${LEVELS.map((x) => `<option${x === l.level ? ' selected' : ''}>${x}</option>`).join('')}</select></label><button type="button" class="icon-btn" data-del aria-label="حذف">${AP.icon('x')}</button></div>`;
+  const rowTech = (t = {}) => `<div class="rs-row" data-row="techSkills">${inp('name', 'مهارت', t.name)}<label class="rs-f sm"><span>سطح (۱ تا ۵)</span><select name="level">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}"${Number(t.level || 3) === n ? ' selected' : ''}>${faD(n)}</option>`).join('')}</select></label><button type="button" class="icon-btn" data-del aria-label="حذف">${AP.icon('x')}</button></div>`;
+
+  function editBody(d) {
+    const c = d.contact || {}; const e = d.emergency || {};
+    return `<form class="rs-form" novalidate>
+      <label class="rs-f wide"><span>درباره‌ی من</span><textarea name="about" rows="3" maxlength="900">${esc(d.about || '')}</textarea></label>
+      <div class="rs-grid">${inp('phone', 'تلفن', c.phone)}${inp('email', 'ایمیل', c.email)}${inp('city', 'شهر', c.city)}${inp('birth', 'تاریخ تولد', d.birth)}${inp('address', 'آدرس', c.address, 'wide')}${inp('link', 'لینک (لینکدین/سایت)', c.link, 'wide')}</div>
+      <h5>تماس اضطراری</h5>
+      <div class="rs-grid">${inp('emName', 'نام', e.name)}${inp('emRel', 'نسبت', e.relation)}${inp('emPhone', 'تلفن', e.phone)}</div>
+      <h5>سوابق تحصیلی</h5><div data-list="education">${(d.education || []).map(rowEdu).join('')}</div><button type="button" class="btn ghost small" data-add="education">+ افزودن</button>
+      <h5>سوابق شغلی</h5><div data-list="jobs">${(d.jobs || []).map(rowJob).join('')}</div><button type="button" class="btn ghost small" data-add="jobs">+ افزودن</button>
+      <label class="rs-f wide"><span>مهارت‌های نرم (با ویرگول جدا کنید)</span><input name="softSkills" value="${esc((d.softSkills || []).join('، '))}" maxlength="300"></label>
+      <h5>زبان‌ها</h5><div data-list="languages">${(d.languages || []).map(rowLang).join('')}</div><button type="button" class="btn ghost small" data-add="languages">+ افزودن</button>
+      <h5>مهارت‌های فنی</h5><div data-list="techSkills">${(d.techSkills || []).map(rowTech).join('')}</div><button type="button" class="btn ghost small" data-add="techSkills">+ افزودن</button>
+      <div class="form-msg"></div>
+      <div class="modal-actions"><button class="btn primary" type="submit">ذخیره</button></div>
+    </form>`;
+  }
+
+  const ROWS = { education: rowEdu, jobs: rowJob, languages: rowLang, techSkills: rowTech };
+  function collect(form) {
+    const g = (n) => (form.querySelector(`[name="${n}"]`) || { value: '' }).value.trim();
+    const rows = (k) => $$(`[data-row="${k}"]`, form).map((r) => {
+      const o = {}; $$('input,select', r).forEach((i) => { o[i.name] = i.value.trim(); }); return o;
+    });
+    return {
+      about: g('about'), birth: g('birth'),
+      contact: { phone: g('phone'), email: g('email'), city: g('city'), address: g('address'), link: g('link') },
+      emergency: { name: g('emName'), relation: g('emRel'), phone: g('emPhone') },
+      education: rows('education'), jobs: rows('jobs'), languages: rows('languages'), techSkills: rows('techSkills'),
+      softSkills: g('softSkills').split(/[,،]/).map((x) => x.trim()).filter(Boolean),
+    };
+  }
+
+  function openEditor(u, state, done) {
+    const self = u.id === AP.state.me.id;
+    AP.modal({
+      title: 'ویرایش رزومه', wide: true, body: editBody(state.data),
+      onMount(body, m) {
+        const form = $('form', body);
+        form.addEventListener('click', (ev) => {
+          const add = ev.target.closest('[data-add]'); const del = ev.target.closest('[data-del]');
+          if (add) { const k = add.dataset.add; $(`[data-list="${k}"]`, form).insertAdjacentHTML('beforeend', ROWS[k]()); }
+          if (del) del.closest('.rs-row').remove();
+        });
+        form.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const btn = $('button[type=submit]', form);
+          const r = await AP.attempt(() => AP.api(self ? '/admin/me/resume' : `/admin/users/${u.id}/resume`, { method: 'PUT', body: collect(form) }), 'رزومه ذخیره شد.', btn);
+          if (r && r !== true) { m.close(); done(r); }
+        });
+      },
+    });
+  }
+
+  // ---------- آزمون MBTI ----------
+  async function openTest(u, done) {
+    const { questions } = await AP.api('/admin/mbti/questions');
+    const body = `<form class="rs-test" novalidate><p class="rs-test-hint">برای هر پرسش، گزینه‌ای را انتخاب کنید که بیشتر شبیه شماست.</p>
+      ${questions.map((q, i) => `<fieldset class="rs-q"><legend><b>${faD(i + 1)}</b></legend>
+        <label><input type="radio" name="q${i}" value="a"><span>${esc(q.a)}</span></label>
+        <label><input type="radio" name="q${i}" value="b"><span>${esc(q.b)}</span></label></fieldset>`).join('')}
+      <div class="form-msg"></div><div class="modal-actions"><button class="btn primary" type="submit">ثبت نتیجه</button></div></form>`;
+    AP.modal({
+      title: 'آزمون MBTI', wide: true, body,
+      onMount(el, m) {
+        const form = $('form', el);
+        form.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const answers = questions.map((_, i) => { const c = form.querySelector(`[name="q${i}"]:checked`); return c ? c.value : null; });
+          const miss = answers.indexOf(null);
+          if (miss >= 0) { AP.toast(`به پرسش ${faD(miss + 1)} پاسخ داده نشده است.`, true); const f = $$('.rs-q', form)[miss]; if (f) f.scrollIntoView({ block: 'center' }); return; }
+          const r = await AP.attempt(() => AP.api('/admin/me/mbti', { method: 'POST', body: { answers } }), 'نتیجه‌ی آزمون ثبت شد.', $('button[type=submit]', form));
+          if (r && r !== true) { m.close(); done(r); }
+        });
+      },
+    });
+  }
+
+  // ---------- نمایش ----------
+  function render(slot, u, state, opts) {
+    const self = u.id === AP.state.me.id;
+    const actions = opts.demo ? '' : `<div class="rs-actions">
+      ${state.editable ? '<button type="button" class="btn primary small" data-rs-edit>ویرایش رزومه</button>' : ''}
+      ${self ? `<button type="button" class="btn ghost small" data-rs-test>${state.mbti ? 'انجام دوباره‌ی MBTI' : 'آزمون MBTI'}</button>` : ''}</div>`;
+    slot.innerHTML = `<section class="rs">${actions}<div class="rs-body">${sideHtml(u, state.data, state.mbti)}${mainHtml(state.data)}</div></section>`;
+    paint(slot);
+    const upd = (r) => { state.data = r.data; state.mbti = r.mbti; render(slot, u, state, opts); };
+    const e = $('[data-rs-edit]', slot); if (e) e.addEventListener('click', () => openEditor(u, state, upd));
+    const t = $('[data-rs-test]', slot); if (t) t.addEventListener('click', () => AP.attempt(() => openTest(u, upd), null, t));
+  }
+
+  AP.resume = {
+    holder: () => '<div id="resume-slot"><div class="rs-loading">در حال بارگذاری رزومه…</div></div>',
+    async mount(panel, u, opts = {}) {
+      const slot = $('#resume-slot', panel);
+      if (!slot) return;
+      if (opts.demo) { render(slot, { ...u, fullName: 'کارمند نمونه', id: -1 }, sample(), opts); return; }
+      try {
+        const r = await AP.api(`/admin/users/${u.id}/resume`);
+        if (!slot.isConnected) return;
+        render(slot, u, { data: { ...blank(), ...r.data }, mbti: r.mbti, editable: r.editable }, opts);
+      } catch (err) { slot.innerHTML = `<div class="card"><div class="empty">${esc(err.message)}</div></div>`; }
+    },
+  };
+})();

@@ -1,0 +1,81 @@
+/* رزومه‌ی کارمند (تب «اطلاعات و ویرایش») */
+.rs { display: grid; gap: 12px; }
+.rs-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.rs-loading { padding: 28px; text-align: center; color: var(--hint); font-size: 13px; }
+.rs-body { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px; align-items: start; }
+.rs-empty { color: var(--hint); font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px dashed color-mix(in srgb, currentColor 40%, transparent); }
+
+/* ستون کناری */
+.rs-side { border-radius: 20px; padding: 18px 16px 16px; color: #fff; display: grid; gap: 7px;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--brand) 92%, #000), color-mix(in srgb, var(--brand) 72%, #000)); }
+.rs-side h4 { margin: 12px 0 2px; font-size: 13px; font-weight: 800; padding-bottom: 5px; border-bottom: 1px solid color-mix(in srgb, #fff 22%, transparent); }
+.rs-id { display: grid; justify-items: center; gap: 4px; text-align: center; padding-bottom: 6px; }
+.rs-id .avatar { width: 96px; height: 96px; font-size: 30px; border: 3px solid color-mix(in srgb, #fff 80%, transparent); }
+.rs-id h3 { margin: 6px 0 0; font-size: 17px; font-weight: 800; }
+.rs-id p { margin: 0; font-size: 12px; opacity: .8; }
+.rs-kv { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12px; }
+.rs-kv span { opacity: .72; flex: none; }
+.rs-kv b { font-weight: 700; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.rs-side .rs-empty { color: color-mix(in srgb, #fff 70%, transparent); }
+
+/* مهارت‌ها (ستون اصلی) */
+.rs-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.rs-chips span { font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 11%, transparent); color: var(--brand); }
+.rs-tech { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; padding: 3px 0; }
+.rs-dots { display: inline-flex; gap: 4px; direction: ltr; }
+.rs-dots u { width: 12px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--brand) 16%, transparent); }
+.rs-dots u.on { background: var(--brand); }
+.rs-sk3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.rs-sk3 h5 { margin: 0 0 6px; font-size: 12px; color: var(--hint); font-weight: 700; }
+.rs-main .rs-kv { color: var(--text); padding: 3px 0; }
+.rs-main .rs-kv span { opacity: .7; }
+
+/* MBTI */
+.rs-mbti { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, #fff 12%, transparent); margin: 2px 0 4px; }
+.rs-mbti.is-none { grid-auto-flow: column; justify-content: space-between; font-size: 12px; }
+.rs-mbti.is-none span { opacity: .75; }
+.rs-mbti-head { display: flex; align-items: baseline; justify-content: space-between; }
+.rs-mbti-head b { font-size: 22px; font-weight: 800; letter-spacing: .08em; }
+.rs-mbti-head span { font-size: 12.5px; font-weight: 700; opacity: .85; }
+.rs-ax { display: grid; grid-template-columns: 62px 1fr 62px; align-items: center; gap: 6px; font-size: 10.5px; opacity: .85; }
+.rs-ax span:last-child { text-align: left; }
+.rs-ax .is-win { font-weight: 800; opacity: 1; }
+.rs-axbar { height: 5px; border-radius: 3px; background: color-mix(in srgb, #fff 20%, transparent); overflow: hidden; display: block; }
+.rs-axbar > i { display: block; height: 100%; width: var(--pa, 50%); background: #fff; border-radius: 3px; margin-inline-start: 0; }
+
+/* ستون اصلی */
+.rs-main { display: grid; gap: 12px; }
+.rs-main section { background: var(--card); border: 1px solid color-mix(in srgb, var(--text) 8%, transparent); border-radius: 18px; padding: 14px 16px 12px; }
+.rs-main h4 { margin: 0 0 10px; font-size: 14px; font-weight: 800; color: var(--brand); display: flex; align-items: center; gap: 8px; }
+.rs-main h4::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--brand) 18%, transparent); }
+.rs-about { margin: 0; font-size: 13px; line-height: 1.9; }
+.rs-tl { position: relative; padding: 0 16px 10px 0; margin-inline-start: 4px; border-inline-start: 2px solid color-mix(in srgb, var(--brand) 22%, transparent); padding-inline-start: 14px; }
+.rs-tl::before { content: ""; position: absolute; inset-inline-start: -6px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent); }
+.rs-tl-t { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rs-tl-t b { font-size: 13.5px; font-weight: 800; }
+.rs-tl-t span { font-size: 11.5px; color: var(--hint); font-weight: 700; flex: none; }
+.rs-tl p { margin: 2px 0 0; font-size: 12px; color: var(--hint); }
+
+/* فرم ویرایش */
+.rs-form { display: grid; gap: 10px; }
+.rs-form h5 { margin: 8px 0 0; font-size: 13px; font-weight: 800; color: var(--brand); }
+.rs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px 10px; }
+.rs-f { display: grid; gap: 3px; font-size: 11.5px; }
+.rs-f > span { color: var(--hint); font-weight: 700; }
+.rs-f.wide { grid-column: 1 / -1; }
+.rs-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 34px; gap: 8px; align-items: end; padding: 8px; margin-bottom: 6px; border-radius: 12px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.rs-row .wide { grid-column: 1 / 5; }
+.rs-test { display: grid; gap: 10px; }
+.rs-test-hint { margin: 0; font-size: 12.5px; color: var(--hint); }
+.rs-q { border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); border-radius: 14px; padding: 8px 12px; display: grid; gap: 6px; margin: 0; }
+.rs-q legend { padding: 0 6px; font-size: 12px; color: var(--brand); }
+.rs-q label { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; cursor: pointer; font-size: 13px; }
+.rs-q label:has(input:checked) { background: color-mix(in srgb, var(--brand) 12%, transparent); font-weight: 700; }
+
+@media (max-width: 900px) {
+  .rs-body { grid-template-columns: 1fr; }
+  .rs-grid { grid-template-columns: 1fr 1fr; }
+  .rs-sk3 { grid-template-columns: 1fr; }
+  .rs-row { grid-template-columns: 1fr 1fr 34px; }
+  .rs-row .wide { grid-column: 1 / 3; }
+}

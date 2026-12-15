@@ -835,8 +835,9 @@
               <button class="btn ghost small" data-go-disputes>مدیریت اعتراض‌ها</button></div>`).join('')}</div>`;
         },
         info() {
+          const resumeHolder = AP.resume ? AP.resume.holder() : '';
           if (!AP.can('users.write')) {
-            return `<div class="card"><div class="kv">
+            return `${resumeHolder}<div class="card"><div class="kv">
               <div class="kv-row"><span>نام</span><span>${esc(u.fullName)}</span></div>
               <div class="kv-row"><span>کد پرسنلی</span><span>${esc(faD(u.personnelCode || '—'))}</span></div>
               <div class="kv-row"><span>دپارتمان</span><span>${esc(u.department || '—')}</span></div>
@@ -844,7 +845,7 @@
               <div class="kv-row"><span>آیدی تلگرام</span><span class="ltr">${esc(u.telegramUserId || '—')}</span></div></div></div>`;
           }
           const full = users.find((x) => x.id === u.id) || { ...u, managerId: u.managerId };
-          return `<div class="card"><form class="form" id="pf-form">${employeeFormFields({ ...full, managerId: u.managerId, isActive: u.isActive }, users)}
+          return `${resumeHolder}<div class="card"><form class="form" id="pf-form">${employeeFormFields({ ...full, managerId: u.managerId, isActive: u.isActive }, users)}
             <div class="form-msg"></div>
             <div class="modal-actions"><button class="btn primary" type="submit">ذخیره تغییرات</button></div></form></div>${AP.shiftAssignCard && AP.can('shifts.edit') ? AP.shiftAssignCard(u, shiftList) : ''}`;
         },
@@ -886,6 +887,7 @@
             $$('[data-go-disputes]', panel).forEach((el) => el.addEventListener('click', () => AP.go('disputes')));
             if (AP.bindShiftAssign) AP.bindShiftAssign(panel, u);
             if (profileUi.tab === 'schedule' && AP.scheduleTab) AP.scheduleTab.mount(panel, u);
+            if (profileUi.tab === 'info' && AP.resume) AP.resume.mount(panel, u, { demo });
             const form = $('#pf-form', panel);
             if (form && AP.dates && AP.dates.mount) AP.dates.mount(form); // تقویم شمسی برای «اعمال از تاریخ»
             // Phase 20: نرخ ساعتی جدا از پروفایل (پاسخ عمومی کاربر آن را ندارد) بارگذاری می‌شود؛ تا بارگذاری موفق نشده فیلد غیرفعال است و در PATCH نمی‌رود (نرخ بی‌خبر پاک نمی‌شود).

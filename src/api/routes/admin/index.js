@@ -58,6 +58,7 @@ router.use(require('./employeePlan')); // A2 (فاز ۱۳): برنامه‌ی ه
 router.use(require('./remoteWork')); // R5-۳ (فاز ۱۴): صف بررسی دورکاری (فقط‌خواندنی)
 router.use(require('./ai')); // ایجنت هوش مصنوعی (فقط admin؛ فقط‌خواندنی روی داده‌ها)
 router.use(require('./avatar')); // عکس پروفایل (خودِ کاربر)
+router.use(require('./resume')); // رزومه‌ی کارمند + آزمون MBTI
 router.use(require('./notifications'));
 router.use(require('./system'));
 router.use(require('./appAlarm')); // اپ آلارم اندروید: دستگاه‌ها و آلارم یک‌باره (system.manage)
