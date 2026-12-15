@@ -237,9 +237,9 @@
     return { from: J.jalaliToIso(j.jy, j.jm, 1), to };
   };
   // «کل زمان» و بازه‌ی دلخواهِ آزاد فقط برای ادمین/مالک/سرپرست؛ بقیه فقط چیپ‌های ماه/ماه قبل/فصل (سرور هم کف می‌گذارد)
-  const rangeShell = (priv, presets) => {
+  const rangeShell = (priv, presets, inHero) => {
     const r = defaultRange();
-    return `<div class="cm-range" data-sales-range>${AP.rangeBar.html({ from: r.from, to: r.to, label: 'بازه‌ی زمانی', presets: presets && !priv ? presets : (priv ? ['month', 'lastMonth', 'season', 'all'] : ['month', 'lastMonth', 'season']), fields: priv })}</div>`;
+    return `<div class="${inHero ? '' : 'cm-range'}" data-sales-range>${AP.rangeBar.html({ from: r.from, to: r.to, label: inHero ? 'بازه' : 'بازه‌ی زمانی', presets: presets && !priv ? presets : (priv ? ['month', 'lastMonth', 'season', 'all'] : ['month', 'lastMonth', 'season']), fields: priv })}</div>`;
   };
   // mount مشترک: با هر تغییر بازه، body را از load(from, to) دوباره می‌سازد
   // خلاصه‌ی بازه داخل کارت بالا (کنار هیرو و نوار بازه) می‌نشیند؛ بدنه فقط منبع آن را می‌سازد
@@ -411,7 +411,7 @@
             metaHtml: 'رتبه‌ی تیم فروش · مبلغ فاکتور هر نفر فقط برای خودش (و سرپرست/مدیریت) نمایش داده می‌شود',
             actionsHtml: AP.state.salesTeam ? `<span data-sales-export>${exportBtn(r0.from, r0.to)}</span>` : '',
           },
-          range: rangeShell(!!AP.state.salesTeam),
+          range: rangeShell(!!AP.state.salesTeam, null, true),
         }).replace(/<\/section>\s*$/, '<div data-sum-slot></div></section>')}<div data-sales-body>${body || '<div class="card"><div class="empty">در این بازه فاکتور فروشی ثبت نشده است.</div></div>'}</div>`,
         mount(page) { mountBoard(page); syncSummary(page); mountRange(page, teamBody, syncSummary); },
       };
