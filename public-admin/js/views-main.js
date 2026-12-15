@@ -512,7 +512,7 @@
   // ======================================================
   // پرونده‌ی کارمند
   // ======================================================
-  const profileUi = { from: '', to: '', tab: 'attendance' }; // from/to خالی ⇒ پیش‌فرض «۳۰ روز اخیر»
+  const profileUi = { from: '', to: '', tab: 'attendance', demo: false }; // from/to خالی ⇒ پیش‌فرض «۳۰ روز اخیر»
   const PF_MONTHS_BACK = 12; // منوی «ماه کامل»: ماه جاری + ۱۱ ماه قبل
   // بازه‌ی انتخاب‌شده ⇒ { from, to } (از نوار بازه؛ پیش‌فرض ۳۰ روز اخیر)
   const pfRange = () => (profileUi.from && profileUi.to
@@ -553,15 +553,109 @@
         return part(h, 'ساعت') + (r ? part(r, 'دقیقه') : '');
       };
       const cntHtml = (n, unit) => `<span class="prk-v">${fmt.num(n)}</span><span class="prk-u">${unit}</span>`;
-      const kpi = (tone, ic, label, valueHtml, hint, zero) => `
-        <div class="prk${zero ? ' is-zero' : ''}" data-tone="${zero ? 'gray' : tone}">
-          <span class="prk-ico">${icon(zero ? 'check' : ic)}</span>
-          <span class="prk-body">
-            <span class="prk-label">${label}</span>
-            <span class="prk-val">${valueHtml}</span>
-            ${hint || zero ? `<span class="prk-hint">${hint || 'بدون مورد'}</span>` : ''}
-          </span>
-        </div>`;
+      // ---- نمای یک‌نگاه بالای پرونده (.pfx): هویت + بازه + همه‌ی شاخص‌ها + روند روزانه در یک کارت فشرده ----
+      const demo = profileUi.demo && AP.isOwnerMe();
+      const mkSample = () => {
+        const recs = [];
+        for (let i = 29; i >= 0; i -= 1) {
+          const iso = fmt.daysAgo(i);
+          const wd = (new Date(`${iso}T12:00:00`)).getDay();
+          if (wd === 5) { recs.push({ record_date: iso, status: 'holiday', eff: 0 }); continue; }
+          const k = (i * 7 + 3) % 11;
+          const status = i === 12 ? 'leave' : i === 9 || i === 21 ? 'late' : i === 4 ? 'incomplete' : k === 5 ? 'late' : 'normal';
+          recs.push({ record_date: iso, status, eff: status === 'leave' ? 0 : status === 'incomplete' ? 210 : 470 + ((k * 23) % 90) });
+        }
+        return {
+          s: { presentDays: 22, totalEffective: 11340, avgEffective: 515, avgCheckIn: '07:52', overtimeMinutes: 480, leaveDays: 1, lateCount: 4, totalLateMinutes: 74, earlyLeaveCount: 1, totalEarlyMinutes: 35, incompleteCount: 1 },
+          recs, openDisputes: 1, pendingLeaves: 1, remoteCount: 4,
+        };
+      };
+      const M = demo ? mkSample() : {
+        s,
+        recs: d.records.map((r) => ({ record_date: String(r.record_date || '').slice(0, 10), status: r.status, eff: r.summary && r.summary.effectiveMinutes > 0 ? r.summary.effectiveMinutes : 0 })),
+        openDisputes: (d.disputes || []).filter((x) => x.status === 'open').length,
+        pendingLeaves: (d.leaves || []).filter((x) => x.status === 'pending').length,
+        remoteCount: (d.remoteDays || []).filter((x) => (x.sessions || []).some((z) => z.status === 'approved')).length,
+      };
+      const ms = M.s;
+      const tile = (tone, ic, label, valueHtml, hint, zero, go) => {
+        const tag = go ? 'button type="button"' : 'div';
+        const end = go ? 'button' : 'div';
+        return `<${tag} class="pfx-t${zero ? ' is-zero' : ''}${go ? ' is-link' : ''}" data-tone="${zero ? 'gray' : tone}"${go ? ` data-go="${go}"` : ''}>
+          <span class="pfx-ti">${icon(zero ? 'check' : ic)}</span>
+          <span class="pfx-tl">${label}</span>
+          <span class="pfx-tv">${valueHtml}</span>
+          <span class="pfx-th">${hint || '&nbsp;'}</span>
+        </${end}>`;
+      };
+      const attnTotal = (ms.lateCount || 0) + (ms.earlyLeaveCount || 0) + (ms.incompleteCount || 0) + M.openDisputes + M.pendingLeaves;
+      const sorted = [...M.recs].sort((x, y) => (x.record_date < y.record_date ? -1 : 1));
+      const maxEff = Math.max(60, ...sorted.map((r) => r.eff));
+      const grpOf = (st) => (st === 'normal' ? 'normal' : st === 'late' ? 'late' : st === 'incomplete' ? 'incomplete' : 'other');
+      const cnt = { normal: 0, late: 0, incomplete: 0, other: 0 };
+      sorted.forEach((r) => { cnt[grpOf(r.status)] += 1; });
+      const bar = (r) => {
+        const g = grpOf(r.status);
+        const j = r.record_date && window.Jalali.isoToJalali(r.record_date);
+        const tip = `${j ? `${window.Jalali.weekdayName(r.record_date)} ${fmt.num(j.jd)} ${window.Jalali.MONTH_NAMES[j.jm - 1]}` : ''}${r.eff ? ` · مفید ${fmt.min(r.eff)}` : ` · ${AP.STATUS_LABEL[r.status] || ''}`}`;
+        const h = r.eff ? Math.max(14, Math.round((r.eff / maxEff) * 100)) : 14;
+        return `<i class="pfx-bar" data-g="${g}" data-h="${h}" title="${esc(tip)}"></i>`;
+      };
+      const LEG = [['normal', 'عادی'], ['late', 'با تأخیر'], ['incomplete', 'ناقص'], ['other', 'مرخصی / تعطیل']];
+      const pfx = `
+        <section class="card pfx${demo ? ' is-demo' : ''}" aria-label="خلاصه‌ی وضعیت کارمند">
+          <header class="pfx-id">
+            ${demo ? AP.avatar('کارمند نمونه', 'lg') : AP.avatar(u.fullName, 'lg', u.id)}
+            <div class="pfx-who">
+              <h2>${demo ? 'کارمند نمونه' : esc(u.fullName)}${demo ? ' <span class="pfx-demo">پیش‌نمایش نمونه</span>' : ''}</h2>
+              <div class="tags">
+                ${demo ? `${AP.badge('', 'کارمند')}${AP.badge('', 'انبار')}${AP.badge('', 'کد ۱۰۱')}${AP.badge('green', 'فعال')}${AP.stateBadge('present')}${AP.badge('orange', 'تأخیر ماه: ۲ از ۳')}` : `${AP.badge(['admin', 'owner'].includes(u.role) ? 'purple' : u.role === 'manager' ? 'blue' : '', AP.ROLE[u.role])}
+                ${AP.badge('', u.department || 'بدون دپارتمان')}
+                ${u.personnelCode ? AP.badge('', `کد ${faD(u.personnelCode)}`) : ''}
+                ${u.isActive ? AP.badge('green', 'فعال') : AP.badge('red', 'غیرفعال')}
+                ${AP.stateBadge(todayKey)}
+                ${d.lateLimit && d.lateLimit.limit > 0 ? AP.badge(d.lateLimit.overLimit ? 'red' : '', `تأخیر ماه: ${fmt.num(d.lateLimit.lateCount)} از ${fmt.num(d.lateLimit.limit)}${d.lateLimit.enabled ? '' : ' (اعمال خاموش)'}`) : ''}`}
+              </div>
+              <div class="pfx-meta">${demo ? 'داده‌ی نمایشی برای معرفی صفحه' : `سرپرست ${esc(u.managerName || '—')} · عضو از ${esc(fmt.dateLong(u.createdAt))}`}</div>
+            </div>
+            <div class="pfx-actions">
+              ${demo ? '' : `${AP.can('team.week_view') ? `<button class="btn ghost small" id="pf-week">${icon('reports')} برنامه‌ی هفتگی</button>` : ''}
+              ${u.telegramUserId && AP.can('users.message') ? `<button class="btn ghost small" id="pf-msg">${icon('mail')} پیام تلگرام</button>` : ''}
+              ${AP.can('records.edit') ? `<button class="btn ghost small" id="pf-rec">${icon('plus')} ثبت تردد</button>` : ''}${AP.can('leave.edit') ? `<button class="btn ghost small" id="pf-leave">${icon('leave')} ثبت مرخصی</button>` : ''}
+              ${AP.can('users.write') ? `<button class="btn ghost small" id="pf-revoke" title="باطل‌کردن همه‌ی نشست‌های ورود این کاربر در پنل">پایان نشست‌ها</button>` : ''}
+              ${AP.can('users.write') && u.id !== AP.state.me.id ? `<button class="btn danger small" id="pf-del">حذف</button>` : ''}`}
+              ${AP.isOwnerMe() ? `<button class="btn ${demo ? 'primary' : 'ghost'} small" id="pf-demo" title="نمایش نمونه‌ی داده برای معرفی صفحه">${demo ? 'بازگشت به داده‌ی واقعی' : 'نمونه'}</button>` : ''}
+            </div>
+          </header>
+          <div class="pfx-range" id="pf-range">
+            ${AP.rangeBar.html({ from: d.range.from, to: d.range.to, label: 'بازه', presets: ['7', '14', '30', '90'], months: PF_MONTHS_BACK })}
+          </div>
+          <div class="pfx-grid">
+            <div class="pfx-grp" aria-label="عملکرد در این بازه">
+              <div class="pfx-cap" data-tone="green"><b>عملکرد</b></div>
+              ${tile('green', 'in', 'حضور', cntHtml(ms.presentDays, 'روز'), ms.avgCheckIn ? `ورود ${faD(ms.avgCheckIn.slice(0, 5))}` : '')}
+              ${tile('blue', 'clock', 'ساعت مفید', durHtml(ms.totalEffective), `روزانه ${fmt.min(ms.avgEffective)}`)}
+              ${tile('purple', 'clock', 'اضافه‌کاری', durHtml(ms.overtimeMinutes), '', !ms.overtimeMinutes)}
+              ${tile('blue', 'leave', 'مرخصی', cntHtml(ms.leaveDays, 'روز'), '', !ms.leaveDays)}
+              ${tile('purple', 'user', 'دورکاری', cntHtml(M.remoteCount, 'روز'), '', !M.remoteCount)}
+            </div>
+            <div class="pfx-grp" aria-label="موارد نیازمند توجه">
+              <div class="pfx-cap" data-tone="${attnTotal ? 'orange' : 'gray'}"><b>توجه</b>${attnTotal ? `<span>${fmt.num(attnTotal)}</span>` : ''}</div>
+              ${tile('orange', 'alert', 'تأخیر', cntHtml(ms.lateCount, 'بار'), ms.totalLateMinutes ? fmt.min(ms.totalLateMinutes) : '', !ms.lateCount)}
+              ${tile('red', 'out', 'خروج زود', cntHtml(ms.earlyLeaveCount, 'بار'), ms.totalEarlyMinutes ? fmt.min(ms.totalEarlyMinutes) : '', !ms.earlyLeaveCount)}
+              ${tile('red', 'alert', 'ناقص', cntHtml(ms.incompleteCount, 'رکورد'), '', !ms.incompleteCount)}
+              ${tile('orange', 'disputes', 'اعتراض', cntHtml(M.openDisputes, 'باز'), '', !M.openDisputes, M.openDisputes && !demo ? 'disputes' : '')}
+              ${tile('orange', 'leave', 'درخواست', cntHtml(M.pendingLeaves, 'در انتظار'), '', !M.pendingLeaves, M.pendingLeaves && !demo ? 'leave' : '')}
+            </div>
+          </div>
+          <div class="pfx-spark">
+            <div class="pfx-sp-head">
+              <b>ساعت مفید روزانه</b>
+              <span class="pfx-leg">${LEG.filter(([k]) => cnt[k]).map(([k, l]) => `<span data-g="${k}"><i></i>${l} <b>${fmt.num(cnt[k])}</b></span>`).join('')}${ms.avgEffective > 0 ? `<span class="pfx-avgleg"><i></i>میانگین <b>${fmt.min(ms.avgEffective)}</b></span>` : ''}</span>
+            </div>
+            <div class="pfx-bars" role="img" aria-label="نمودار ستونی ساعت مفید هر روز">${sorted.length && ms.avgEffective > 0 ? `<span class="pfx-avg" data-h="${Math.min(100, Math.round((ms.avgEffective / maxEff) * 100))}"></span>` : ''}${sorted.length ? sorted.map(bar).join('') : '<span class="pfx-nodata">در این بازه رکوردی ثبت نشده است.</span>'}</div>
+          </div>
+        </section>`;
 
       const tabs = [['attendance', 'تردد'], ...((d.remoteDays || []).length ? [['remote', 'دورکاری']] : []), ['leave', 'مرخصی و مأموریت'], ['disputes', 'اعتراض‌ها'], ['info', 'اطلاعات و ویرایش']];
       if (AP.scheduleTab && AP.can('schedule.read')) tabs.push(['schedule', 'برنامه‌ی روزبه‌روز']); // B2
@@ -572,52 +666,7 @@
       const html = `
         ${AP.can('users.read') ? '<div class="view-header"><button class="btn ghost small" data-go="employees">→ بازگشت به کارمندان</button></div>' : ''}
 
-        <div class="card profile-head">
-          ${AP.avatar(u.fullName, 'lg', u.id)}
-          <div class="grow">
-            <h2>${esc(u.fullName)}</h2>
-            <div class="tags">
-              ${AP.badge(['admin', 'owner'].includes(u.role) ? 'purple' : u.role === 'manager' ? 'blue' : '', AP.ROLE[u.role])}
-              ${AP.badge('', u.department || 'بدون دپارتمان')}
-              ${u.personnelCode ? AP.badge('', `کد ${faD(u.personnelCode)}`) : ''}
-              ${u.isActive ? AP.badge('green', 'فعال') : AP.badge('red', 'غیرفعال')}
-              ${AP.stateBadge(todayKey)}
-              ${d.lateLimit && d.lateLimit.limit > 0 ? AP.badge(d.lateLimit.overLimit ? 'red' : '', `تأخیر این ماه: ${fmt.num(d.lateLimit.lateCount)} از ${fmt.num(d.lateLimit.limit)}${d.lateLimit.enabled ? '' : ' (اعمال خاموش)'}`) : ''}
-            </div>
-            <div class="muted mt profile-meta">سرپرست مستقیم: ${esc(u.managerName || '—')} · عضویت از ${esc(fmt.dateLong(u.createdAt))}</div>
-          </div>
-          <div class="header-actions">
-            ${AP.can('team.week_view') ? `<button class="btn ghost" id="pf-week">${icon('reports')} برنامه‌ی هفتگی</button>` : ''}
-            ${u.telegramUserId && AP.can('users.message') ? `<button class="btn ghost" id="pf-msg">${icon('mail')} پیام تلگرام</button>` : ''}
-            ${AP.can('records.edit') ? `<button class="btn ghost" id="pf-rec">${icon('plus')} ثبت دستی تردد</button>` : ''}${AP.can('leave.edit') ? `<button class="btn ghost" id="pf-leave">${icon('leave')} ثبت مرخصی</button>` : ''}
-            ${AP.can('users.write') ? `<button class="btn ghost" id="pf-revoke" title="باطل‌کردن همه‌ی نشست‌های ورود این کاربر در پنل">خروج از همه‌ی نشست‌ها</button>` : ''}
-            ${AP.can('users.write') && u.id !== AP.state.me.id ? `<button class="btn danger" id="pf-del">حذف کارمند</button>` : ''}
-          </div>
-        </div>
-
-        <div class="filters u-mb-12" id="pf-range">
-          ${AP.rangeBar.html({ from: d.range.from, to: d.range.to, label: 'بازه‌ی آمار', presets: ['7', '14', '30', '90'], months: PF_MONTHS_BACK })}
-        </div>
-
-        <div class="prk-kpis">
-          <section class="prk-group" aria-label="عملکرد این بازه">
-            <h4 class="prk-title">عملکرد در این بازه</h4>
-            <div class="prk-row">
-              ${kpi('green', 'in', 'روز حضور', cntHtml(s.presentDays, 'روز'), s.avgCheckIn ? `میانگین ورود ${faD(s.avgCheckIn.slice(0, 5))}` : '')}
-              ${kpi('blue', 'clock', 'مجموع ساعت مفید', durHtml(s.totalEffective), `میانگین روزانه ${fmt.min(s.avgEffective)}`)}
-              ${kpi('purple', 'clock', 'اضافه‌کاری', durHtml(s.overtimeMinutes), '')}
-              ${kpi('blue', 'leave', 'مرخصی', cntHtml(s.leaveDays, 'روز'), '')}
-            </div>
-          </section>
-          <section class="prk-group" aria-label="موارد نیازمند توجه">
-            <h4 class="prk-title">موارد نیازمند توجه</h4>
-            <div class="prk-row">
-              ${kpi('orange', 'alert', 'ورود با تأخیر', cntHtml(s.lateCount, 'بار'), s.totalLateMinutes ? `جمعاً ${fmt.min(s.totalLateMinutes)}` : '', !s.lateCount)}
-              ${kpi('red', 'out', 'خروج زودهنگام', cntHtml(s.earlyLeaveCount, 'بار'), s.totalEarlyMinutes ? `جمعاً ${fmt.min(s.totalEarlyMinutes)}` : '', !s.earlyLeaveCount)}
-              ${kpi('gray', 'alert', 'رکورد ناقص', cntHtml(s.incompleteCount, 'مورد'), '', !s.incompleteCount)}
-            </div>
-          </section>
-        </div>
+        ${pfx}
 
         <div class="tabs" id="pf-tabs">${tabs.map(([k, l]) => `<button class="tab ${k === profileUi.tab ? 'active' : ''}" data-tab="${k}">${esc(l)}</button>`).join('')}</div>
         <div id="pf-panel"></div>`;
@@ -855,6 +904,8 @@
           AP.dates.mount(pfBox);
           AP.rangeBar.bind(pfBox, { onApply: (from, to) => { profileUi.from = from; profileUi.to = to; AP.refresh(); } });
           $$('[data-go]', page).forEach((b) => b.addEventListener('click', () => AP.go(b.dataset.go)));
+          const demoBtn = $('#pf-demo', page); if (demoBtn) demoBtn.addEventListener('click', () => { profileUi.demo = !profileUi.demo; AP.refresh(); });
+          $$('.pfx-bar, .pfx-avg', page).forEach((b) => b.style.setProperty('--h', `${b.dataset.h}%`)); // ارتفاع ستون‌های روند (بدون style درون‌خطی)
           const week = $('#pf-week', page); if (week) week.addEventListener('click', () => AP.go('weekly', u.id));
           const msg = $('#pf-msg', page); if (msg) msg.addEventListener('click', () => AP.openMessage(u.id));
           const rec = $('#pf-rec', page); if (rec) rec.addEventListener('click', () => AP.openCreateRecord({ userId: u.id }));
