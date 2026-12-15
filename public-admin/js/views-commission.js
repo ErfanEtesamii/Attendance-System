@@ -178,7 +178,7 @@
       { tone: 'green', icon: 'employees', label: 'فروشنده‌ی فعال', valueHtml: `<span class="prk-v">${fmt.num(sm.activeMembers)}</span><span class="prk-u">از ${fmt.num(sm.members)}</span>` },
     ];
     if (sm.amountToman != null) tiles.push({ tone: 'purple', icon: 'wallet', label: 'جمع فروش', valueHtml: AP.glanceMoney(sm.amountToman) }, { tone: 'orange', icon: 'wallet', label: 'جمع پورسانت', valueHtml: AP.glanceMoney(sm.commissionToman) });
-    return AP.glance.solo([{ label: 'تیم', tone: 'blue', tiles }]);
+    return `<div data-sum-src hidden>${AP.glance.grid([{ label: 'تیم', tone: 'blue', tiles }])}</div>`;
   }
 
   function boardPanel(id, p, active) {
@@ -242,7 +242,15 @@
     return `<div class="cm-range" data-sales-range>${AP.rangeBar.html({ from: r.from, to: r.to, label: 'بازه‌ی زمانی', presets: presets && !priv ? presets : (priv ? ['month', 'lastMonth', 'season', 'all'] : ['month', 'lastMonth', 'season']), fields: priv })}</div>`;
   };
   // mount مشترک: با هر تغییر بازه، body را از load(from, to) دوباره می‌سازد
-  function mountRange(page, load) {
+  // خلاصه‌ی بازه داخل کارت بالا (کنار هیرو و نوار بازه) می‌نشیند؛ بدنه فقط منبع آن را می‌سازد
+  function syncSummary(page) {
+    const slot = page.querySelector('[data-sum-slot]'); if (!slot) return;
+    const src = page.querySelector('[data-sum-src]');
+    slot.innerHTML = src ? src.innerHTML : '';
+    if (src) src.remove();
+    AP.glance.mount(page);
+  }
+  function mountRange(page, load, after) {
     const root = page.querySelector('[data-sales-range]'); const body = page.querySelector('[data-sales-body]');
     if (!root || !body) return;
     if (AP.dates && AP.dates.mount) AP.dates.mount(root);
@@ -255,6 +263,7 @@
         const html = await load(from, to).catch(() => '<div class="card"><div class="empty">بارگذاری انجام نشد؛ دوباره تلاش کنید.</div></div>');
         if (me !== seq) return;
         body.innerHTML = html; body.removeAttribute('aria-busy');
+        if (after) after(page);
         body.querySelectorAll('[data-progress]').forEach((el) => el.style.setProperty('--progress', `${Math.max(0, Math.min(100, Number(el.dataset.progress) || 0))}%`));
       },
     });
@@ -402,8 +411,9 @@
             metaHtml: 'رتبه‌ی تیم فروش · مبلغ فاکتور هر نفر فقط برای خودش (و سرپرست/مدیریت) نمایش داده می‌شود',
             actionsHtml: AP.state.salesTeam ? `<span data-sales-export>${exportBtn(r0.from, r0.to)}</span>` : '',
           },
-        })}${rangeShell(!!AP.state.salesTeam)}<div data-sales-body>${body || '<div class="card"><div class="empty">در این بازه فاکتور فروشی ثبت نشده است.</div></div>'}</div>`,
-        mount(page) { mountBoard(page); mountRange(page, teamBody); },
+          range: rangeShell(!!AP.state.salesTeam),
+        }).replace(/<\/section>\s*$/, '<div data-sum-slot></div></section>')}<div data-sales-body>${body || '<div class="card"><div class="empty">در این بازه فاکتور فروشی ثبت نشده است.</div></div>'}</div>`,
+        mount(page) { mountBoard(page); syncSummary(page); mountRange(page, teamBody, syncSummary); },
       };
     },
   });
