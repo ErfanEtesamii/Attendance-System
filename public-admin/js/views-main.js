@@ -560,10 +560,10 @@
         for (let i = 29; i >= 0; i -= 1) {
           const iso = fmt.daysAgo(i);
           const wd = (new Date(`${iso}T12:00:00`)).getDay();
-          if (wd === 5) { recs.push({ record_date: iso, status: 'holiday', eff: 0 }); continue; }
+          if (wd === 5) { recs.push({ record_date: iso, status: 'holiday', eff: 0, late: 0, early: 0, ot: 0 }); continue; }
           const k = (i * 7 + 3) % 11;
           const status = i === 12 ? 'leave' : i === 9 || i === 21 ? 'late' : i === 4 ? 'incomplete' : k === 5 ? 'late' : 'normal';
-          recs.push({ record_date: iso, status, eff: status === 'leave' ? 0 : status === 'incomplete' ? 210 : 470 + ((k * 23) % 90) });
+          recs.push({ record_date: iso, status, eff: status === 'leave' ? 0 : status === 'incomplete' ? 210 : 470 + ((k * 23) % 90), late: status === 'late' ? 12 + k : 0, early: i === 6 ? 35 : 0, ot: k % 4 === 0 ? 30 + k * 6 : 0 });
         }
         return {
           s: { presentDays: 22, totalEffective: 11340, avgEffective: 515, avgCheckIn: '07:52', overtimeMinutes: 480, leaveDays: 1, lateCount: 4, totalLateMinutes: 74, earlyLeaveCount: 1, totalEarlyMinutes: 35, incompleteCount: 1 },
@@ -572,13 +572,13 @@
       };
       const M = demo ? mkSample() : {
         s,
-        recs: d.records.map((r) => ({ record_date: String(r.record_date || '').slice(0, 10), status: r.status, eff: r.summary && r.summary.effectiveMinutes > 0 ? r.summary.effectiveMinutes : 0 })),
+        recs: d.records.map((r) => ({ record_date: String(r.record_date || '').slice(0, 10), status: r.status, eff: r.summary && r.summary.effectiveMinutes > 0 ? r.summary.effectiveMinutes : 0, late: (r.summary && r.summary.lateMinutes) || 0, early: (r.summary && r.summary.earlyLeaveMinutes) || 0, ot: (r.summary && r.summary.overtimeMinutes) || 0 })),
         openDisputes: (d.disputes || []).filter((x) => x.status === 'open').length,
         pendingLeaves: (d.leaves || []).filter((x) => x.status === 'pending').length,
         remoteCount: (d.remoteDays || []).filter((x) => (x.sessions || []).some((z) => z.status === 'approved')).length,
       };
       const ms = M.s;
-      const tile = (tone, ic, label, valueHtml, hint, zero, go) => {
+      const tile = (tone, ic, label, valueHtml, hint, zero, go, spark) => {
         const tag = go ? 'button type="button"' : 'div';
         const end = go ? 'button' : 'div';
         return `<${tag} class="pfx-t${zero ? ' is-zero' : ''}${go ? ' is-link' : ''}" data-tone="${zero ? 'gray' : tone}"${go ? ` data-go="${go}"` : ''}>
@@ -586,11 +586,23 @@
           <span class="pfx-tl">${label}</span>
           <span class="pfx-tv">${valueHtml}</span>
           <span class="pfx-th">${hint || '&nbsp;'}</span>
+          ${spark && !zero ? `<span class="pfx-ms" aria-hidden="true">${spark.map((v) => `<i data-h="${Math.round(Math.min(1, Math.max(0.12, v)) * 100)}"${v > 0 ? ' class="on"' : ''}></i>`).join('')}</span>` : ''}
         </${end}>`;
       };
       const attnTotal = (ms.lateCount || 0) + (ms.earlyLeaveCount || 0) + (ms.incompleteCount || 0) + M.openDisputes + M.pendingLeaves;
       const sorted = [...M.recs].sort((x, y) => (x.record_date < y.record_date ? -1 : 1));
       const maxEff = Math.max(60, ...sorted.map((r) => r.eff));
+      const lastN = sorted.slice(-16);
+      const maxOt = Math.max(1, ...lastN.map((r) => r.ot || 0));
+      const ser = {
+        present: lastN.map((r) => (r.status === 'leave' || r.status === 'holiday' ? 0 : 1)),
+        eff: lastN.map((r) => r.eff / maxEff),
+        ot: lastN.map((r) => (r.ot || 0) / maxOt),
+        leave: lastN.map((r) => (r.status === 'leave' ? 1 : 0)),
+        late: lastN.map((r) => (r.late > 0 ? 1 : 0)),
+        early: lastN.map((r) => (r.early > 0 ? 1 : 0)),
+        inc: lastN.map((r) => (r.status === 'incomplete' ? 1 : 0)),
+      };
       const grpOf = (st) => (st === 'normal' ? 'normal' : st === 'late' ? 'late' : st === 'incomplete' ? 'incomplete' : 'other');
       const cnt = { normal: 0, late: 0, incomplete: 0, other: 0 };
       sorted.forEach((r) => { cnt[grpOf(r.status)] += 1; });
@@ -604,7 +616,7 @@
       const LEG = [['normal', 'عادی'], ['late', 'با تأخیر'], ['incomplete', 'ناقص'], ['other', 'مرخصی / تعطیل']];
       const pfx = `
         <section class="card pfx${demo ? ' is-demo' : ''}" aria-label="خلاصه‌ی وضعیت کارمند">
-          <header class="pfx-id">
+          <header class="pfx-id pfx-hero">
             ${demo ? AP.avatar('کارمند نمونه', 'lg') : AP.avatar(u.fullName, 'lg', u.id)}
             <div class="pfx-who">
               <h2>${demo ? 'کارمند نمونه' : esc(u.fullName)}${demo ? ' <span class="pfx-demo">پیش‌نمایش نمونه</span>' : ''}</h2>
@@ -633,17 +645,17 @@
           <div class="pfx-grid">
             <div class="pfx-grp" aria-label="عملکرد در این بازه">
               <div class="pfx-cap" data-tone="green"><b>عملکرد</b></div>
-              ${tile('green', 'in', 'حضور', cntHtml(ms.presentDays, 'روز'), ms.avgCheckIn ? `ورود ${faD(ms.avgCheckIn.slice(0, 5))}` : '')}
-              ${tile('blue', 'clock', 'ساعت مفید', durHtml(ms.totalEffective), `روزانه ${fmt.min(ms.avgEffective)}`)}
-              ${tile('purple', 'clock', 'اضافه‌کاری', durHtml(ms.overtimeMinutes), '', !ms.overtimeMinutes)}
-              ${tile('blue', 'leave', 'مرخصی', cntHtml(ms.leaveDays, 'روز'), '', !ms.leaveDays)}
+              ${tile('green', 'in', 'حضور', cntHtml(ms.presentDays, 'روز'), ms.avgCheckIn ? `ورود ${faD(ms.avgCheckIn.slice(0, 5))}` : '', false, '', ser.present)}
+              ${tile('blue', 'clock', 'ساعت مفید', durHtml(ms.totalEffective), `روزانه ${fmt.min(ms.avgEffective)}`, false, '', ser.eff)}
+              ${tile('purple', 'clock', 'اضافه‌کاری', durHtml(ms.overtimeMinutes), '', !ms.overtimeMinutes, '', ser.ot)}
+              ${tile('blue', 'leave', 'مرخصی', cntHtml(ms.leaveDays, 'روز'), '', !ms.leaveDays, '', ser.leave)}
               ${tile('purple', 'user', 'دورکاری', cntHtml(M.remoteCount, 'روز'), '', !M.remoteCount)}
             </div>
             <div class="pfx-grp" aria-label="موارد نیازمند توجه">
               <div class="pfx-cap" data-tone="${attnTotal ? 'orange' : 'gray'}"><b>توجه</b>${attnTotal ? `<span>${fmt.num(attnTotal)}</span>` : ''}</div>
-              ${tile('orange', 'alert', 'تأخیر', cntHtml(ms.lateCount, 'بار'), ms.totalLateMinutes ? fmt.min(ms.totalLateMinutes) : '', !ms.lateCount)}
-              ${tile('red', 'out', 'خروج زود', cntHtml(ms.earlyLeaveCount, 'بار'), ms.totalEarlyMinutes ? fmt.min(ms.totalEarlyMinutes) : '', !ms.earlyLeaveCount)}
-              ${tile('red', 'alert', 'ناقص', cntHtml(ms.incompleteCount, 'رکورد'), '', !ms.incompleteCount)}
+              ${tile('orange', 'alert', 'تأخیر', cntHtml(ms.lateCount, 'بار'), ms.totalLateMinutes ? fmt.min(ms.totalLateMinutes) : '', !ms.lateCount, '', ser.late)}
+              ${tile('red', 'out', 'خروج زود', cntHtml(ms.earlyLeaveCount, 'بار'), ms.totalEarlyMinutes ? fmt.min(ms.totalEarlyMinutes) : '', !ms.earlyLeaveCount, '', ser.early)}
+              ${tile('red', 'alert', 'ناقص', cntHtml(ms.incompleteCount, 'رکورد'), '', !ms.incompleteCount, '', ser.inc)}
               ${tile('orange', 'disputes', 'اعتراض', cntHtml(M.openDisputes, 'باز'), '', !M.openDisputes, M.openDisputes && !demo ? 'disputes' : '')}
               ${tile('orange', 'leave', 'درخواست', cntHtml(M.pendingLeaves, 'در انتظار'), '', !M.pendingLeaves, M.pendingLeaves && !demo ? 'leave' : '')}
             </div>
@@ -905,7 +917,7 @@
           AP.rangeBar.bind(pfBox, { onApply: (from, to) => { profileUi.from = from; profileUi.to = to; AP.refresh(); } });
           $$('[data-go]', page).forEach((b) => b.addEventListener('click', () => AP.go(b.dataset.go)));
           const demoBtn = $('#pf-demo', page); if (demoBtn) demoBtn.addEventListener('click', () => { profileUi.demo = !profileUi.demo; AP.refresh(); });
-          $$('.pfx-bar, .pfx-avg', page).forEach((b) => b.style.setProperty('--h', `${b.dataset.h}%`)); // ارتفاع ستون‌های روند (بدون style درون‌خطی)
+          $$('.pfx-bar, .pfx-avg, .pfx-ms i', page).forEach((b) => b.style.setProperty('--h', `${b.dataset.h}%`)); // ارتفاع ستون‌های روند (بدون style درون‌خطی)
           const week = $('#pf-week', page); if (week) week.addEventListener('click', () => AP.go('weekly', u.id));
           const msg = $('#pf-msg', page); if (msg) msg.addEventListener('click', () => AP.openMessage(u.id));
           const rec = $('#pf-rec', page); if (rec) rec.addEventListener('click', () => AP.openCreateRecord({ userId: u.id }));

@@ -4,18 +4,27 @@
    فقط توکن‌های tokens.css؛ بدون رنگ سخت‌کد و بدون استایل درون‌خطی. */
 
 .pfx { --pfx-line: color-mix(in srgb, var(--text) 9%, var(--border)); position: relative; padding: 0; overflow: hidden; display: flex; flex-direction: column; margin-bottom: var(--space-3); border-radius: var(--r-xl); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent), 0 22px 40px -28px color-mix(in srgb, var(--brand) 55%, transparent); }
-.pfx::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; z-index: 1; background: linear-gradient(90deg, var(--green), var(--brand) 45%, var(--accent)); }
 
 /* ---------- هویت + اقدام‌ها ---------- */
-.pfx-id { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 16px 18px 12px; background: radial-gradient(520px 140px at 100% 0%, color-mix(in srgb, var(--brand) 11%, transparent), transparent 70%); }
-.pfx-id .avatar { flex: none; width: 54px; height: 54px; font-size: var(--fs-md); box-shadow: 0 0 0 3px var(--card), 0 0 0 5px color-mix(in srgb, var(--brand) 38%, transparent); }
+.pfx-id { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 18px 20px 16px; }
+.pfx-hero { --h-a: #3d3699; --h-b: #231e5c; --h-c: #15123a; --h-ink: #ffffff; position: relative; isolation: isolate; color: var(--h-ink);
+  background: radial-gradient(420px 200px at 100% -20%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%), radial-gradient(380px 220px at 0% 120%, color-mix(in srgb, var(--accent-2) 30%, transparent), transparent 70%), linear-gradient(135deg, var(--h-a), var(--h-b) 55%, var(--h-c)); }
+.pfx-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .5; background-image: radial-gradient(color-mix(in srgb, var(--h-ink) 16%, transparent) 1px, transparent 1.4px); background-size: 14px 14px; mask-image: linear-gradient(90deg, transparent, #000 85%); -webkit-mask-image: linear-gradient(90deg, transparent, #000 85%); }
+.pfx-id .avatar { flex: none; width: 62px; height: 62px; font-size: var(--fs-lg); color: var(--h-ink); background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 80%, var(--h-a)), var(--h-a)); box-shadow: 0 0 0 3px var(--h-b), 0 0 0 5px color-mix(in srgb, var(--accent) 80%, transparent), 0 12px 22px -10px #000; }
 .pfx-who { flex: 1 1 340px; min-width: 0; }
-.pfx-who h2 { margin: 0 0 6px; font-size: var(--fs-lg); font-weight: 800; line-height: 1.25; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pfx-who .tags { display: flex; flex-wrap: wrap; gap: 4px 6px; }
-.pfx-meta { margin-top: 6px; font-size: 11.5px; line-height: 1.5; color: var(--hint); }
-.pfx-demo { font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 999px; color: var(--purple-text); background: color-mix(in srgb, var(--purple) 14%, transparent); }
+.pfx-who h2 { margin: 0 0 7px; font-size: 21px; font-weight: 800; line-height: 1.25; color: var(--h-ink); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pfx-who .tags { display: flex; flex-wrap: wrap; gap: 5px 6px; }
+.pfx-hero .badge { color: var(--h-ink); background: color-mix(in srgb, var(--h-ink) 14%, transparent); border: 1px solid color-mix(in srgb, var(--h-ink) 20%, transparent); backdrop-filter: blur(6px); }
+.pfx-hero .badge.green { background: color-mix(in srgb, var(--green) 38%, transparent); }
+.pfx-hero .badge.red { background: color-mix(in srgb, var(--red-solid) 55%, transparent); }
+.pfx-hero .badge.orange { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+.pfx-meta { margin-top: 7px; font-size: 11.5px; line-height: 1.5; color: color-mix(in srgb, var(--h-ink) 72%, transparent); }
+.pfx-demo { font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 999px; color: var(--h-b); background: var(--accent-hi); }
 .pfx-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; margin-inline-start: auto; max-width: 100%; }
-.pfx-actions .btn { min-height: 32px; padding: 0 12px; font-size: 12px; gap: 6px; border-radius: 999px; }
+.pfx-actions .btn { min-height: 32px; padding: 0 12px; font-size: 12px; gap: 6px; border-radius: 999px; color: var(--h-ink); background: color-mix(in srgb, var(--h-ink) 13%, transparent); border: 1px solid color-mix(in srgb, var(--h-ink) 22%, transparent); box-shadow: none; backdrop-filter: blur(6px); }
+.pfx-actions .btn:hover { background: color-mix(in srgb, var(--h-ink) 24%, transparent); }
+.pfx-actions .btn.danger { background: color-mix(in srgb, var(--red-solid) 48%, transparent); border-color: color-mix(in srgb, var(--red-solid) 60%, transparent); }
+.pfx-actions .btn.primary { color: var(--h-b); background: var(--accent-hi); border-color: transparent; }
 .pfx-actions .btn svg { width: 15px; height: 15px; }
 
 /* ---------- نوار بازه: یک ردیف فشرده داخل همان کارت ---------- */
@@ -43,13 +52,12 @@
 .pfx-t {
   --tone: var(--brand); --tone-num: var(--brand);
   appearance: none; font: inherit; color: inherit; text-align: start; margin: 0; min-width: 0; cursor: default; position: relative;
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label icon" "value value" "hint hint";
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label icon" "value spark" "hint spark";
   align-items: center; row-gap: 2px; column-gap: 8px; padding: 10px 14px 9px;
   background: linear-gradient(165deg, color-mix(in srgb, var(--tone) 10%, var(--card)), var(--card) 78%);
   border: 0; border-radius: 0; box-shadow: 1px 0 0 var(--pfx-line);
   transition: background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
 }
-.pfx-t::after { content: ""; position: absolute; inset: auto 14px 0 14px; height: 3px; border-radius: 3px 3px 0 0; background: var(--tone); opacity: .85; }
 .pfx-t[data-tone="green"]  { --tone: var(--green);  --tone-num: var(--green); }
 .pfx-t[data-tone="blue"]   { --tone: var(--blue);   --tone-num: var(--blue); }
 .pfx-t[data-tone="orange"] { --tone: var(--orange); --tone-num: var(--orange); }
@@ -63,10 +71,12 @@
 .pfx-tv .prk-v { font-size: 30px; font-weight: 800; letter-spacing: -.5px; color: var(--tone-num); }
 .pfx-tv .prk-u { font-size: 11px; font-weight: 700; color: var(--hint); margin-inline-end: 6px; }
 .pfx-tv .prk-u:last-child { margin-inline-end: 0; }
+.pfx-ms { grid-area: spark; align-self: end; justify-self: end; display: flex; align-items: flex-end; gap: 2px; height: 30px; padding-inline-start: 6px; }
+.pfx-ms i { width: 4px; height: var(--h, 12%); border-radius: 2px; background: color-mix(in srgb, var(--tone) 22%, transparent); }
+.pfx-ms i.on { background: linear-gradient(180deg, var(--tone), color-mix(in srgb, var(--tone) 60%, transparent)); }
 .pfx-th { grid-area: hint; font-size: 11px; font-weight: 600; line-height: 1.4; color: var(--hint); min-height: 1.4em; }
 /* صفر: ساکت و کم‌رنگ تا چشم به موارد واقعی برود */
 .pfx-t.is-zero { background: transparent; }
-.pfx-t.is-zero::after { display: none; }
 .pfx-t.is-zero .pfx-ti { background: color-mix(in srgb, var(--hint) 16%, transparent); color: var(--hint); box-shadow: none; }
 .pfx-t.is-zero .pfx-tl { color: var(--hint); font-weight: 700; }
 .pfx-t.is-zero .prk-v { color: var(--hint); font-weight: 600; font-size: 24px; }
@@ -105,6 +115,7 @@
   .pfx-grp { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pfx-actions { margin-inline-start: 0; justify-content: flex-start; flex: 1 1 100%; }
 }
+@media (max-width: 700px) { .pfx-ms { display: none; } }
 @media (max-width: 560px) {
   .pfx-id { padding: 12px; gap: 8px 10px; }
   .pfx-id .avatar { width: 44px; height: 44px; }
