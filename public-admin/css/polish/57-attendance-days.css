@@ -86,3 +86,9 @@
 
 .atd-brk { direction: rtl; }
 .atd-brk b { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1000px) {
+  .atd-metrics { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 5px; }
+  .atd-m:first-child { align-self: stretch; }
+  .atd-m:not(:first-child) { align-self: flex-start; margin-top: 0; }
+}
