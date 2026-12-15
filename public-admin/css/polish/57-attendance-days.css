@@ -109,3 +109,16 @@
   .atd-state > .badge ~ .badge { grid-column: 3; grid-row: 1; }
   .atd-state > .badge { direction: rtl; white-space: nowrap; }
 }
+
+/* پرداخت نهایی */
+.atd-day { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.atd-day:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--tone) 38%, transparent); box-shadow: 0 10px 22px -16px color-mix(in srgb, var(--tone) 70%, transparent); }
+.atd-date { background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 16%, var(--card)), color-mix(in srgb, var(--tone) 6%, var(--card))); }
+.atd-m:first-child b { letter-spacing: -.01em; }
+.atd-m:first-child .atd-bar { border-radius: 999px; overflow: hidden; }
+.atd-m:first-child .atd-bar > i { border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 55%, transparent), var(--tone)); }
+.atd-m:not(:first-child) { border: 1px solid color-mix(in srgb, var(--text) 7%, transparent); }
+.atd-m.is-idle, .atd-m.is-late { border-color: color-mix(in srgb, var(--orange) 28%, transparent); }
+.atd-brk { position: relative; padding-inline-start: 22px; }
+.atd-brk::before { content: ""; position: absolute; inset-inline-start: 10px; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); transform: translateY(-50%); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent); }
+.atd-state .badge { padding: 3px 12px; font-weight: 800; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
