@@ -11,6 +11,23 @@
   const LEVELS = ['مقدماتی', 'متوسط', 'پیشرفته', 'مسلط', 'زبان‌مادری'];
   const AXES = [['E', 'I', 'برون‌گرا', 'درون‌گرا'], ['S', 'N', 'حسی', 'شهودی'], ['T', 'F', 'منطقی', 'احساسی'], ['J', 'P', 'اهل برنامه', 'منعطف']];
 
+  const ISO = /^\d{4}-\d{2}-\d{2}$/;
+  const birthText = (v) => {
+    if (!v) return '';
+    if (!ISO.test(v)) return v;
+    const j = window.Jalali.isoToJalali(v);
+    return j ? `${j.jy}/${String(j.jm).padStart(2, '0')}/${String(j.jd).padStart(2, '0')}` : v;
+  };
+  // «فقط آیدی» ⇒ linkedin.com/in/<آیدی>
+  const normLink = (raw) => {
+    let v = String(raw || '').trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/^@/, '').replace(/\/+$/, '');
+    if (!v) return '';
+    if (/^linkedin\.com/i.test(v)) return v.replace(/^linkedin\.com/i, 'linkedin.com');
+    if (/^in\//i.test(v)) return `linkedin.com/${v}`;
+    if (/^[^/.\s]+$/.test(v)) return `linkedin.com/in/${v}`;
+    return v;
+  };
+
   const blank = () => ({
     about: '', birth: '',
     contact: { phone: '', email: '', city: '', address: '', link: '' },
@@ -54,8 +71,8 @@
       <div class="rs-kv"><span>ایمیل</span><b class="ltr">${c.email ? esc(c.email) : EMPTY}</b></div>
       <div class="rs-kv"><span>شهر</span><b>${val(c.city)}</b></div>
       <div class="rs-kv"><span>آدرس</span><b>${val(c.address)}</b></div>
-      <div class="rs-kv"><span>لینک</span><b class="ltr">${c.link ? esc(c.link) : EMPTY}</b></div>
-      <div class="rs-kv"><span>تولد</span><b>${val(d.birth)}</b></div>
+      <div class="rs-kv"><span>لینک</span><b class="ltr">${c.link ? `<a class="rs-link" href="https://${esc(c.link)}" target="_blank" rel="noopener noreferrer">${esc(c.link)}</a>` : EMPTY}</b></div>
+      <div class="rs-kv"><span>تولد</span><b>${d.birth ? esc(faD(birthText(d.birth))) : EMPTY}</b></div>
       <div class="rs-kv"><span>تماس اضطراری</span><b>${d.emergency && (d.emergency.name || d.emergency.phone) ? esc(faD([d.emergency.name, d.emergency.relation && `(${d.emergency.relation})`, d.emergency.phone].filter(Boolean).join(' '))) : EMPTY}</b></div>
     </aside>`;
   }
@@ -95,7 +112,7 @@
     const c = d.contact || {}; const e = d.emergency || {};
     return `<form class="rs-form" novalidate>
       <label class="rs-f wide"><span>درباره‌ی من</span><textarea name="about" rows="3" maxlength="900">${esc(d.about || '')}</textarea></label>
-      <div class="rs-grid">${inp('phone', 'تلفن', c.phone)}${inp('email', 'ایمیل', c.email)}${inp('city', 'شهر', c.city)}${inp('birth', 'تاریخ تولد', d.birth)}${inp('address', 'آدرس', c.address, 'wide')}${inp('link', 'لینک (لینکدین/سایت)', c.link, 'wide')}</div>
+      <div class="rs-grid">${inp('phone', 'تلفن', c.phone)}${inp('email', 'ایمیل', c.email)}${inp('city', 'شهر', c.city)}<label class="rs-f"><span>تاریخ تولد (تایپ هم می‌شود)</span><input type="date" name="birth" value="${ISO.test(d.birth || '') ? d.birth : ''}" max="${new Date().toISOString().slice(0, 10)}" min="1930-01-01" autocomplete="off"></label>${inp('address', 'آدرس', c.address, 'wide')}${inp('link', 'لینکدین (فقط آیدی هم کافی است)', c.link, 'wide')}</div>
       <h5>تماس اضطراری</h5>
       <div class="rs-grid">${inp('emName', 'نام', e.name)}${inp('emRel', 'نسبت', e.relation)}${inp('emPhone', 'تلفن', e.phone)}</div>
       <h5>سوابق تحصیلی</h5><div data-list="education">${(d.education || []).map(rowEdu).join('')}</div><button type="button" class="btn ghost small" data-add="education">+ افزودن</button>
@@ -116,7 +133,7 @@
     });
     return {
       about: g('about'), birth: g('birth'),
-      contact: { phone: g('phone'), email: g('email'), city: g('city'), address: g('address'), link: g('link') },
+      contact: { phone: g('phone'), email: g('email'), city: g('city'), address: g('address'), link: normLink(g('link')) },
       emergency: { name: g('emName'), relation: g('emRel'), phone: g('emPhone') },
       education: rows('education'), jobs: rows('jobs'), languages: rows('languages'), techSkills: rows('techSkills'),
       softSkills: g('softSkills').split(/[,،]/).map((x) => x.trim()).filter(Boolean),
@@ -129,6 +146,7 @@
       title: 'ویرایش رزومه', wide: true, body: editBody(state.data),
       onMount(body, m) {
         const form = $('form', body);
+        if (AP.dates && AP.dates.mount) AP.dates.mount(form); // تقویم شمسی برای تاریخ تولد
         form.addEventListener('click', (ev) => {
           const add = ev.target.closest('[data-add]'); const del = ev.target.closest('[data-del]');
           if (add) { const k = add.dataset.add; $(`[data-list="${k}"]`, form).insertAdjacentHTML('beforeend', ROWS[k]()); }

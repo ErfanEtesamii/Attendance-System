@@ -125,3 +125,4 @@
 .inf-title::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--brand) 16%, transparent); }
 .inf-box > .card { margin: 0; box-shadow: none; background: transparent; border: 0; padding: 0; }
 .inf-box > .shift-card, .inf-box > #shift-card { margin: 0; }
+.rs-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; } .rs-link:hover { text-decoration-style: solid; }
