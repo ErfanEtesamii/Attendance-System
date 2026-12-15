@@ -44,3 +44,32 @@
   .atd-t b { font-size: 14px; }
   .atd-m { min-width: 88px; }
 }
+
+/* ===== نسخه‌ی دوم: ظریف‌تر و پرکارتر؛ بازه‌ی حضور در یک قرص، مفید با نوار بلند، بقیه چیپ ===== */
+.atd-day { grid-template-columns: 62px auto minmax(0, 1fr) auto; gap: 8px 18px; padding: 8px 14px 8px 12px; }
+.atd-date { background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 24%, var(--card)), color-mix(in srgb, var(--tone) 7%, var(--card))); border-color: color-mix(in srgb, var(--tone) 30%, transparent); box-shadow: 0 8px 14px -12px var(--tone); }
+.atd-date b { font-size: 20px; color: var(--tone-num); }
+
+.atd-times { gap: 12px; padding: 6px 16px; border-radius: 14px; background: color-mix(in srgb, var(--tone) 7%, var(--card)); border: 1px solid color-mix(in srgb, var(--tone) 15%, transparent); }
+.atd-t b { font-size: 16px; font-weight: 800; letter-spacing: .2px; }
+.atd-arrow { width: 22px; text-align: center; color: var(--tone); opacity: .85; }
+
+.atd-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px; }
+.atd-m:first-child { flex: 1 1 200px; min-width: 170px; max-width: 360px; margin-inline-end: 10px; gap: 2px; }
+.atd-m:first-child b { font-size: 14px; font-weight: 800; color: var(--tone-num); }
+.atd-m:first-child .atd-bar { height: 6px; margin-top: 4px; background: color-mix(in srgb, var(--tone) 12%, transparent); }
+.atd-m:not(:first-child) { flex: none; flex-direction: row; align-items: center; gap: 6px; min-width: 0; padding: 5px 11px; border-radius: 999px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.atd-m:not(:first-child) em { font-size: 10.5px; font-weight: 600; }
+.atd-m:not(:first-child) b { font-size: 12px; font-weight: 800; }
+.atd-m.is-late, .atd-m.is-idle { background: color-mix(in srgb, var(--orange) 12%, transparent); }
+.atd-state .badge { box-shadow: 0 6px 12px -10px currentColor; }
+
+@media (max-width: 1000px) {
+  .atd-day { grid-template-columns: 56px minmax(0, 1fr) auto; }
+  .atd-times { justify-self: start; }
+  .atd-m:first-child { max-width: none; flex-basis: 100%; margin-inline-end: 0; }
+}
+@media (max-width: 560px) {
+  .atd-day { grid-template-columns: 52px minmax(0, 1fr); }
+  .atd-times { padding: 5px 12px; gap: 9px; }
+}
