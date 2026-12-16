@@ -28,6 +28,16 @@
     return v;
   };
 
+  const LAT = (v) => String(v == null ? '' : v).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const normPhone = (v) => { let p = LAT(v).replace(/[\s\-()]/g, '').replace(/^\+98/, '0').replace(/^0098/, '0'); if (/^9\d{9}$/.test(p)) p = `0${p}`; return p; };
+  const thisYear = () => window.Jalali.isoToJalali(new Date().toISOString().slice(0, 10)).jy;
+  const yearSel = (name, label, v, nowLabel) => {
+    const cur = LAT(v); const y = thisYear(); const opts = ['<option value="">—</option>'];
+    if (nowLabel) opts.push(`<option value="${nowLabel}"${cur === nowLabel ? ' selected' : ''}>${nowLabel}</option>`);
+    for (let i = y; i >= 1340; i -= 1) opts.push(`<option value="${i}"${cur === String(i) ? ' selected' : ''}>${faD(i)}</option>`);
+    return `<label class="rs-f sm"><span>${label}</span><select name="${name}">${opts.join('')}</select></label>`;
+  };
+
   const blank = () => ({
     about: '', birth: '',
     contact: { phone: '', email: '', city: '', address: '', link: '' },
@@ -103,8 +113,8 @@
 
   // ---------- ویرایش ----------
   const inp = (name, label, v, cls = '') => `<label class="rs-f ${cls}"><span>${label}</span><input name="${name}" value="${esc(v || '')}" maxlength="120" autocomplete="off"></label>`;
-  const rowEdu = (e = {}) => `<div class="rs-row" data-row="education">${inp('degree', 'مقطع و رشته', e.degree)}${inp('school', 'دانشگاه', e.school)}${inp('from', 'از', e.from, 'sm')}${inp('to', 'تا', e.to, 'sm')}<button type="button" class="icon-btn" data-del aria-label="حذف">${AP.icon('x')}</button></div>`;
-  const rowJob = (j = {}) => `<div class="rs-row" data-row="jobs">${inp('title', 'عنوان شغلی', j.title)}${inp('org', 'شرکت', j.org)}${inp('from', 'از', j.from, 'sm')}${inp('to', 'تا', j.to, 'sm')}${inp('desc', 'توضیح کوتاه', j.desc, 'wide')}<button type="button" class="icon-btn" data-del aria-label="حذف">${AP.icon('x')}</button></div>`;
+  const rowEdu = (e = {}) => `<div class="rs-row" data-row="education">${inp('degree', 'مقطع و رشته', e.degree)}${inp('school', 'دانشگاه', e.school)}${yearSel('from', 'از سال', e.from)}${yearSel('to', 'تا سال', e.to, 'در حال تحصیل')}<button type="button" class="icon-btn" data-del aria-label="حذف">${AP.icon('x')}</button></div>`;
+  const rowJob = (j = {}) => `<div class="rs-row" data-row="jobs">${inp('title', 'عنوان شغلی', j.title)}${inp('org', 'شرکت', j.org)}${yearSel('from', 'از سال', j.from)}${yearSel('to', 'تا سال', j.to, 'اکنون')}${inp('desc', 'توضیح کوتاه', j.desc, 'wide')}<button type="button" class="icon-btn" data-del aria-label="حذف">${AP.icon('x')}</button></div>`;
   const rowLang = (l = {}) => `<div class="rs-row" data-row="languages">${inp('name', 'زبان', l.name)}<label class="rs-f"><span>سطح</span><select name="level"><option value="">—</option>${LEVELS.map((x) => `<option${x === l.level ? ' selected' : ''}>${x}</option>`).join('')}</select></label><button type="button" class="icon-btn" data-del aria-label="حذف">${AP.icon('x')}</button></div>`;
   const rowTech = (t = {}) => `<div class="rs-row" data-row="techSkills">${inp('name', 'مهارت', t.name)}<label class="rs-f sm"><span>سطح (۱ تا ۵)</span><select name="level">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}"${Number(t.level || 3) === n ? ' selected' : ''}>${faD(n)}</option>`).join('')}</select></label><button type="button" class="icon-btn" data-del aria-label="حذف">${AP.icon('x')}</button></div>`;
 
@@ -126,6 +136,67 @@
   }
 
   const ROWS = { education: rowEdu, jobs: rowJob, languages: rowLang, techSkills: rowTech };
+  // ---------- اعتبارسنجی (سرور هم همین قواعد را دارد) ----------
+  const NAMEISH = /^[\u0600-\u06FF\u200Ca-zA-Z][\u0600-\u06FF\u200Ca-zA-Z\s.\-']*$/;
+  const HASLETTER = /[\u0600-\u06FFa-zA-Z]/;
+  const spammy = (t) => /(.)\1{5,}/.test(t) || /[<>]/.test(t);
+  const MAIL = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+  const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i;
+  const yv = (v) => { const n = Number(LAT(v)); return Number.isInteger(n) ? n : null; };
+  function validate(form, d) {
+    const by = (sel, i) => (i == null ? form.querySelector(sel) : $$(sel, form)[i]);
+    const bad = (sel, msg, i) => ({ el: by(sel, i), msg });
+    const rowEl = (k, i, n) => { const r = $$(`[data-row="${k}"]`, form)[i]; return r ? r.querySelector(`[name="${n}"]`) : null; };
+    const rowBad = (k, i, n, msg) => ({ el: rowEl(k, i, n), msg });
+    if (d.about && (d.about.length < 10 || !HASLETTER.test(d.about) || spammy(d.about))) return bad('[name="about"]', 'درباره‌ی من باید حداقل ۱۰ حرف و متنِ معنادار باشد.');
+    if (d.birth) {
+      const y = Number(d.birth.slice(0, 4)); const ny = new Date().getFullYear();
+      if (!ISO.test(d.birth) || y < 1930 || y > ny - 15) return bad('[name="birth"]', 'تاریخ تولد معتبر نیست (سن باید حداقل ۱۵ سال باشد).');
+    }
+    const c = d.contact;
+    if (c.phone && !/^0\d{10}$/.test(c.phone)) return bad('[name="phone"]', 'تلفن معتبر نیست؛ مثل ۰۹۱۲۱۲۳۴۵۶۷ بنویسید.');
+    if (c.email && (!MAIL.test(c.email) || c.email.length > 80)) return bad('[name="email"]', 'ایمیل معتبر نیست.');
+    if (c.city && (!NAMEISH.test(c.city) || c.city.length < 2)) return bad('[name="city"]', 'نام شهر باید فقط حرف باشد.');
+    if (c.address && (c.address.length < 8 || !HASLETTER.test(c.address) || spammy(c.address))) return bad('[name="address"]', 'آدرس کوتاه یا نامعتبر است.');
+    if (c.link) {
+      const L = c.link.toLowerCase();
+      if (!HOST.test(c.link)) return bad('[name="link"]', 'لینک معتبر نیست؛ فقط آیدی لینکدین هم کافی است.');
+      if (/^linkedin\.com/.test(L) && !/^linkedin\.com\/(in|company)\/[A-Za-z0-9_%\-]{3,100}$/i.test(c.link)) return bad('[name="link"]', 'آیدی لینکدین معتبر نیست (حداقل ۳ حرف انگلیسی/عدد).');
+    }
+    const e = d.emergency;
+    if (e.name || e.phone || e.relation) {
+      if (!NAMEISH.test(e.name || '') || e.name.length < 2) return bad('[name="emName"]', 'نام تماس اضطراری را فقط با حرف بنویسید.');
+      if (e.relation && !NAMEISH.test(e.relation)) return bad('[name="emRel"]', 'نسبت باید فقط حرف باشد.');
+      if (!/^0\d{10}$/.test(e.phone || '')) return bad('[name="emPhone"]', 'تلفن تماس اضطراری معتبر نیست.');
+    }
+    const yr = thisYear();
+    for (let i = 0; i < d.education.length; i += 1) {
+      const r = d.education[i];
+      if (!r.degree || !HASLETTER.test(r.degree) || spammy(r.degree)) return rowBad('education', i, 'degree', 'مقطع و رشته را بنویسید.');
+      if (!r.school || !NAMEISH.test(r.school) || spammy(r.school)) return rowBad('education', i, 'school', 'نام دانشگاه/مؤسسه را بنویسید.');
+      if (!yv(r.from)) return rowBad('education', i, 'from', 'سال شروع تحصیل را انتخاب کنید.');
+      if (!r.to) return rowBad('education', i, 'to', 'سال پایان یا «در حال تحصیل» را انتخاب کنید.');
+      if (yv(r.to) && yv(r.to) < yv(r.from)) return rowBad('education', i, 'to', 'سال پایان نمی‌تواند قبل از شروع باشد.');
+      if (yv(r.from) > yr) return rowBad('education', i, 'from', 'سال شروع در آینده است.');
+    }
+    for (let i = 0; i < d.jobs.length; i += 1) {
+      const r = d.jobs[i];
+      if (!r.title || !HASLETTER.test(r.title) || spammy(r.title)) return rowBad('jobs', i, 'title', 'عنوان شغلی را بنویسید.');
+      if (!r.org || !HASLETTER.test(r.org) || spammy(r.org)) return rowBad('jobs', i, 'org', 'نام شرکت را بنویسید.');
+      if (!yv(r.from)) return rowBad('jobs', i, 'from', 'سال شروع کار را انتخاب کنید.');
+      if (!r.to) return rowBad('jobs', i, 'to', 'سال پایان یا «اکنون» را انتخاب کنید.');
+      if (yv(r.to) && yv(r.to) < yv(r.from)) return rowBad('jobs', i, 'to', 'سال پایان نمی‌تواند قبل از شروع باشد.');
+      if (r.desc && (r.desc.length < 5 || spammy(r.desc))) return rowBad('jobs', i, 'desc', 'توضیح کوتاه نامعتبر است.');
+    }
+    for (let i = 0; i < d.languages.length; i += 1) {
+      if (!NAMEISH.test(d.languages[i].name) || d.languages[i].name.length < 2) return rowBad('languages', i, 'name', 'نام زبان را فقط با حرف بنویسید.');
+      if (!d.languages[i].level) return rowBad('languages', i, 'level', 'سطح زبان را انتخاب کنید.');
+    }
+    for (let i = 0; i < d.techSkills.length; i += 1) if (!HASLETTER.test(d.techSkills[i].name) || spammy(d.techSkills[i].name)) return rowBad('techSkills', i, 'name', 'نام مهارت نامعتبر است.');
+    for (const sk of d.softSkills) if (sk.length < 2 || !HASLETTER.test(sk) || spammy(sk)) return bad('[name="softSkills"]', `مهارت نرم «${sk}» نامعتبر است.`);
+    return null;
+  }
+
   function collect(form) {
     const g = (n) => (form.querySelector(`[name="${n}"]`) || { value: '' }).value.trim();
     const rows = (k) => $$(`[data-row="${k}"]`, form).map((r) => {
@@ -133,8 +204,8 @@
     });
     return {
       about: g('about'), birth: g('birth'),
-      contact: { phone: g('phone'), email: g('email'), city: g('city'), address: g('address'), link: normLink(g('link')) },
-      emergency: { name: g('emName'), relation: g('emRel'), phone: g('emPhone') },
+      contact: { phone: normPhone(g('phone')), email: g('email'), city: g('city'), address: g('address'), link: normLink(g('link')) },
+      emergency: { name: g('emName'), relation: g('emRel'), phone: normPhone(g('emPhone')) },
       education: rows('education'), jobs: rows('jobs'), languages: rows('languages'), techSkills: rows('techSkills'),
       softSkills: g('softSkills').split(/[,،]/).map((x) => x.trim()).filter(Boolean),
     };
@@ -152,10 +223,19 @@
           if (add) { const k = add.dataset.add; $(`[data-list="${k}"]`, form).insertAdjacentHTML('beforeend', ROWS[k]()); }
           if (del) del.closest('.rs-row').remove();
         });
+        form.addEventListener('input', (ev) => { if (ev.target.removeAttribute) ev.target.removeAttribute('aria-invalid'); });
         form.addEventListener('submit', async (ev) => {
           ev.preventDefault();
+          $$('[aria-invalid]', form).forEach((x) => x.removeAttribute('aria-invalid'));
+          const body = collect(form);
+          const bad = validate(form, body);
+          if (bad) {
+            if (bad.el) { bad.el.setAttribute('aria-invalid', 'true'); bad.el.scrollIntoView({ block: 'center', behavior: 'smooth' }); bad.el.focus({ preventScroll: true }); }
+            AP.toast(bad.msg, true);
+            return;
+          }
           const btn = $('button[type=submit]', form);
-          const r = await AP.attempt(() => AP.api(self ? '/admin/me/resume' : `/admin/users/${u.id}/resume`, { method: 'PUT', body: collect(form) }), 'رزومه ذخیره شد.', btn);
+          const r = await AP.attempt(() => AP.api(self ? '/admin/me/resume' : `/admin/users/${u.id}/resume`, { method: 'PUT', body }), 'رزومه ذخیره شد.', btn);
           if (r && r !== true) { m.close(); done(r); }
         });
       },
