@@ -73,7 +73,10 @@
 .pfx-tv .prk-u { font-size: 12px; font-weight: 600; color: var(--hint); margin-inline-end: 0; }
 .pfx-t.is-zero .prk-v { font-size: 20px; }
 .pfx-tv .prk-u:last-child { margin-inline-end: 0; }
-.pfx-ms { grid-area: spark; align-self: end; justify-self: end; display: flex; align-items: flex-end; gap: 2px; height: 30px; padding-inline-start: 6px; }
+.pfx-ms { grid-area: spark; align-self: end; justify-self: end; display: flex; align-items: flex-end; gap: 2px; height: 30px; padding-inline-start: 6px; max-width: 96px; overflow: hidden; }
+/* نمودار ریز فقط وقتی جا هست؛ وگرنه ستونِ auto پهن می‌شد و برچسب‌ها حرف‌به‌حرف عمودی می‌شدند */
+.pfx-t { container-type: inline-size; }
+@container (max-width: 200px) { .pfx-ms { display: none; } .pfx-t { grid-template-areas: "label icon" "value value" "hint hint"; } }
 .pfx-ms i { width: 4px; height: var(--h, 12%); border-radius: 2px; background: color-mix(in srgb, var(--tone) 22%, transparent); }
 .pfx-ms i.on { background: linear-gradient(180deg, var(--tone), color-mix(in srgb, var(--tone) 60%, transparent)); }
 .pfx-th { grid-area: hint; align-self: end; font-size: 11px; font-weight: 500; line-height: 1.4; color: var(--hint); min-height: 1.4em; }

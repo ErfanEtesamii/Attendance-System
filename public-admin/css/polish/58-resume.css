@@ -128,3 +128,19 @@
 .rs-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; } .rs-link:hover { text-decoration-style: solid; }
 .rs-form [aria-invalid="true"] { outline: 2px solid var(--red-solid, #d64560); outline-offset: 1px; background: color-mix(in srgb, var(--red-solid, #d64560) 8%, transparent); }
 .rs-row > .icon-btn { grid-column: 5; grid-row: 1; align-self: end; }
+
+/* ===== واکنش‌گرا بر اساس عرض خودِ رزومه (با منوی باز، ستون محتوا باریک‌تر از صفحه است) ===== */
+.rs { container-type: inline-size; }
+.rs-sk3 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.rs-sk3 > div, .rs-main section, .rs-side { min-width: 0; }
+.rs-tech > span { min-width: 0; overflow-wrap: anywhere; }
+.rs-dots { flex: none; }
+@container (max-width: 760px) {
+  .rs-body { grid-template-columns: minmax(0, 1fr); }
+  .rs-grid { grid-template-columns: 1fr 1fr; }
+}
+@container (max-width: 420px) {
+  .rs-grid { grid-template-columns: minmax(0, 1fr); }
+  .rs-row { grid-template-columns: 1fr 34px; }
+  .rs-row .wide { grid-column: 1 / -1; }
+}

@@ -125,3 +125,18 @@
 
 .atd-m.atd-brk:not(:first-child) { padding: 5px 24px 5px 12px; }
 .atd-m.atd-brk:not(:first-child)::before { inset-inline-start: auto; right: 11px; left: auto; }
+
+/* ===== چیدمان بر اساس عرضِ «خودِ لیست»: با منوی باز، ستون محتوا باریک است و کارت روز بیرون می‌زد ===== */
+.atd-list { container-type: inline-size; }
+@container (max-width: 940px) {
+  .atd-day { grid-template-columns: 56px minmax(0, 1fr) auto; }
+  .atd-times { justify-self: start; min-width: 0; flex-wrap: wrap; }
+  .atd-metrics { grid-column: 1 / -1; order: 4; padding-top: 7px; border-top: 1px dashed color-mix(in srgb, var(--hint) 28%, transparent); grid-template-columns: minmax(0, 1fr) auto; }
+}
+@container (max-width: 560px) {
+  .atd-day { grid-template-columns: 52px minmax(0, 1fr); }
+  .atd-state { grid-column: 1 / -1; order: 3; justify-content: flex-start; }
+  .atd-metrics { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
+  .atd-m:first-child { grid-row: auto; min-width: 0; }
+  .atd-m:not(:first-child) { grid-column: 1; }
+}
