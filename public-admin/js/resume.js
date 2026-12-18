@@ -63,7 +63,7 @@
   function mbtiBlock(m) {
     if (!m) return `<div class="rs-mbti is-none"><b>MBTI</b><span>آزمون هنوز انجام نشده</span></div>`;
     const s = m.scores || {};
-    const bars = AXES.map(([a, b, la, lb]) => {
+    const bars = !m.scores ? '' : AXES.map(([a, b, la, lb]) => {
       const A = s[a] || 0; const B = s[b] || 0; const t = Math.max(1, A + B);
       const pa = Math.round((A / t) * 100);
       return `<div class="rs-ax"><span class="${A >= B ? 'is-win' : ''}">${la}</span><i class="rs-axbar" data-pa="${pa}"><i></i></i><span class="${B > A ? 'is-win' : ''}">${lb}</span></div>`;
@@ -266,16 +266,35 @@
     });
   }
 
+  // ثبت دستی نتیجه‌ی آزمونی که بیرون از پنل انجام شده
+  function openManual(u, done) {
+    const list = ['ISTJ','ISFJ','INFJ','INTJ','ISTP','ISFP','INFP','INTP','ESTP','ESFP','ENFP','ENTP','ESTJ','ESFJ','ENFJ','ENTJ'];
+    const body = `<form class="rs-test" novalidate><p class="rs-test-hint">تیپ خود را از آزمونی که قبلاً داده‌اید انتخاب کنید.</p>
+      <div class="rs-chips">${list.map((t) => `<label class="rs-pick"><input type="radio" name="mt" value="${t}"><span class="ltr">${t}</span></label>`).join('')}</div>
+      <div class="form-msg"></div><div class="modal-actions"><button class="btn primary" type="submit">ثبت</button></div></form>`;
+    AP.modal({ title: 'ثبت نتیجه‌ی MBTI', body, onMount(el, m) {
+      const form = $('form', el);
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const c = form.querySelector('[name="mt"]:checked');
+        if (!c) { AP.toast('یک تیپ انتخاب کنید.', true); return; }
+        const r = await AP.attempt(() => AP.api('/admin/me/mbti', { method: 'POST', body: { type: c.value } }), 'نتیجه ثبت شد.', $('button[type=submit]', form));
+        if (r && r !== true) { m.close(); done(r); }
+      });
+    } });
+  }
+
   // ---------- نمایش ----------
   function render(slot, u, state, opts) {
     const self = u.id === AP.state.me.id;
     const actions = opts.demo ? '' : `<div class="rs-actions">
       ${state.editable ? '<button type="button" class="btn primary small" data-rs-edit>ویرایش رزومه</button>' : ''}
-      ${self ? `<button type="button" class="btn ghost small" data-rs-test>${state.mbti ? 'انجام دوباره‌ی MBTI' : 'آزمون MBTI'}</button>` : ''}</div>`;
+      ${self ? `<button type="button" class="btn ghost small" data-rs-test>${state.mbti ? 'انجام دوباره‌ی MBTI' : 'آزمون MBTI'}</button><button type="button" class="btn ghost small" data-rs-manual>ثبت نتیجه‌ی MBTI</button>` : ''}</div>`;
     slot.innerHTML = `<section class="rs">${actions}<div class="rs-body">${sideHtml(u, state.data, state.mbti)}${mainHtml(state.data)}</div></section>`;
     paint(slot);
     const upd = (r) => { state.data = r.data; state.mbti = r.mbti; render(slot, u, state, opts); };
     const e = $('[data-rs-edit]', slot); if (e) e.addEventListener('click', () => openEditor(u, state, upd));
+    const mn = $('[data-rs-manual]', slot); if (mn) mn.addEventListener('click', () => openManual(u, upd));
     const t = $('[data-rs-test]', slot); if (t) t.addEventListener('click', () => AP.attempt(() => openTest(u, upd), null, t));
   }
 

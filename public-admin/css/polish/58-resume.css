@@ -144,3 +144,8 @@
   .rs-row { grid-template-columns: 1fr 34px; }
   .rs-row .wide { grid-column: 1 / -1; }
 }
+
+.rs-pick { cursor: pointer; } .rs-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.rs-pick span { display: inline-block; font-size: 13px; font-weight: 800; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 11%, transparent); color: var(--brand); border: 1px solid transparent; }
+.rs-pick input:checked + span { background: var(--brand); color: var(--on-brand); }
+.rs-pick input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
