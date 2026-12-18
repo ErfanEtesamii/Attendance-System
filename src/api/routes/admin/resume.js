@@ -147,16 +147,25 @@ router.put('/admin/users/:id/resume', requirePermission('users.write'), (req, re
   save(req, res, id);
 });
 
-router.post('/admin/me/mbti', requirePermission('me.read'), (req, res) => {
+function saveMbti(req, res, targetId) {
   const manual = req.body && typeof req.body.type === 'string' ? req.body.type.trim().toUpperCase() : null;
   if (manual && !mbti.TYPE_TITLES[manual]) return res.status(400).json({ error: 'تیپ MBTI نامعتبر است.' });
   const r = manual ? { type: manual, scores: null } : mbti.score(req.body && req.body.answers);
   if (!r) return res.status(400).json({ error: 'همه‌ی پرسش‌ها باید پاسخ داده شوند.' });
   getDb().prepare(`INSERT INTO employee_resume (user_id, data, mbti_type, mbti_scores, mbti_at, updated_at, updated_by) VALUES (?, '{}', ?, ?, datetime('now'), datetime('now'), ?)
     ON CONFLICT(user_id) DO UPDATE SET mbti_type = excluded.mbti_type, mbti_scores = excluded.mbti_scores, mbti_at = excluded.mbti_at`)
-    .run(req.adminUser.id, r.type, r.scores ? JSON.stringify(r.scores) : null, req.adminUser.id);
-  auditRepository.logEvent({ userId: req.adminUser.id, action: 'employee_mbti_submitted', ipAddress: req.ip, details: { type: r.type } });
-  res.json(view(req.adminUser.id));
+    .run(targetId, r.type, r.scores ? JSON.stringify(r.scores) : null, req.adminUser.id);
+  auditRepository.logEvent({ userId: req.adminUser.id, action: 'employee_mbti_submitted', ipAddress: req.ip, details: { type: r.type, targetUserId: targetId } });
+  res.json(view(targetId));
+}
+
+router.post('/admin/me/mbti', requirePermission('me.read'), (req, res) => saveMbti(req, res, req.adminUser.id));
+
+// ثبت/تغییر MBTI برای کارمندی که مدیر به او دسترسی دارد (مثلاً وقتی حساب مدیر و رکورد کارمند جدا هستند)
+router.post('/admin/users/:id/mbti', requirePermission('users.write'), (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!Number.isInteger(id) || !canAccessUser(req.adminUser, id)) return res.status(403).json({ error: 'دسترسی ندارید.' });
+  saveMbti(req, res, id);
 });
 
 module.exports = router;

@@ -259,12 +259,14 @@
           const answers = questions.map((_, i) => { const c = form.querySelector(`[name="q${i}"]:checked`); return c ? c.value : null; });
           const miss = answers.indexOf(null);
           if (miss >= 0) { AP.toast(`به پرسش ${faD(miss + 1)} پاسخ داده نشده است.`, true); const f = $$('.rs-q', form)[miss]; if (f) f.scrollIntoView({ block: 'center' }); return; }
-          const r = await AP.attempt(() => AP.api('/admin/me/mbti', { method: 'POST', body: { answers } }), 'نتیجه‌ی آزمون ثبت شد.', $('button[type=submit]', form));
+          const r = await AP.attempt(() => AP.api(mbtiUrl(u), { method: 'POST', body: { answers } }), 'نتیجه‌ی آزمون ثبت شد.', $('button[type=submit]', form));
           if (r && r !== true) { m.close(); done(r); }
         });
       },
     });
   }
+
+  const mbtiUrl = (u) => (u.id === AP.state.me.id ? '/admin/me/mbti' : `/admin/users/${u.id}/mbti`);
 
   // ثبت دستی نتیجه‌ی آزمونی که بیرون از پنل انجام شده
   function openManual(u, done) {
@@ -278,7 +280,7 @@
         ev.preventDefault();
         const c = form.querySelector('[name="mt"]:checked');
         if (!c) { AP.toast('یک تیپ انتخاب کنید.', true); return; }
-        const r = await AP.attempt(() => AP.api('/admin/me/mbti', { method: 'POST', body: { type: c.value } }), 'نتیجه ثبت شد.', $('button[type=submit]', form));
+        const r = await AP.attempt(() => AP.api(mbtiUrl(u), { method: 'POST', body: { type: c.value } }), 'نتیجه ثبت شد.', $('button[type=submit]', form));
         if (r && r !== true) { m.close(); done(r); }
       });
     } });
@@ -289,7 +291,7 @@
     const self = u.id === AP.state.me.id;
     const actions = opts.demo ? '' : `<div class="rs-actions">
       ${state.editable ? '<button type="button" class="btn primary small" data-rs-edit>ویرایش رزومه</button>' : ''}
-      ${self ? `<button type="button" class="btn ghost small" data-rs-test>${state.mbti ? 'انجام دوباره‌ی MBTI' : 'آزمون MBTI'}</button><button type="button" class="btn ghost small" data-rs-manual>ثبت نتیجه‌ی MBTI</button>` : ''}</div>`;
+      ${self || state.editable ? `<button type="button" class="btn ghost small" data-rs-test>${state.mbti ? 'انجام دوباره‌ی MBTI' : 'آزمون MBTI'}</button><button type="button" class="btn ghost small" data-rs-manual>ثبت نتیجه‌ی MBTI</button>` : ''}</div>`;
     slot.innerHTML = `<section class="rs">${actions}<div class="rs-body">${sideHtml(u, state.data, state.mbti)}${mainHtml(state.data)}</div></section>`;
     paint(slot);
     const upd = (r) => { state.data = r.data; state.mbti = r.mbti; render(slot, u, state, opts); };
