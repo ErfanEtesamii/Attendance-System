@@ -208,3 +208,15 @@ body { background: radial-gradient(40rem 26rem at 95% -5%, var(--brand-soft), tr
   .p-head, .p-col-h, .p-paid, .ln.tot { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .edit:hover, .edit:focus { background: transparent; box-shadow: none; }
 }
+
+/* فیش اداره‌ی کار روی موبایل: مشخصات دو ستونه، دریافتی/کسورات زیر هم، اعداد نشکنند */
+.slip.labor .ln .v { white-space: nowrap; }
+.slip.labor .ln { gap: 8px; }
+@media (max-width: 640px) {
+  .slip.labor .p-info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .slip.labor .ic { min-width: 0; flex-wrap: wrap; }
+  .p-cols.two { grid-template-columns: minmax(0, 1fr); }
+  .p-cols.two .p-col { border-inline-start: 0; border-top: 1px solid var(--paper-line); }
+  .p-cols.two .p-col:first-child { border-top: 0; }
+  .slip.labor .p-paid { flex-wrap: wrap; }
+}
