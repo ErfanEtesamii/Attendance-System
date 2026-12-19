@@ -1,0 +1,49 @@
+/* پنل دورکاری Mini App (بیرون از شرکت): کارت وضعیت با حلقه، چیپ‌ها، تسک‌های امروز و ثبت‌ها */
+
+#view-remote { display: flex; flex-direction: column; gap: var(--space-3); }
+#view-remote > * { margin: 0; }
+
+/* کارت اصلی: هاله‌ی آبی/فیروزه‌ای و حلقه‌ی پیشرفت */
+.remote-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 18px var(--space-4) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--blue) 22%, var(--border));
+  background:
+    radial-gradient(320px 170px at 50% -30px, color-mix(in srgb, var(--blue) 20%, transparent), transparent 70%),
+    radial-gradient(200px 140px at 100% 100%, color-mix(in srgb, var(--teal, var(--blue)) 14%, transparent), transparent 72%),
+    var(--card-bg);
+}
+.remote-hero .remote-ring { width: min(220px, 62vw); margin: 12px auto 6px; }
+.remote-hero .timer { font-size: clamp(24px, 9cqi, 34px); font-weight: 800; letter-spacing: .5px; }
+.remote-hero .timer.is-text { font-size: clamp(18px, 7cqi, 26px); line-height: 1.4; }
+.remote-hero .today-summary { font-size: var(--fs-xs); color: var(--hint); line-height: 1.7; max-width: 15ch; margin-inline: auto; text-wrap: balance; }
+.remote-hero .status-pill.is-active { box-shadow: 0 6px 16px -10px var(--blue); background: color-mix(in srgb, var(--blue) 14%, transparent); color: var(--blue); }
+
+/* چیپ‌های خلاصه */
+.remote-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 0; }
+.remote-chips:empty { display: none; }
+.remote-chip {
+  padding: 4px 12px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700;
+  background: color-mix(in srgb, var(--blue) 12%, transparent); color: var(--blue);
+}
+.remote-chip.is-soft { background: var(--ov-06); color: var(--hint); font-weight: 600; }
+
+/* عنوان بخش‌ها */
+#view-remote .view-title { margin: var(--space-2) 2px 0; display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-md); }
+#view-remote .view-title::before { content: ""; width: 4px; height: 16px; border-radius: 3px; background: linear-gradient(180deg, var(--blue), var(--teal, var(--blue))); }
+
+/* تسک‌ها: همان کارت‌های «امروزِ من»، فشرده‌تر برای نمای دورکاری */
+.remote-tasks { gap: var(--space-3); min-width: 0; }
+.remote-tasks > .pl-summary { padding: 14px; }
+.remote-tasks .pl-day { min-width: 0; }
+.remote-tasks .pl-myday { display: flex; flex-direction: column; gap: var(--space-3); }
+.remote-tasks .pl-col-off { display: none; }
+.remote-tasks .pl-seg-mobile { display: flex; }
+
+/* ثبت‌های امروز */
+#remote-list .list-item { border-inline-start: 3px solid color-mix(in srgb, var(--blue) 55%, transparent); }
+
+@media (max-width: 380px) {
+  .remote-hero .remote-ring { width: min(200px, 60vw); }
+}

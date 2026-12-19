@@ -381,7 +381,7 @@
     if (name === 'plan') openPlanWizard();
     if (name === 'profile') { loadProfile(); loadDisputeList(); }
     if (name === 'dispute') loadDisputeThread();
-    if (name === 'remote') loadRemoteToday();
+    if (name === 'remote') { loadRemoteToday(); loadMyDay(); }
     if (name === 'remote-history') loadRemoteHistory();
   }
 
@@ -2697,8 +2697,11 @@
     if (el) { el.textContent = text; el.className = 'pl-sheet-live' + (isErr ? ' is-err' : ''); el.setAttribute('role', isErr ? 'alert' : 'status'); }
   }
 
+  // «امروزِ من» هم صفحه‌ی خودش را دارد و هم داخل نمای دورکاری جاسازی می‌شود
+  const myDayBodyEl = () => (state.currentView === 'remote' ? $('#remote-tasks') : $('#myday-body'));
+
   async function loadMyDay() {
-    const body = $('#myday-body');
+    const body = myDayBodyEl();
     if (!body) return;
     if (!PL || !DR) { renderEmpty(body, 'این صفحه در این نسخه در دسترس نیست.'); return; }
     myDay.msg = ''; myDay.err = false; myDay.seg = 'pending'; myDay.lateOpen = false;
@@ -2909,7 +2912,7 @@
   }
 
   function renderMyDay() {
-    const body = $('#myday-body');
+    const body = myDayBodyEl();
     const m = myDay.model;
     if (!body || !m || !PL) return;
     myDay.rendering = true;
@@ -2946,7 +2949,7 @@
     if (!m.fullDayOff && !myDay.model.lateMode) body.appendChild(myDayExtraBox());
 
     // چیپ ساکت «روزهای قبل (N)»؛ نه بنر، نه سؤال
-    if (myDay.backfill.length) {
+    if (myDay.backfill.length && !remoteUi.active) {
       const n = myDay.backfill.length;
       const chip = planEl('button', { type: 'button', class: 'pl-quiet-chip', text: `روزهای قبل (${faN(n)})` });
       if (n > 1) chip.setAttribute('aria-expanded', myDay.lateOpen ? 'true' : 'false');
@@ -3866,6 +3869,8 @@
   const dreportBack = $('#dreport-back');
   if (dreportBack && typeof dreportBack.addEventListener === 'function') dreportBack.addEventListener('click', () => { saveDraft(); leaveReportView(); }); // addEventListener('click', leaveReportView)
 
+  function setRemoteRing(pct) { $('#remote-progress-bar').style.strokeDashoffset = String(100 - Math.max(0, Math.min(100, pct))); }
+
   // ---------- دورکاری (R4، فاز ۱۴) ----------
   // «داخل/خارج شبکه» را فقط سرور از req.ip تعیین می‌کند (GET /network-state)؛ کلاینت هیچ پرچمی نمی‌فرستد و فقط نتیجه را نشان می‌دهد.
   //  • inNetwork یا viaMission (یا هر خطا در گرفتن وضعیت) ⇒ رفتار فعلی بدون هیچ تغییر؛ ماموریت بر دورکاری اولویت دارد.
@@ -4129,6 +4134,19 @@
       $('#remote-summary').textContent = 'مدت دورکاری از لحظه ورود';
     }
 
+    // حلقه‌ی پیشرفت (هدف ۸ ساعت) و چیپ‌های ورود/استراحت
+    const doneMin = sessions.filter((s) => s.status !== 'rejected').reduce((sum, s) => sum + (remoteEffectiveMinutes(s) || 0), 0);
+    const liveMin = open ? Math.max(0, Math.round((Date.now() - new Date(open.start_at).getTime()) / 60000)) : 0;
+    setRemoteRing(((doneMin + liveMin) / 480) * 100);
+    const chips = $('#remote-chips');
+    chips.replaceChildren();
+    if (sessions.length) {
+      const first = sessions.map((s) => s.start_at).filter(Boolean).sort()[0];
+      const brkCount = sessions.reduce((n, s) => n + (s.breaks || []).length, 0);
+      if (first) chips.appendChild(rEl('span', 'remote-chip', `ورود ${fmtClock(first)}`));
+      chips.appendChild(rEl('span', 'remote-chip', brkCount ? `استراحت ${faDigits(brkCount)} بار` : 'بدون استراحت'));
+      chips.appendChild(rEl('span', 'remote-chip is-soft', 'تأییدنشده تا بررسی سرپرست'));
+    }
     renderRemoteActions(open, openBreak);
     const list = $('#remote-list');
     list.removeAttribute('aria-busy');

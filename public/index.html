@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="/css/polish.css" />
 <link rel="stylesheet" href="/css/checkout.css" />
 <link rel="stylesheet" href="/css/plannerlux.css" />
+<link rel="stylesheet" href="/css/remote.css" />
 <script src="/js/telegram-web-app.js"></script>
 <script src="/js/telegramIntegration.js"></script>
 <script src="/js/celebrate.js"></script>
@@ -337,12 +338,25 @@
       <!-- دورکاری (R4، فاز ۱۴): فقط وقتی سرور remoteAllowed بدهد و کاربر دیالوگ را «تأیید» کند باز می‌شود -->
       <section id="view-remote" class="view hidden" aria-labelledby="remote-title">
         <h3 class="view-title" id="remote-title" tabindex="-1">ثبت دورکاری</h3>
-        <div class="card status-card" id="remote-status-card">
+        <div class="card status-card remote-hero" id="remote-status-card">
           <div class="status-pill" id="remote-status-pill"><i class="dot"></i><span id="remote-status-label">در حال بارگذاری…</span></div>
-          <div class="timer" id="remote-timer">--:--:--</div>
-          <div class="today-summary" id="remote-summary"></div>
+          <div class="progress-ring remote-ring" id="remote-progress" aria-hidden="true">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="progress-ring-track" cx="60" cy="60" r="52" pathLength="100"></circle>
+              <circle class="progress-bar" id="remote-progress-bar" cx="60" cy="60" r="52" pathLength="100"></circle>
+            </svg>
+            <div class="progress-ring-content">
+              <div class="timer" id="remote-timer">--:--:--</div>
+              <div class="today-summary" id="remote-summary"></div>
+            </div>
+          </div>
+          <div class="remote-chips" id="remote-chips"></div>
         </div>
         <div class="actions" id="remote-actions"></div>
+
+        <div class="remote-sec-head"><h3 class="view-title" id="remote-tasks-title">تسک‌های امروز</h3></div>
+        <div id="remote-tasks" class="plan-body remote-tasks" aria-labelledby="remote-tasks-title"></div>
+
         <h3 class="view-title" id="remote-list-title">ثبت‌های امروز</h3>
         <div id="remote-list" class="list" role="group" aria-labelledby="remote-list-title"></div>
       </section>
