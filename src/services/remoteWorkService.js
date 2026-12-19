@@ -18,6 +18,7 @@ const { getDb } = require('../db/connection');
 const repo = require('../repositories/remoteWorkRepository');
 const auditRepository = require('../repositories/auditRepository');
 const attendanceRepository = require('../repositories/attendanceRepository');
+const { zonedTimeToUtc } = require('../utils/time');
 const settingsRepository = require('../repositories/settingsRepository');
 
 const fail = (status, code, error) => ({ ok: false, status, code, error });
@@ -54,16 +55,20 @@ function getHistory(userId, { days = 30, now = new Date() } = {}) {
   return { from, to, sessions };
 }
 
-function start(user, { ip = null, now = new Date(), source = 'miniapp' } = {}) {
+const cleanNote = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
+function start(user, { ip = null, now = new Date(), source = 'miniapp', note = null } = {}) {
   const nowIso = now.toISOString();
   try {
-    return getDb().transaction(() => {
+    const res = getDb().transaction(() => {
       if (repo.findOpenSession(user.id)) return ERR.ALREADY_OPEN();
       const workDate = attendanceRepository.currentRecordDate(user.id, now);
-      const session = repo.insertSession({ userId: user.id, workDate, startAt: nowIso, ip, source });
+      const session = repo.insertSession({ userId: user.id, workDate, startAt: nowIso, ip, source, startNote: cleanNote(note, 200) });
       auditRepository.logEvent({ userId: user.id, action: 'remote_work_start', ipAddress: ip, details: { source, sessionId: session.id, workDate } });
       return { ok: true, session: publicSession(session, []) };
     })();
+    if (res.ok) notifyStarted(res.session.id); // بعد از commit؛ فقط پنل سرپرست
+    return res;
   } catch (err) {
     if (isUnique(err)) return ERR.ALREADY_OPEN(); // دو درخواست هم‌زمان: ایندکس یکتای «یک نشست باز» جلوی دومی را می‌گیرد
     throw err;
@@ -77,6 +82,37 @@ function notifySubmitted(sessionId) {
   } catch (err) {
     console.error('[remoteWork] اعلان ثبت دورکاری ناموفق (نادیده گرفته شد):', err && err.message);
   }
+}
+
+// اعلان «شروع دورکاری» فقط برای پنل سرپرست (بدون تلگرام)؛ شکستش جریان اصلی را نمی‌شکند
+function notifyStarted(sessionId) {
+  try { require('./notificationEvents').remoteWorkStarted(sessionId).catch(() => {}); } catch (err) { console.error('[remoteWork] اعلان شروع ناموفق:', err && err.message); }
+}
+
+// «درخواست اصلاح ساعت خروج» (خروج فراموش‌شده/بسته‌شدن خودکار): فقط روی نشستِ بسته‌ی در انتظارِ خود کارمند و حداکثر ۷ روز اخیر؛ ساعت هیچ‌چیز عوض نمی‌شود،
+// سرپرست با «اصلاح ساعت» تصمیم می‌گیرد. time = «HH:MM» به وقت شرکت در همان روز کاری (یا روز بعد اگر قبل از ورود باشد).
+function requestCorrection(user, sessionId, { time, note, now = new Date() } = {}) {
+  const s = repo.findSessionById(Number(sessionId));
+  if (!s || s.user_id !== user.id) return fail(404, 'REMOTE_SESSION_NOT_FOUND', 'این ثبت پیدا نشد.');
+  if (!s.end_at) return fail(400, 'REMOTE_SESSION_OPEN', 'این ثبت هنوز باز است؛ خروج را ثبت کنید.');
+  if (s.status !== 'pending') return fail(409, 'REMOTE_SESSION_REVIEWED', 'این ثبت بررسی شده است؛ برای اصلاح با سرپرست هماهنگ کنید.');
+  const today = require('../utils/serverTime').todayDateString(now);
+  const age = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${s.work_date}T00:00:00Z`)) / 86400000;
+  if (age > 7) return fail(409, 'REMOTE_CORRECTION_TOO_OLD', 'اصلاح فقط برای ۷ روز اخیر ممکن است.');
+  const why = cleanNote(note, 300);
+  if (why.length < 3) return fail(400, 'REMOTE_CORRECTION_NOTE', 'دلیل اصلاح را بنویسید.');
+  const tz = settingsRepository.getAll().timezone;
+  let at;
+  try {
+    at = zonedTimeToUtc(s.work_date, String(time || ''), tz);
+    if (at.getTime() <= Date.parse(s.start_at)) at = new Date(at.getTime() + 86400000);
+  } catch (_) { return fail(400, 'REMOTE_CORRECTION_TIME', 'ساعت خروج را به شکل ۱۸:۳۰ وارد کنید.'); }
+  if (at.getTime() > now.getTime()) return fail(400, 'REMOTE_CORRECTION_TIME', 'ساعت خروج نمی‌تواند در آینده باشد.');
+  if (at.getTime() - Date.parse(s.start_at) > 24 * 3600 * 1000) return fail(400, 'REMOTE_CORRECTION_TIME', 'ساعت خروج بیش از ۲۴ ساعت بعد از ورود است.');
+  const updated = repo.setCorrectionRequest(s.id, at.toISOString(), why, now.toISOString());
+  auditRepository.logEvent({ userId: user.id, action: 'remote_end_correction_requested', details: { sessionId: s.id, requestedEndAt: updated.req_end_at } });
+  try { require('./notificationEvents').remoteCorrectionRequested(s.id).catch(() => {}); } catch (_) { /* نادیده */ }
+  return { ok: true, session: publicSession(updated, repo.listBreaks(s.id)) };
 }
 
 function end(user, { ip = null, now = new Date(), source = 'miniapp', tasks = null } = {}) {
@@ -149,4 +185,4 @@ function autoCloseStale({ now = new Date() } = {}) {
   return closed;
 }
 
-module.exports = { getToday, getHistory, start, end, breakStart, breakEnd, autoCloseStale };
+module.exports = { requestCorrection, notifyStarted, getToday, getHistory, start, end, breakStart, breakEnd, autoCloseStale };

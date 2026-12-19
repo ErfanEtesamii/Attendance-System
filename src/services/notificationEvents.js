@@ -706,6 +706,50 @@ function remoteWorkSubmitted(sessionId, { resubmit = false, previousNote = null,
   });
 }
 
+/** شروع دورکاری ⇒ اعلان «فقط پنل» برای تأییدکننده‌ها (بدون تلگرام تا پیام‌های تکراری نشود؛ پیام تلگرامی بعد از پایان می‌رود). */
+function remoteWorkStarted(sessionId) {
+  return guard('remoteWorkStarted', () => {
+    const s = remoteRepo.findSessionFull(sessionId);
+    if (!s || s.end_at) return [];
+    const employee = usersRepository.findById(s.user_id);
+    if (!employee) return [];
+    const lines = [`👤 ${sanitizeText(employee.full_name, 100)}`, `📅 ${faDate(s.work_date)}`, `🕘 شروع: ${faTime(s.start_at)}`];
+    if (s.start_note) lines.push(`💬 ${sanitizeText(s.start_note, 200)}`);
+    return handlersOf(employee, 'remote_work.review').map((h) => send('remoteWorkStarted', h.id, {
+      type: 'remote_work_started',
+      title: '🏠 شروع دورکاری',
+      body: lines.join('\n'),
+      link: '#/remote',
+      data: { sessionId: s.id, userId: s.user_id, workDate: s.work_date },
+      dedupeKey: `remote_work_started:${s.id}`,
+      telegram: false,
+    }));
+  });
+}
+
+/** درخواست اصلاح ساعت خروج توسط کارمند ⇒ پیام برای تأییدکننده‌ها (پنل + تلگرام). */
+function remoteCorrectionRequested(sessionId) {
+  return guard('remoteCorrectionRequested', () => {
+    const s = remoteRepo.findSessionFull(sessionId);
+    if (!s || !s.req_end_at || s.status !== 'pending') return [];
+    const employee = usersRepository.findById(s.user_id);
+    if (!employee) return [];
+    const lines = [REMOTE_LINE, `👤 ${sanitizeText(employee.full_name, 100)}`, `📅 ${faDate(s.work_date)}`, `🕘 ثبت‌شده: ${remoteRange(s, false)}`,
+      `⏰ خروج درخواستی: ${remoteRange({ ...s, end_at: s.req_end_at }, false)}`, `💬 ${sanitizeText(s.req_note || '', 300)}`, REMOTE_LINE, 'با «اصلاح ساعت» در صف دورکاری تصمیم بگیرید.'];
+    const button = panelLinks.panelWebAppButton({ view: 'remote', text: '🖥 بررسی در صف دورکاری' });
+    return handlersOf(employee, 'remote_work.review').map((h) => send('remoteCorrectionRequested', h.id, {
+      type: 'remote_end_correction',
+      title: '⏰ درخواست اصلاح ساعت خروج دورکاری',
+      body: lines.join('\n'),
+      link: '#/remote',
+      data: { sessionId: s.id, userId: s.user_id, workDate: s.work_date },
+      dedupeKey: `remote_end_correction:${s.id}:${s.req_at}`,
+      telegram: true,
+      telegramButton: button || undefined,
+    }));
+  });
+}
+
 /** تأیید یک نشست دورکاری ⇒ پیام برای کارمند. session = شناسه؛ ردیف از DB خوانده می‌شود (فقط status = approved). */
 function remoteWorkApproved(sessionId, { note = null, actor = null } = {}) {
   return guard('remoteWorkApproved', () => {
@@ -808,4 +852,4 @@ function remoteWorkRejected(session, { note = null, actor = null } = {}) {
   });
 }
 
-module.exports = { remoteWorkSubmitted, remoteWorkApproved, remoteWorkBatchApproved, remoteWorkRejected, urgentTaskAssigned, selfUrgentTaskAdded, urgentTaskReminder, breakOverrun, scheduledBreak, weeklyPlanEditedByManager, checkinPermissionRequested, checkinPermissionDecided, reportCommented, weeklyPlanChanged, leaveRequested, leaveDecided, disputeOpened, disputeResolved, disputeResolvedTelegram, disputeAdminMessage, disputeUserMessage, systemAlert, suspiciousCreated };
+module.exports = { remoteWorkStarted, remoteCorrectionRequested, remoteWorkSubmitted, remoteWorkApproved, remoteWorkBatchApproved, remoteWorkRejected, urgentTaskAssigned, selfUrgentTaskAdded, urgentTaskReminder, breakOverrun, scheduledBreak, weeklyPlanEditedByManager, checkinPermissionRequested, checkinPermissionDecided, reportCommented, weeklyPlanChanged, leaveRequested, leaveDecided, disputeOpened, disputeResolved, disputeResolvedTelegram, disputeAdminMessage, disputeUserMessage, systemAlert, suspiciousCreated };

@@ -47,3 +47,42 @@
 @media (max-width: 380px) {
   .remote-hero .remote-ring { width: min(200px, 60vw); }
 }
+
+/* یادداشت ورود */
+.remote-note-box { display: flex; flex-direction: column; gap: 6px; }
+.remote-note-box.hidden { display: none; }
+.remote-note-box > span { font-size: var(--fs-xs); font-weight: 700; color: var(--hint); }
+.remote-note-box input {
+  width: 100%; min-height: 46px; padding: 0 14px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--field); color: var(--text); font: inherit;
+}
+.remote-note-box input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+
+/* دکمه‌ی اصلاح ساعت خروج در هر ثبت */
+.remote-fix { margin-top: 8px; min-height: 38px; font-size: var(--fs-xs); }
+
+/* فرم گزارش پایان دورکاری */
+.remote-report-dialog { max-width: 460px; max-height: 92dvh; overflow-y: auto; }
+.rr-rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.rr-row { display: grid; grid-template-columns: minmax(0, 1fr) 82px 38px; gap: 6px; align-items: center; }
+.rr-row input {
+  width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--field); color: var(--text); font: inherit;
+}
+.rr-row input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.rr-x { min-height: 38px; border: 0; border-radius: 10px; background: var(--ov-06); color: var(--hint); font: inherit; cursor: pointer; }
+.rr-add { width: 100%; margin-bottom: 8px; }
+.rr-sum { font-size: var(--fs-xs); font-weight: 700; color: var(--blue); margin-bottom: 6px; }
+.rr-sum.is-over { color: var(--orange); }
+.rr-msg { min-height: 1.4em; font-size: var(--fs-xs); color: var(--red, #ef4444); margin-bottom: 8px; line-height: 1.8; }
+
+/* کارت جمع تاریخچه */
+.remote-summary { padding: 14px; background: radial-gradient(240px 110px at 50% -20px, color-mix(in srgb, var(--blue) 14%, transparent), transparent 70%), var(--card-bg); }
+.remote-summary-title { font-weight: 800; margin-bottom: 10px; }
+.remote-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.remote-sum-cell { display: flex; flex-direction: column; gap: 2px; align-items: center; padding: 10px 4px; border-radius: 14px; background: var(--ov-06); text-align: center; }
+.remote-sum-cell b { font-size: var(--fs-sm); font-weight: 800; }
+.remote-sum-cell span { font-size: var(--fs-xs); color: var(--hint); }
+.remote-sum-cell.is-approved b { color: var(--green); }
+.remote-sum-cell.is-pending b { color: var(--orange); }
+.remote-sum-cell.is-rejected b { color: var(--red, #ef4444); }

@@ -530,7 +530,11 @@ router.get('/miniapp/remote/history', (req, res) => {
   res.json(remoteWorkService.getHistory(req.miniAppUser.id, { days: req.query.days }));
 });
 router.post('/miniapp/remote/start', (req, res) => {
-  sendRemote(res, remoteWorkService.start(req.miniAppUser, { ip: req.ip }), 201, (r) => r.session);
+  sendRemote(res, remoteWorkService.start(req.miniAppUser, { ip: req.ip, note: req.body && req.body.note }), 201, (r) => r.session);
+});
+router.post('/miniapp/remote/correction', (req, res) => {
+  const b = req.body || {};
+  sendRemote(res, remoteWorkService.requestCorrection(req.miniAppUser, b.sessionId, { time: b.time, note: b.note }), 200, (r) => r.session);
 });
 router.post('/miniapp/remote/end', (req, res) => {
   // با تنظیم remoteEndTasksRequired: پایان فقط با گزارش تسک‌ها (body.tasks = [{title, minutes}]) ثبت می‌شود؛ فرم آن در بات است

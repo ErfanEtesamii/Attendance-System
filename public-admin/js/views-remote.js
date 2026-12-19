@@ -64,7 +64,10 @@
     const tasks = it.tasks && it.tasks.length
       ? `<details class="rw-tasks"><summary>📋 ${fmt.num(it.tasks.length)} تسک · ${esc(fmt.min(it.tasksMinutes))}</summary><ol>${it.tasks.map((t) => `<li>${esc(t.title)} <b>${esc(fmt.min(t.minutes))}</b></li>`).join('')}</ol></details>`
       : (it.autoClosed ? '' : '<div class="muted">بدون گزارش تسک</div>');
-    return `<tr><td>${name}</td><td>${esc(fmt.date(it.workDate))}</td><td dir="auto">${timeRange(it)}</td>
+    const startNote = it.startNote ? `<div class="muted">📝 ${esc(it.startNote)}</div>` : '';
+    const req = it.requestedEndAt && it.status === 'pending'
+      ? `<div class="rw-req">⏰ درخواست کارمند: خروج ${esc(fmt.clock(it.requestedEndAt))}<div class="muted">${esc(it.requestedNote || '')}</div></div>` : '';
+    return `<tr><td>${name}</td><td>${esc(fmt.date(it.workDate))}</td><td dir="auto">${timeRange(it)}${startNote}${req}</td>
       <td>${esc(worked)}<div class="muted">${esc(brk)}</div>${tasks}</td><td>${badges(it)}${note}</td><td class="row-actions">${actions(it)}</td></tr>`;
   }
 

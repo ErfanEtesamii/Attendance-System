@@ -162,6 +162,9 @@ function toQueueItem(row, breaks, employee, actor, tasks = []) {
     isOpen: !row.end_at,
     status: row.status,
     autoClosed: !!row.auto_closed, // «بسته‌شده توسط سیستم» — برای دقت بیشتر سرپرست
+    startNote: row.start_note || null, // توضیح کارمند هنگام ورود
+    requestedEndAt: row.req_end_at || null, // درخواست اصلاح ساعت خروج (فقط پیشنهاد)
+    requestedNote: row.req_note || null,
     breaks: breaks.map((b) => ({ id: b.id, startAt: b.start_at, endAt: b.end_at })),
     breakMinutes,
     workedMinutes,

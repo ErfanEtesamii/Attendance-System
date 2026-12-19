@@ -266,3 +266,4 @@
 .aa-form input[name="body"] { flex: 2 1 240px; }
 .aa-row-end { display: inline-flex; align-items: center; gap: var(--space-2); }
 .aa-demo { font-size: var(--fs-xs); font-weight: 800; color: var(--brand); background: var(--brand-soft); padding: 1px 9px; border-radius: 999px; }
+.rw-req { margin-top: 6px; padding: 6px 10px; border-radius: 10px; font-size: var(--fs-xs); font-weight: 700; color: var(--orange, #d97706); background: color-mix(in srgb, var(--orange, #d97706) 12%, transparent); }

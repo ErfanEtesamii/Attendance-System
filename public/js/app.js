@@ -3869,6 +3869,69 @@
   const dreportBack = $('#dreport-back');
   if (dreportBack && typeof dreportBack.addEventListener === 'function') dreportBack.addEventListener('click', () => { saveDraft(); leaveReportView(); }); // addEventListener('click', leaveReportView)
 
+  // ---- فرم‌های دورکاری (خارج از بلوک اصلی: ساخت DOM با فیلدهای پویا) ----
+  const asciiDigits = (v) => String(v == null ? '' : v).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  // «۱۸:۳۰» / «1830» / «18.30» ⇒ «18:30»؛ نامعتبر ⇒ ''
+  function normClock(v) {
+    const m = /^(\d{1,2})\s*[:٫.]?\s*(\d{2})$/.exec(asciiDigits(v).trim());
+    if (!m) return '';
+    const h = Number(m[1]); const mi = Number(m[2]);
+    return h > 23 || mi > 59 ? '' : `${String(h).padStart(2, '0')}:${m[2]}`;
+  }
+
+  // گزارش تسک‌های پایان دورکاری: ردیف‌های «عنوان + مدت» ⇒ Promise<[{title, minutes}] | null>
+  function remoteTasksSheet({ netMin, prefill = [], note = '' }) {
+    return new Promise((resolve) => {
+      const backdrop = rEl('div', 'remote-backdrop');
+      const box = rEl('div', 'remote-dialog remote-report-dialog');
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+      box.appendChild(rEl('h2', 'remote-dialog-title', 'گزارش پایان دورکاری'));
+      box.appendChild(rEl('p', 'remote-dialog-text', `ساعت خالص دورکاری شما ${fmtDuration(netMin)} است. کارهایی را که انجام داده‌اید با مدت هرکدام بنویسید.`));
+      const rows = rEl('div', 'rr-rows');
+      const sum = rEl('div', 'rr-sum');
+      const msg = rEl('div', 'rr-msg', note); msg.setAttribute('role', 'alert');
+      const parseMin = (v) => {
+        const t = asciiDigits(v).trim();
+        let m = /^(\d{1,2}):([0-5]\d)$/.exec(t); if (m) return Number(m[1]) * 60 + Number(m[2]);
+        m = /^(\d+)$/.exec(t); return m ? Number(m[1]) : 0;
+      };
+      const refresh = () => {
+        const total = [...rows.querySelectorAll('.rr-min')].reduce((n, el) => n + parseMin(el.value), 0);
+        sum.textContent = `جمع مدت‌ها: ${fmtDuration(total)} از ${fmtDuration(netMin)}`;
+        sum.classList.toggle('is-over', total > netMin + 10);
+      };
+      const addRow = (title = '', minutes = '') => {
+        if (rows.children.length >= 20) return;
+        const row = rEl('div', 'rr-row');
+        const t = document.createElement('input'); t.type = 'text'; t.className = 'rr-title'; t.maxLength = 120; t.placeholder = 'عنوان کار'; t.value = title; t.setAttribute('aria-label', 'عنوان کار');
+        const m = document.createElement('input'); m.type = 'text'; m.className = 'rr-min'; m.setAttribute('inputmode', 'numeric'); m.placeholder = 'دقیقه'; m.value = minutes; m.dir = 'ltr'; m.setAttribute('aria-label', 'مدت (دقیقه یا ۱:۳۰)');
+        m.addEventListener('input', refresh);
+        const x = rEl('button', 'rr-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'حذف ردیف');
+        x.addEventListener('click', () => { if (rows.children.length > 1) { row.remove(); refresh(); } else { t.value = ''; m.value = ''; refresh(); } });
+        row.append(t, m, x); rows.appendChild(row);
+      };
+      (prefill.length ? prefill : ['']).slice(0, 20).forEach((p) => addRow(typeof p === 'string' ? p : p.title, typeof p === 'string' ? '' : (p.minutes || '')));
+      const add = rEl('button', 'btn ghost rr-add', '＋ افزودن کار'); add.type = 'button'; add.addEventListener('click', () => { addRow(); const last = rows.lastChild; if (last) last.firstChild.focus(); });
+      const actions = rEl('div', 'remote-dialog-actions');
+      const finish = (answer) => { document.removeEventListener('keydown', onKey); if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); resolve(answer); };
+      const yes = rEl('button', 'btn primary', 'ثبت خروج دورکاری'); yes.type = 'button';
+      yes.addEventListener('click', () => {
+        const tasks = [...rows.children].map((r) => ({ title: r.querySelector('.rr-title').value.trim(), minutes: asciiDigits(r.querySelector('.rr-min').value).trim() })).filter((t) => t.title || t.minutes);
+        if (!tasks.length) { msg.textContent = 'دست‌کم یک کار را بنویسید.'; return; }
+        const bad = tasks.find((t) => !t.title || !parseMin(t.minutes));
+        if (bad) { msg.textContent = !bad.title ? 'عنوان هر کار را بنویسید.' : `مدت «${bad.title}» را به دقیقه یا مثل ۱:۳۰ بنویسید.`; return; }
+        finish(tasks);
+      });
+      const no = rEl('button', 'btn secondary', 'انصراف'); no.type = 'button'; no.addEventListener('click', () => finish(null));
+      const onKey = (event) => { if (event.key === 'Escape') finish(null); }; document.addEventListener('keydown', onKey);
+      actions.append(no, yes);
+      box.append(rows, add, sum, msg, actions); backdrop.appendChild(box);
+      backdrop.addEventListener('click', (event) => { if (event.target === backdrop) finish(null); });
+      document.body.appendChild(backdrop); refresh();
+      const first = rows.querySelector('input'); if (first) first.focus();
+    });
+  }
+
   function setRemoteRing(pct) { $('#remote-progress-bar').style.strokeDashoffset = String(100 - Math.max(0, Math.min(100, pct))); }
 
   // ---------- دورکاری (R4، فاز ۱۴) ----------
@@ -4039,15 +4102,83 @@
   }
 
   // سه عمل: ثبت ورود، ثبت استراحت (شروع/پایان)، ثبت خروج؛ مثل نمای عادی با استراحت باز فقط «پایان استراحت» دیده می‌شود
+  // خروج دورکاری با گزارش تسک‌ها (سرور وقتی remoteEndTasksRequired روشن است بدون گزارش نمی‌پذیرد)
+  function remoteNetMinutes() {
+    const open = remoteUi.today && remoteUi.today.openSession;
+    if (!open) return 0;
+    const now = Date.now();
+    const gross = Math.max(0, (now - Date.parse(open.start_at)) / 60000);
+    const brk = (open.breaks || []).reduce((n, b) => n + Math.max(0, ((b.end_at ? Date.parse(b.end_at) : now) - Date.parse(b.start_at)) / 60000), 0);
+    return Math.max(1, Math.round(gross - Math.min(brk, gross)));
+  }
+
+  async function remoteEndFlow() {
+    if (remoteUi.busy) return;
+    const done = (myDay.model && myDay.model.done ? myDay.model.done : []).map((t) => t.title).filter(Boolean);
+    let prefill = done.length ? done : [];
+    let note = '';
+    for (;;) {
+      const tasks = await remoteTasksSheet({ netMin: remoteNetMinutes(), prefill, note });
+      if (!tasks) return;
+      prefill = tasks; // اگر سرور رد کرد، همان‌ها برای اصلاح دوباره نشان داده می‌شود
+      remoteUi.busy = true;
+      $all('#remote-actions button').forEach((b) => { b.disabled = true; });
+      try {
+        await api('/remote/end', { method: 'POST', body: { tasks } });
+        showToast('خروج دورکاری ثبت شد؛ پس از بررسی سرپرست لحاظ می‌شود.');
+        break;
+      } catch (err) {
+        if (isRemoteRefused(err)) { remoteUi.busy = false; await leaveRemoteMode(err.message); return; }
+        const code = err && err.data && err.data.code;
+        if (code === 'REMOTE_NOT_STARTED') { showToast(err.message, true); break; }
+        note = err.message; // خطای اعتبارسنجی ⇒ فرم با پیام دوباره باز می‌شود
+      } finally {
+        remoteUi.busy = false;
+        $all('#remote-actions button').forEach((b) => { b.disabled = false; });
+      }
+    }
+    await loadRemoteToday();
+    loadMyDay();
+  }
+
+  // درخواست اصلاح ساعت خروج (فقط درخواست؛ سرپرست تصمیم می‌گیرد)
+  async function remoteCorrection(s) {
+    const cur = s.req_end_at || s.end_at;
+    const r = await formSheet({
+      title: 'اصلاح ساعت خروج',
+      message: 'ساعت خروج واقعی و دلیل را بنویسید. این فقط یک درخواست است و سرپرست درباره‌ی آن تصمیم می‌گیرد.',
+      fields: [{ name: 'time', label: 'ساعت خروج (مثلاً ۱۸:۳۰)', value: normClock(fmtClock(cur)), ltr: true, inputmode: 'numeric' }, { name: 'note', label: 'دلیل' }],
+      confirmLabel: 'ارسال درخواست',
+    });
+    if (!r) return;
+    const time = normClock(r.time);
+    if (!time) { showToast('ساعت را به شکل ۱۸:۳۰ بنویسید.', true); return; }
+    try {
+      await api('/remote/correction', { method: 'POST', body: { sessionId: s.id, time, note: r.note } });
+      showToast('درخواست اصلاح برای سرپرست ارسال شد.');
+    } catch (err) {
+      if (isRemoteRefused(err)) { await leaveRemoteMode(err.message); return; }
+      showToast(err.message, true);
+    }
+    if (state.currentView === 'remote') await loadRemoteToday(); else await loadRemoteHistory();
+  }
+
   function renderRemoteActions(open, openBreak) {
     const box = $('#remote-actions');
     box.innerHTML = '';
     box.className = 'actions';
+    const noteBox = $('#remote-note-box');
+    if (noteBox) noteBox.classList.toggle('hidden', !!open);
     if (!open) {
       box.classList.add('single');
       remoteTile(box, {
         title: 'ثبت ورود دورکاری', sub: 'شروع ساعت دورکاری (تأییدنشده)', color: 'green', icon: 'in', wide: true,
-        handler: () => remoteAction('/remote/start', 'ورود دورکاری ثبت شد؛ پس از بررسی سرپرست لحاظ می‌شود.'),
+        handler: async () => {
+          const noteEl = $('#remote-start-note');
+          const note = noteEl ? noteEl.value.trim() : '';
+          await remoteAction('/remote/start', 'ورود دورکاری ثبت شد؛ پس از بررسی سرپرست لحاظ می‌شود.', note ? { note } : {});
+          if (noteEl) noteEl.value = '';
+        },
       });
       return;
     }
@@ -4065,8 +4196,25 @@
     });
     remoteTile(box, {
       title: 'ثبت خروج دورکاری', sub: 'پایان ساعت دورکاری', color: 'red', icon: 'out',
-      handler: () => remoteAction('/remote/end', 'خروج دورکاری ثبت شد؛ پس از بررسی سرپرست لحاظ می‌شود.'),
+      handler: () => remoteEndFlow(),
     });
+  }
+
+  // کارت جمع تاریخچه: مجموع ساعت دورکاری به تفکیک وضعیت (بدون ثبت‌های باز)
+  function remoteSummaryCard(items) {
+    const sums = { approved: 0, pending: 0, rejected: 0 };
+    items.forEach((s) => { const m = remoteEffectiveMinutes(s); if (m != null && sums[s.status] != null) sums[s.status] += m; });
+    const card = rEl('div', 'card remote-summary');
+    card.appendChild(rEl('div', 'remote-summary-title', 'جمع ۳۰ روز اخیر'));
+    const grid = rEl('div', 'remote-summary-grid');
+    [['approved', 'تأییدشده'], ['pending', 'در انتظار'], ['rejected', 'ردشده']].forEach(([k, label]) => {
+      const cell = rEl('div', `remote-sum-cell is-${k}`);
+      cell.appendChild(rEl('b', null, fmtDuration(Math.round(sums[k]))));
+      cell.appendChild(rEl('span', null, label));
+      grid.appendChild(cell);
+    });
+    card.appendChild(grid);
+    return card;
   }
 
   // یک ثبت دورکاری با نشان وضعیت؛ withDate در تاریخچه (تاریخ روز کاری بالای ردیف)
@@ -4097,6 +4245,13 @@
       el.appendChild(rEl('div', 'remote-note', `ساعت لحاظ‌شده: ${fmtClock(s.approved_start_at)} — ${fmtClock(s.approved_end_at)}`));
     }
     if (s.status === 'rejected' && s.review_note) el.appendChild(rEl('div', 'remote-note', `دلیل رد: ${s.review_note}`));
+    if (s.start_note) el.appendChild(rEl('div', 'remote-note', `📝 ${s.start_note}`));
+    if (s.status === 'pending' && s.end_at) {
+      if (s.req_end_at) el.appendChild(rEl('div', 'remote-note', `⏰ درخواست اصلاح خروج (${fmtClock(s.req_end_at)}) برای سرپرست ارسال شده است.`));
+      const fix = rEl('button', 'btn ghost small remote-fix', s.req_end_at ? 'ویرایش درخواست' : 'اصلاح ساعت خروج'); fix.type = 'button';
+      fix.addEventListener('click', () => remoteCorrection(s));
+      el.appendChild(fix);
+    }
     return el;
   }
 
@@ -4179,6 +4334,7 @@
       if (!items.length) { renderEmpty(list, 'ثبت دورکاری‌ای در ۳۰ روز اخیر نیست.'); return; }
       list.removeAttribute('aria-busy');
       list.innerHTML = '';
+      list.appendChild(remoteSummaryCard(items));
       items.forEach((s) => list.appendChild(remoteSessionItem(s, true)));
     } catch (err) {
       if (isRemoteRefused(err)) { await leaveRemoteMode(err.message); return; }
@@ -4187,12 +4343,12 @@
   }
 
   // خطای وضعیتی (ورود تکراری، خروج بی‌ورود و …) هم بعد از پیام، نما را با سرور هم‌گام می‌کند
-  async function remoteAction(path, okMsg) {
+  async function remoteAction(path, okMsg, body = {}) {
     if (remoteUi.busy) return;
     remoteUi.busy = true;
     $all('#remote-actions button').forEach((b) => { b.disabled = true; });
     try {
-      await api(path, { method: 'POST', body: {} });
+      await api(path, { method: 'POST', body });
       showToast(okMsg);
     } catch (err) {
       if (isRemoteRefused(err)) { remoteUi.busy = false; await leaveRemoteMode(err.message); return; }

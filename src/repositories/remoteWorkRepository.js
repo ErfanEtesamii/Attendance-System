@@ -3,7 +3,7 @@
 const { getDb } = require('../db/connection');
 
 // ستون‌هایی که به کارمند نشان داده می‌شوند (بدون ip_address / reviewed_by)
-const SESSION_COLS = 'id, user_id, work_date, start_at, end_at, status, source, auto_closed, reviewed_at, review_note, approved_start_at, approved_end_at';
+const SESSION_COLS = 'id, user_id, work_date, start_at, end_at, status, source, auto_closed, reviewed_at, review_note, approved_start_at, approved_end_at, start_note, req_end_at, req_note, req_at';
 
 function findOpenSession(userId) {
   return getDb().prepare(`SELECT ${SESSION_COLS} FROM remote_work_sessions WHERE user_id = ? AND end_at IS NULL`).get(userId) || null;
@@ -27,11 +27,17 @@ function listForUserRange(userId, from, to) {
     .all(userId, from, to);
 }
 
-function insertSession({ userId, workDate, startAt, ip, source = 'miniapp' }) {
+function insertSession({ userId, workDate, startAt, ip, source = 'miniapp', startNote = null }) {
   const r = getDb()
-    .prepare('INSERT INTO remote_work_sessions (user_id, work_date, start_at, ip_address, source) VALUES (?, ?, ?, ?, ?)')
-    .run(userId, workDate, startAt, ip || null, source);
+    .prepare('INSERT INTO remote_work_sessions (user_id, work_date, start_at, ip_address, source, start_note) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(userId, workDate, startAt, ip || null, source, startNote || null);
   return findSessionById(r.lastInsertRowid);
+}
+
+// درخواست اصلاح ساعت خروج (فقط ثبت؛ ساعت‌ها را عوض نمی‌کند)
+function setCorrectionRequest(id, endAt, note, nowIso) {
+  getDb().prepare('UPDATE remote_work_sessions SET req_end_at = ?, req_note = ?, req_at = ? WHERE id = ?').run(endAt, note, nowIso, id);
+  return findSessionById(id);
 }
 
 // ثبت دستی ادمین: نشست «بسته» با ساعت پایان از همان ابتدا (ورود و خروج با هم)؛ نشست باز نمی‌سازد، پس به ایندکس «یک نشست باز» برخورد نمی‌کند.
@@ -74,7 +80,7 @@ function closeBreak(id, endAt) {
 // ستون‌های صف (بدون ip_address). هم‌پوشانی با حضور حضوری: رکورد رسمیِ «حضوری» (via_remote = 0 و دارای ورود) در همان روز کاری؛
 // رکوردهای ساخته‌شده از دورکاری (via_remote = 1) و ردیف‌های بدون ورود (مرخصی/تعطیل) هم‌پوشانی حساب نمی‌شوند.
 // UNIQUE(user_id, record_date) روی attendance_records تضمین می‌کند JOIN ردیف تکراری نمی‌سازد.
-const QUEUE_COLS = 's.id, s.user_id, s.work_date, s.start_at, s.end_at, s.status, s.source, s.auto_closed, s.reviewed_by, s.reviewed_at, s.review_note, s.approved_start_at, s.approved_end_at, s.attendance_record_id';
+const QUEUE_COLS = 's.id, s.user_id, s.work_date, s.start_at, s.end_at, s.status, s.source, s.auto_closed, s.reviewed_by, s.reviewed_at, s.review_note, s.approved_start_at, s.approved_end_at, s.attendance_record_id, s.start_note, s.req_end_at, s.req_note, s.req_at';
 
 /**
  * @param {{userIds?: number[]|null, status?: string|null, from?: string|null, to?: string|null, userId?: number|null, limit?: number, offset?: number}} f
@@ -123,7 +129,7 @@ function listBreaksForSessions(sessionIds) {
 
 // ---------- R5-۴: تأیید (نوشتن؛ فقط SQL — قواعد، تراکنش و audit در remoteWorkAdminService) ----------
 // ستون‌های کامل یک نشست برای تصمیم (شامل ip_address که فقط به سرپرست/ادمین می‌رسد و در رکورد رسمی به‌عنوان IP ورود/خروج می‌نشیند)
-const FULL_COLS = 'id, user_id, work_date, start_at, end_at, status, source, ip_address, auto_closed, reviewed_by, reviewed_at, review_note, approved_start_at, approved_end_at, attendance_record_id, onsite_in_at, onsite_out_at';
+const FULL_COLS = 'id, user_id, work_date, start_at, end_at, status, source, ip_address, auto_closed, reviewed_by, reviewed_at, review_note, approved_start_at, approved_end_at, attendance_record_id, onsite_in_at, onsite_out_at, start_note, req_end_at, req_note, req_at';
 
 function findSessionFull(id) {
   return getDb().prepare(`SELECT ${FULL_COLS} FROM remote_work_sessions WHERE id = ?`).get(id) || null;
@@ -300,7 +306,8 @@ function setSessionTaskPlanTask(id, planTaskId) {
   getDb().prepare('UPDATE remote_session_tasks SET plan_task_id = ? WHERE id = ?').run(planTaskId, id);
 }
 
-module.exports = { listRejectedForUser, trimSessionEnd, deleteSessionTasks, markResubmitted, insertSessionTasks, listSessionTasks, listTasksForSessions, setSessionTaskPlanTask,
+module.exports = {
+  setCorrectionRequest, listRejectedForUser, trimSessionEnd, deleteSessionTasks, markResubmitted, insertSessionTasks, listSessionTasks, listTasksForSessions, setSessionTaskPlanTask,
   listQueue, listBreaksForSessions,
   findSessionFull, listInRangeForRecords, listApprovedForDay, listApprovedInRange, listClosedInRange, findOfficialRecord, insertRemoteRecord, updateRemoteRecord, adoptPlaceholder, replaceRemoteBreaks, markApproved, markRejected, updateApprovedTimes, setOnsiteSpan, syncRecordSegments, updateRecordTimes, insertRemoteBreaks, pendingClosedByUser,
   findOpenSession, findSessionById, listForUserDate, listForUserRange, insertSession, insertClosedSession, closeSession, listStaleOpenSessions,
