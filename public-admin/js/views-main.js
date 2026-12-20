@@ -678,7 +678,7 @@
       });
 
       const tabs = [['attendance', 'تردد'], ...((d.remoteDays || []).length ? [['remote', 'دورکاری']] : []), ['leave', 'مرخصی و مأموریت'], ['disputes', 'اعتراض‌ها'], ['info', AP.can('users.write') ? 'اطلاعات و ویرایش' : 'رزومه']];
-      if (AP.scheduleTab && AP.can('schedule.read')) tabs.push(['schedule', 'برنامه‌ی روزبه‌روز']); // B2
+      if (AP.scheduleTab && AP.can('schedule.read') && !(u.id === AP.state.me.id && AP.state.me.role === 'manager')) tabs.push(['schedule', 'برنامه‌ی روزبه‌روز']); // B2
       if (d.team.length) tabs.push(['team', 'اعضای تیم']);
       if (AP.can('audit.read')) tabs.push(['activity', 'سوابق و رویدادها']);
       if (!tabs.some((t) => t[0] === profileUi.tab)) profileUi.tab = 'attendance';

@@ -433,7 +433,7 @@ router.delete('/admin/users/:id', requirePermission('users.write'), (req, res) =
 router.get('/admin/users/:id/details', requirePermission('users.details.read'), (req, res) => {
   const user = usersRepository.findById(parseInt(req.params.id, 10));
   if (!user) return res.status(404).json({ error: 'کارمند یافت نشد.' });
-  if (!canAccessUser(req.adminUser, user.id)) {
+  if (user.id !== req.adminUser.id && !canAccessUser(req.adminUser, user.id)) {
     return res.status(403).json({ error: 'به این کارمند دسترسی ندارید.' });
   }
   const { from, to } = parseRange(req.query, 30);

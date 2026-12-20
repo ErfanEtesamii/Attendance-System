@@ -569,7 +569,7 @@
     const token = ++routeToken;
 
     // وضعیت فعال ناوبری
-    const navKey = id === 'profile' && (AP.selfOnly() || (AP.isOwnerMe() && String(param) === String(AP.state.me.id))) ? 'profile' : (def.navId || id);
+    const navKey = id === 'profile' && (AP.selfOnly() || String(param) === String(AP.state.me.id)) ? 'profile' : (def.navId || id);
     AP.setActiveNav(navKey);
     closeSidebar();
 
@@ -673,7 +673,7 @@
     const items = AP.nav.filter((n) => AP.viewAllowed(AP.views[n.id]));
     if (AP.selfOnly() && AP.viewAllowed(AP.views.profile)) {
       items.unshift({ id: 'profile', icon: 'employees', label: 'پروفایل من', group: 'پنل من', param: AP.state.me.id });
-    } else if (AP.isOwnerMe() && AP.viewAllowed(AP.views.profile)) {
+    } else if (AP.state.me && AP.viewAllowed(AP.views.profile)) {
       // مالک در فهرست کارمندان نیست؛ «پروفایل من» فقط برای خودِ مالک در گروه «پنل من» (بقیه‌ی نقش‌ها ندارند)
       items.push({ id: 'profile', icon: 'employees', label: 'پروفایل من', group: 'پنل من', param: AP.state.me.id });
     }
