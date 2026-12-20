@@ -232,10 +232,12 @@
     </details>`;
   }
 
+  function boardCtx(r) {
+    const isSelf = !!(AP.state.me && r.user.id === AP.state.me.id);
+    return { admin: true, isSelf, editReport: !isSelf && AP.can('tasks.edit_report') };
+  }
   function weekGrid(r) {
-    const isSelf = AP.state.me && r.user.id === AP.state.me.id;
-    const canEdit = !isSelf && AP.can('tasks.edit_report');
-    return `<div class="week-grid">${r.days.map((d) => dayCard(d, isSelf, canEdit ? { editReport: true, date: d.date } : undefined)).join('')}</div>`;
+    return `<div id="wk-board">${boardHtml(r.days, boardCtx(r))}</div>`;
   }
 
   function kpiGlanceGroup(r) {
@@ -258,8 +260,131 @@
     return `<div class="card">${completionBar(r.summary.tasks)}</div>`;
   }
 
+
+  // ───────── تابلوی «روزهای هفته» (مشترک بین «وضعیت من» و «برنامه‌ی هفتگیِ پروفایل کارمند») ─────────
+  // ۷ کارت (۴ بالا + ۳ پایین) با سه دکمه‌ی فیلتر: روتین / روزانه / فوری (چندانتخابی؛ پیش‌فرض فقط «روزانه»).
+  // ترتیبِ نمایش همیشه روتین ← روزانه ← فوری است. دورکاری و تسک واجب (سیستمی) زیرمجموعه‌ی «روزانه» حساب می‌شوند.
+  // ctx: { selfUrgent } برای «وضعیت من» (فقط‌خواندنی + ⚡ تسک فوریِ خود کاربر)؛ { admin: true, isSelf, editReport } برای نمای مدیریتی.
+  const BOARD_CATS = [
+    { key: 'routine', icon: '🔁', label: 'روتین' },
+    { key: 'daily', icon: '📌', label: 'روزانه' },
+    { key: 'urgent', icon: '⚡', label: 'فوری' },
+  ];
+  const boardOn = new Set(['daily']);
+  const catOf = (t) => { const k = taskKind(t); return k === 'routine' ? 'routine' : (k === 'urgent' ? 'urgent' : 'daily'); };
+  // true اگر تغییری اعمال شد (حداقل یک دکمه همیشه روشن می‌ماند)
+  function toggleBoardCat(k) {
+    if (boardOn.has(k)) { if (boardOn.size === 1) return false; boardOn.delete(k); } else boardOn.add(k);
+    return true;
+  }
+
+  // وضعیتِ تسک با ایموجی: ✅ انجام شد، ❌ انجام نشد؛ ناقص 🟡؛ هنوز بی‌پاسخِ امروز/آینده ⏳ (روزِ گذشته‌ی بی‌پاسخ = ❌)
+  function boardMark(t, d) {
+    const past = !d.isToday && !d.isFuture;
+    if (t.status === 'done') return ['✅', 'is-done', 'انجام شد'];
+    if (t.status === 'partial') return ['🟡', 'is-partial', 'ناقص'];
+    if (t.status === 'not_done') return ['❌', 'is-not-done', 'انجام نشد'];
+    return past ? ['❌', 'is-not-done', 'بدون پاسخ'] : ['⏳', 'is-pending', 'در انتظار'];
+  }
+
+  function boardTask(t, d, ctx) {
+    const [emo, cls, label] = boardMark(t, d);
+    const reason = t.reasonText || (t.reasonCode ? (REASONS[t.reasonCode] || t.reasonCode) : '');
+    const sub = [];
+    if (t.isUrgent && t.selfAssigned && t.scheduledStartTime && t.urgentDeadlineTime) sub.push(`زمان: ${esc(t.scheduledStartTime)} تا ${esc(t.urgentDeadlineTime)}`);
+    if (t.isUrgent && !t.selfAssigned && t.assignedBy) sub.push(`از طرف ${esc(t.assignedBy)}${t.urgentDeadlineTime ? ` · مهلت ${esc(t.urgentDeadlineTime)}` : ''}`);
+    if (t.rescheduleTo) sub.push(`↪ منتقل به ${esc(fmt.date(t.rescheduleTo))}`);
+    if (t.source === 'rescheduled' && !t.rescheduleTo) sub.push('↪ منتقل‌شده به این روز');
+    if (t.dropped) sub.push('کنارگذاشته‌شده');
+    if (t.answeredLate) sub.push('پاسخ دیرهنگام');
+    const rv = t.isSystem && t.systemKey === REVIEW_KEY ? t.review || null : null;
+    if (rv) sub.push(esc(reviewProgressText(rv)));
+    const timed = !!(t.startTime && t.endTime);
+    const time = t.status === 'done' && timed ? `<span class="msb-time" title="ساعت انجام">🕒 <bdi dir="ltr">${esc(t.startTime)}–${esc(t.endTime)}</bdi></span>` : '';
+    const canEdit = !!(ctx.editReport && t.status === 'done' && t.taskId);
+    const edit = canEdit ? `<button type="button" class="msb-mini${timed ? '' : ' is-add'}" data-act="edit-report" aria-label="${timed ? 'ویرایش ساعت و توضیح انجام' : 'افزودن ساعت انجام'}" data-task="${esc(t.taskId)}" data-date="${esc(d.date)}" data-title="${esc(t.title)}" data-start="${esc(t.startTime || '')}" data-end="${esc(t.endTime || '')}" data-note="${esc(t.note || '')}">${timed ? '✎ ویرایش' : '＋ ساعت'}</button>` : '';
+    const open = rv && !rv.notYet && ctx.isSelf && AP.can('taskreports.read') ? `<button type="button" class="msb-mini" data-act="open-reviews" data-date="${esc(rv.reviewDate)}">مشاهده‌ی گزارش‌ها</button>` : '';
+    const own = ctx.selfUrgent && t.isUrgent && t.selfAssigned && t.status === 'no_answer' && t.taskId
+      ? `<button type="button" class="msb-mini" data-act="su-edit" data-task="${esc(t.taskId)}">ویرایش</button><button type="button" class="msb-mini is-del" data-act="su-del" data-task="${esc(t.taskId)}">حذف</button>` : '';
+    const acts = `${edit}${open}${own}`;
+    return `<li class="msb-task ${cls}${t.isUrgent ? ' is-urgent' : ''}">
+      <span class="msb-mark" title="${esc(label)}" aria-hidden="true">${emo}</span><span class="sr-only">${esc(label)}</span>
+      <div class="msb-body">
+        <div class="msb-title">${t.isSystem ? '🔒 ' : ''}${t.priority === 'high' && !t.isUrgent ? '<span class="msb-hi" title="اولویت بالا">🔺</span>' : ''}${esc(t.title)}</div>
+        ${sub.length ? `<div class="msb-sub">${sub.join(' · ')}</div>` : ''}
+        ${reason && t.status !== 'done' ? `<div class="msb-reason">${esc(reason)}</div>` : ''}
+        ${t.note ? `<div class="msb-sub">توضیح انجام: ${esc(t.note)}</div>` : ''}
+        ${time || acts ? `<div class="msb-meta">${time}${acts ? `<span class="msb-own">${acts}</span>` : ''}</div>` : ''}
+      </div>
+    </li>`;
+  }
+
+  function boardFoot(d, ctx) {
+    let btns = '';
+    if (ctx.admin) {
+      const hasReport = (d.tasks || []).some((t) => t.status !== 'no_answer');
+      btns = [
+        AP.can('tasks.assign_urgent') && !ctx.isSelf ? `<button type="button" class="msb-add" data-act="urgent" data-date="${esc(d.date)}">⚡ تسک فوری</button>` : '',
+        AP.can('schedule.manage') ? `<button type="button" class="msb-add is-soft" data-act="schedule" data-date="${esc(d.date)}">${icon('clock', 14)} ویرایش برنامه‌ی روز</button>` : '',
+        AP.can('reviews.write') && !d.isFuture && hasReport ? `<button type="button" class="msb-add is-soft" data-act="seen" data-date="${esc(d.date)}">${d.review && d.review.reviewed ? 'ویرایش کامنت' : '👁 مشاهده شد'}</button>` : '',
+      ].filter(Boolean).join('');
+    } else if (ctx.selfUrgent && d.schedule && d.schedule.isWorkingDay && (d.isToday || d.isFuture)) {
+      btns = `<button type="button" class="msb-add" data-act="su-add" data-date="${esc(d.date)}">⚡ تسک فوری</button>`;
+    }
+    return btns ? `<div class="msb-foot">${btns}</div>` : '';
+  }
+
+  function boardDay(d, ctx) {
+    const parts = String(fmt.date(d.date)).split('،');
+    const wd = (parts[0] || '').trim(); const dt = (parts[1] || '').trim();
+    const shown = (d.tasks || []).filter((t) => boardOn.has(catOf(t)));
+    const done = shown.filter((t) => t.status === 'done').length;
+    const pct = shown.length ? Math.round((done / shown.length) * 100) : 0;
+    const multi = boardOn.size > 1;
+    const sections = BOARD_CATS.filter((c) => boardOn.has(c.key)).map((c) => {
+      const list = shown.filter((t) => catOf(t) === c.key);
+      if (!list.length) return '';
+      const dn = list.filter((t) => t.status === 'done').length;
+      return `<section class="msb-sec msb-${c.key}" aria-label="${esc(c.label)}">
+        ${multi ? `<header class="msb-sec-h"><span aria-hidden="true">${c.icon}</span><span>${c.label}</span><b>${fmt.num(dn)} از ${fmt.num(list.length)}</b></header>` : ''}
+        <ul class="msb-list">${list.map((t) => boardTask(t, d, ctx)).join('')}</ul></section>`;
+    }).join('');
+    const names = BOARD_CATS.filter((c) => boardOn.has(c.key)).map((c) => c.label).join(' / ');
+    const empty = `<div class="msb-empty"><span aria-hidden="true">📭</span><span>${multi ? 'تسکی' : `تسک ${esc(names)}ی`} برای این روز ثبت نشده است.</span></div>`;
+    const chips = dayChips(d);
+    const reviewNote = ctx.admin && d.review && d.review.reviewed
+      ? `<div class="msb-reviewed">${icon('check', 14)} مشاهده‌شده توسط سرپرست${d.review.reviews[0] && d.review.reviews[0].comment ? `: «${esc(d.review.reviews[0].comment)}»` : ''}</div>` : '';
+    return `<article class="msb-day${d.isToday ? ' is-today' : ''}${d.isFuture ? ' is-future' : ''}${!d.isToday && !d.isFuture ? ' is-past' : ''}" data-date="${esc(d.date)}">
+      <header class="msb-head">
+        <div class="msb-dn"><span class="msb-wd">${esc(wd)}</span><span class="msb-dt">${esc(dt)}</span></div>
+        ${d.isToday ? '<span class="msb-now">امروز</span>' : ''}
+        ${shown.length ? `<span class="msb-cnt" title="تسک‌های انجام‌شده">${fmt.num(done)} از ${fmt.num(shown.length)}</span>` : ''}
+      </header>
+      ${shown.length ? `<div class="msb-bar" role="progressbar" aria-label="پیشرفت ${esc(wd)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>` : '<div class="msb-bar is-empty"></div>'}
+      <div class="msb-card-body">
+        ${chips ? `<div class="msb-chips">${chips}</div>` : ''}
+        ${dayAttendanceLine(d)}
+        ${shown.length ? sections : empty}
+        ${reviewNote}
+        ${boardFoot(d, ctx)}
+      </div>
+    </article>`;
+  }
+
+  function boardHtml(days, ctx) {
+    const c = ctx || {};
+    const all = days.flatMap((x) => x.tasks || []);
+    const btns = BOARD_CATS.map((k) => {
+      const n = all.filter((t) => catOf(t) === k.key).length;
+      const on = boardOn.has(k.key);
+      return `<button type="button" class="msb-f msb-f-${k.key}${on ? ' is-on' : ''}" data-board-cat="${k.key}" aria-pressed="${on}"><span class="msb-f-ic" aria-hidden="true">${k.icon}</span><span class="msb-f-tx">${k.label}</span><span class="msb-f-n">${fmt.num(n)}</span></button>`;
+    }).join('');
+    return `<div class="msb-filters" role="group" aria-label="نوع تسک‌های نمایش‌داده‌شده">${btns}</div>
+      <div class="msb-grid">${days.map((x) => boardDay(x, c)).join('')}</div>`;
+  }
+
   // M2/M3 («وضعیت من»): استفاده‌ی مجدد از همین قطعه‌ها (بدون کپی؛ REASONS برای فهرست علت‌ها در M3)؛ dayCard با { readOnly: true } دکمه‌های مدیریتی را نمی‌سازد.
-  AP.weekUi = { kpi, dayCard, planBadge, TASK_STATUS, REASONS, taskKind, dayChips, dayAttendanceLine };
+  AP.weekUi = { kpi, dayCard, planBadge, TASK_STATUS, REASONS, taskKind, dayChips, dayAttendanceLine, boardHtml, toggleBoardCat };
 
   AP.view('weekly', {
     skeleton: 'plan',
@@ -311,58 +436,70 @@
               AP.toast('متن برنامه کپی شد.');
             } catch (err) { AP.toast(err.message || 'کپی متن ناموفق بود.', true); }
           }));
-          // اکشن‌های مدیریتی کارت هر روز؛ هر سه پس از موفقیت کل هفته را رفرش می‌کنند (AP.refresh)
-          // H5-ب: «مشاهده‌ی گزارش‌ها» ⇒ صفحه‌ی گزارش‌های تیم برای روزِ گزارش‌ها (پارامتر مسیر = تاریخ)
-          $$('[data-act="open-reviews"]', page).forEach((b) => b.addEventListener('click', () => AP.go('teamreports', b.dataset.date)));
-          $$('[data-act="urgent"]', page).forEach((b) => b.addEventListener('click', () => {
-            AP.openUrgentTaskForm(userId, r.user.fullName, () => AP.refresh(), b.dataset.date);
+          const bindActions = (root) => {
+            // اکشن‌های مدیریتی کارت هر روز؛ هر سه پس از موفقیت کل هفته را رفرش می‌کنند (AP.refresh)
+            // H5-ب: «مشاهده‌ی گزارش‌ها» ⇒ صفحه‌ی گزارش‌های تیم برای روزِ گزارش‌ها (پارامتر مسیر = تاریخ)
+            $$('[data-act="open-reviews"]', root).forEach((b) => b.addEventListener('click', () => AP.go('teamreports', b.dataset.date)));
+            $$('[data-act="urgent"]', root).forEach((b) => b.addEventListener('click', () => {
+              AP.openUrgentTaskForm(userId, r.user.fullName, () => AP.refresh(), b.dataset.date);
+            }));
+            $$('[data-act="schedule"]', root).forEach((b) => b.addEventListener('click', async () => {
+              if (!AP.scheduleTab || !AP.scheduleTab.editModal) return;
+              try {
+                const sr = await AP.api(`/admin/users/${userId}/schedule?from=${b.dataset.date}&to=${b.dataset.date}`);
+                const day = (sr.days || [])[0];
+                if (!day) { AP.toast('اطلاعات این روز یافت نشد.', true); return; }
+                AP.scheduleTab.editModal({ id: userId, fullName: r.user.fullName }, day, () => AP.refresh());
+              } catch (err) { AP.toast(err.message, true); }
+            }));
+            $$('[data-act="edit-report"]', root).forEach((b) => b.addEventListener('click', () => {
+              AP.modal({
+                title: `ویرایش ساعت و توضیح: ${b.dataset.title}`,
+                body: `<form class="form" id="wk-edit-report">
+                  <p class="muted">ساعتی که این تسک انجام شده (اختیاری؛ هر دو را خالی بگذارید تا پاک شود). تغییر در گزارش ثبت (audit) می‌ماند.</p>
+                  <div class="form-grid">
+                    <label class="field"><span>از ساعت</span><input type="time" name="startTime" value="${esc(b.dataset.start)}" /></label>
+                    <label class="field"><span>تا ساعت</span><input type="time" name="endTime" value="${esc(b.dataset.end)}" /></label>
+                  </div>
+                  <label class="field"><span>توضیح انجام (اختیاری)</span><textarea name="note" rows="3" maxlength="500">${esc(b.dataset.note)}</textarea></label>
+                  <label class="field"><span>دلیل ویرایش (اختیاری)</span><input name="reason" maxlength="300" /></label>
+                  <div class="form-msg" role="alert"></div>
+                  <div class="modal-actions"><button class="btn primary" type="submit">ذخیره</button><button class="btn ghost" type="button" data-cancel>انصراف</button></div>
+                </form>`,
+                onMount(body, m) {
+                  const form = $('#wk-edit-report', body);
+                  $('[data-cancel]', form).addEventListener('click', () => m.close());
+                  form.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const f = AP.formData(form);
+                    const st = f.startTime || ''; const en = f.endTime || '';
+                    const msg = $('.form-msg', form);
+                    if (!!st !== !!en) { msg.textContent = 'ساعت شروع و پایان را با هم وارد کنید (یا هر دو را خالی بگذارید).'; return; }
+                    if (st && en <= st) { msg.textContent = 'ساعت پایان باید بعد از شروع باشد.'; return; }
+                    const ok = await AP.attempt(() => AP.api(`/admin/users/${userId}/tasks/${b.dataset.task}/report`, { method: 'PATCH', body: { date: b.dataset.date, startTime: st, endTime: en, note: f.note || '', reason: f.reason || '' } }), 'ذخیره شد.');
+                    if (ok !== false && ok) { m.close(); AP.refresh(); }
+                  });
+                },
+              });
+            }));
+            $$('[data-act="seen"]', root).forEach((b) => b.addEventListener('click', async () => {
+              const res = await AP.askReason({ title: 'مشاهده‌ی گزارش روز', label: 'کامنت برای کارمند (اختیاری)', confirmText: 'ثبت «مشاهده شد»', required: false });
+              if (res === null || res === undefined || res === false) return;
+              const comment = typeof res === 'string' ? res : (res && res.reason) || '';
+              const ok = await AP.attempt(() => AP.api('/admin/report-reviews', { method: 'POST', body: { subjectUserId: userId, reportDate: b.dataset.date, ...(comment ? { comment } : {}) } }), 'ثبت شد.');
+              if (ok !== false) AP.refresh();
+            }));
+          };
+          bindActions(page);
+          const boardEl = $('#wk-board', page);
+          const bindFilters = () => $$('[data-board-cat]', boardEl).forEach((b) => b.addEventListener('click', () => { // فیلتر روتین/روزانه/فوری
+            const k = b.dataset.boardCat;
+            if (!AP.weekUi.toggleBoardCat(k)) return;
+            boardEl.innerHTML = boardHtml(r.days, boardCtx(r));
+            bindActions(boardEl); bindFilters();
+            const again = $(`[data-board-cat="${k}"]`, boardEl); if (again) again.focus({ preventScroll: true });
           }));
-          $$('[data-act="schedule"]', page).forEach((b) => b.addEventListener('click', async () => {
-            if (!AP.scheduleTab || !AP.scheduleTab.editModal) return;
-            try {
-              const sr = await AP.api(`/admin/users/${userId}/schedule?from=${b.dataset.date}&to=${b.dataset.date}`);
-              const day = (sr.days || [])[0];
-              if (!day) { AP.toast('اطلاعات این روز یافت نشد.', true); return; }
-              AP.scheduleTab.editModal({ id: userId, fullName: r.user.fullName }, day, () => AP.refresh());
-            } catch (err) { AP.toast(err.message, true); }
-          }));
-          $$('[data-act="edit-report"]', page).forEach((b) => b.addEventListener('click', () => {
-            AP.modal({
-              title: `ویرایش ساعت و توضیح: ${b.dataset.title}`,
-              body: `<form class="form" id="wk-edit-report">
-                <p class="muted">ساعتی که این تسک انجام شده (اختیاری؛ هر دو را خالی بگذارید تا پاک شود). تغییر در گزارش ثبت (audit) می‌ماند.</p>
-                <div class="form-grid">
-                  <label class="field"><span>از ساعت</span><input type="time" name="startTime" value="${esc(b.dataset.start)}" /></label>
-                  <label class="field"><span>تا ساعت</span><input type="time" name="endTime" value="${esc(b.dataset.end)}" /></label>
-                </div>
-                <label class="field"><span>توضیح انجام (اختیاری)</span><textarea name="note" rows="3" maxlength="500">${esc(b.dataset.note)}</textarea></label>
-                <label class="field"><span>دلیل ویرایش (اختیاری)</span><input name="reason" maxlength="300" /></label>
-                <div class="form-msg" role="alert"></div>
-                <div class="modal-actions"><button class="btn primary" type="submit">ذخیره</button><button class="btn ghost" type="button" data-cancel>انصراف</button></div>
-              </form>`,
-              onMount(body, m) {
-                const form = $('#wk-edit-report', body);
-                $('[data-cancel]', form).addEventListener('click', () => m.close());
-                form.addEventListener('submit', async (e) => {
-                  e.preventDefault();
-                  const f = AP.formData(form);
-                  const st = f.startTime || ''; const en = f.endTime || '';
-                  const msg = $('.form-msg', form);
-                  if (!!st !== !!en) { msg.textContent = 'ساعت شروع و پایان را با هم وارد کنید (یا هر دو را خالی بگذارید).'; return; }
-                  if (st && en <= st) { msg.textContent = 'ساعت پایان باید بعد از شروع باشد.'; return; }
-                  const ok = await AP.attempt(() => AP.api(`/admin/users/${userId}/tasks/${b.dataset.task}/report`, { method: 'PATCH', body: { date: b.dataset.date, startTime: st, endTime: en, note: f.note || '', reason: f.reason || '' } }), 'ذخیره شد.');
-                  if (ok !== false && ok) { m.close(); AP.refresh(); }
-                });
-              },
-            });
-          }));
-          $$('[data-act="seen"]', page).forEach((b) => b.addEventListener('click', async () => {
-            const res = await AP.askReason({ title: 'مشاهده‌ی گزارش روز', label: 'کامنت برای کارمند (اختیاری)', confirmText: 'ثبت «مشاهده شد»', required: false });
-            if (res === null || res === undefined || res === false) return;
-            const comment = typeof res === 'string' ? res : (res && res.reason) || '';
-            const ok = await AP.attempt(() => AP.api('/admin/report-reviews', { method: 'POST', body: { subjectUserId: userId, reportDate: b.dataset.date, ...(comment ? { comment } : {}) } }), 'ثبت شد.');
-            if (ok !== false) AP.refresh();
-          }));
+          if (boardEl) bindFilters();
         },
       };
     },

@@ -403,98 +403,8 @@
   }
 
 
-  // ───────── «روزهای هفته»ی وضعیت من: ۷ کارت (۴ بالا + ۳ پایین) با سه دکمه‌ی فیلتر ─────────
-  // فیلتر: روتین / روزانه / فوری (چندانتخابی؛ پیش‌فرض فقط «روزانه»). ترتیب نمایش همیشه روتین ← روزانه ← فوری است.
-  // دورکاری و تسک واجب (سیستمی) زیرمجموعه‌ی «روزانه» حساب می‌شوند. حالتِ انتخاب بین بازسازی‌های ناحیه‌ی زنده حفظ می‌شود.
-  const BOARD_CATS = [
-    { key: 'routine', icon: '🔁', label: 'روتین' },
-    { key: 'daily', icon: '📌', label: 'روزانه' },
-    { key: 'urgent', icon: '⚡', label: 'فوری' },
-  ];
-  const boardOn = new Set(['daily']);
-  const catOf = (t) => { const k = AP.weekUi.taskKind(t); return k === 'routine' ? 'routine' : (k === 'urgent' ? 'urgent' : 'daily'); };
-
-  // وضعیتِ تسک با ایموجی: ✅ انجام شد، ❌ انجام نشد؛ ناقص 🟡؛ هنوز بی‌پاسخِ امروز/آینده ⏳ (روزِ گذشته‌ی بی‌پاسخ = ❌)
-  function boardMark(t, d) {
-    const past = !d.isToday && !d.isFuture;
-    if (t.status === 'done') return ['✅', 'is-done', 'انجام شد'];
-    if (t.status === 'partial') return ['🟡', 'is-partial', 'ناقص'];
-    if (t.status === 'not_done') return ['❌', 'is-not-done', 'انجام نشد'];
-    return past ? ['❌', 'is-not-done', 'بدون پاسخ'] : ['⏳', 'is-pending', 'در انتظار'];
-  }
-
-  function boardTask(t, d, opts) {
-    const [emo, cls, label] = boardMark(t, d);
-    const reason = t.reasonText || (t.reasonCode ? ((AP.weekUi.REASONS || {})[t.reasonCode] || t.reasonCode) : '');
-    const sub = [];
-    if (t.isUrgent && t.selfAssigned && t.scheduledStartTime && t.urgentDeadlineTime) sub.push(`زمان: ${esc(t.scheduledStartTime)} تا ${esc(t.urgentDeadlineTime)}`);
-    if (t.isUrgent && !t.selfAssigned && t.assignedBy) sub.push(`از طرف ${esc(t.assignedBy)}${t.urgentDeadlineTime ? ` · مهلت ${esc(t.urgentDeadlineTime)}` : ''}`);
-    if (t.rescheduleTo) sub.push(`↪ منتقل به ${esc(fmt.date(t.rescheduleTo))}`);
-    if (t.source === 'rescheduled' && !t.rescheduleTo) sub.push('↪ منتقل‌شده به این روز');
-    const time = t.status === 'done' && t.startTime && t.endTime ? `<span class="msb-time" title="ساعت انجام">🕒 <bdi dir="ltr">${esc(t.startTime)}–${esc(t.endTime)}</bdi></span>` : '';
-    const own = opts.selfUrgent && t.isUrgent && t.selfAssigned && t.status === 'no_answer' && t.taskId
-      ? `<span class="msb-own"><button type="button" class="msb-mini" data-act="su-edit" data-task="${esc(t.taskId)}">ویرایش</button><button type="button" class="msb-mini is-del" data-act="su-del" data-task="${esc(t.taskId)}">حذف</button></span>` : '';
-    return `<li class="msb-task ${cls}${t.isUrgent ? ' is-urgent' : ''}">
-      <span class="msb-mark" title="${esc(label)}" aria-hidden="true">${emo}</span><span class="sr-only">${esc(label)}</span>
-      <div class="msb-body">
-        <div class="msb-title">${t.priority === 'high' && !t.isUrgent ? '<span class="msb-hi" title="اولویت بالا">🔺</span>' : ''}${esc(t.title)}</div>
-        ${sub.length ? `<div class="msb-sub">${sub.join(' · ')}</div>` : ''}
-        ${reason && t.status !== 'done' ? `<div class="msb-reason">${esc(reason)}</div>` : ''}
-        ${time || own ? `<div class="msb-meta">${time}${own}</div>` : ''}
-      </div>
-    </li>`;
-  }
-
-  function boardDay(d, opts) {
-    const W = AP.weekUi;
-    const parts = String(fmt.date(d.date)).split('،');
-    const wd = (parts[0] || '').trim(); const dt = (parts[1] || '').trim();
-    const shown = (d.tasks || []).filter((t) => boardOn.has(catOf(t)));
-    const done = shown.filter((t) => t.status === 'done').length;
-    const pct = shown.length ? Math.round((done / shown.length) * 100) : 0;
-    const multi = boardOn.size > 1;
-    const sections = BOARD_CATS.filter((c) => boardOn.has(c.key)).map((c) => {
-      const list = shown.filter((t) => catOf(t) === c.key);
-      if (!list.length) return '';
-      const dn = list.filter((t) => t.status === 'done').length;
-      return `<section class="msb-sec msb-${c.key}" aria-label="${esc(c.label)}">
-        ${multi ? `<header class="msb-sec-h"><span aria-hidden="true">${c.icon}</span><span>${c.label}</span><b>${fmt.num(dn)} از ${fmt.num(list.length)}</b></header>` : ''}
-        <ul class="msb-list">${list.map((t) => boardTask(t, d, opts)).join('')}</ul></section>`;
-    }).join('');
-    const names = BOARD_CATS.filter((c) => boardOn.has(c.key)).map((c) => c.label).join(' / ');
-    const empty = `<div class="msb-empty"><span aria-hidden="true">📭</span><span>${multi ? 'تسکی' : `تسک ${esc(names)}ی`} برای این روز ثبت نشده است.</span></div>`;
-    const canAdd = !!(opts.selfUrgent && d.schedule && d.schedule.isWorkingDay && (d.isToday || d.isFuture));
-    const chips = W.dayChips(d);
-    return `<article class="msb-day${d.isToday ? ' is-today' : ''}${d.isFuture ? ' is-future' : ''}${!d.isToday && !d.isFuture ? ' is-past' : ''}" data-date="${esc(d.date)}">
-      <header class="msb-head">
-        <div class="msb-dn"><span class="msb-wd">${esc(wd)}</span><span class="msb-dt">${esc(dt)}</span></div>
-        ${d.isToday ? '<span class="msb-now">امروز</span>' : ''}
-        ${shown.length ? `<span class="msb-cnt" title="تسک‌های انجام‌شده">${fmt.num(done)} از ${fmt.num(shown.length)}</span>` : ''}
-      </header>
-      ${shown.length ? `<div class="msb-bar" role="progressbar" aria-label="پیشرفت ${esc(wd)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>` : '<div class="msb-bar is-empty"></div>'}
-      <div class="msb-card-body">
-        ${chips ? `<div class="msb-chips">${chips}</div>` : ''}
-        ${W.dayAttendanceLine(d)}
-        ${shown.length ? sections : empty}
-        ${canAdd ? `<div class="msb-foot"><button type="button" class="msb-add" data-act="su-add" data-date="${esc(d.date)}">⚡ تسک فوری</button></div>` : ''}
-      </div>
-    </article>`;
-  }
-
-  function boardHtml(d) {
-    const opts = { selfUrgent: !!(d.urgentCfg && d.urgentCfg.enabled) };
-    const all = d.sel.days.flatMap((x) => x.tasks || []);
-    const btns = BOARD_CATS.map((c) => {
-      const n = all.filter((t) => catOf(t) === c.key).length;
-      const on = boardOn.has(c.key);
-      return `<button type="button" class="msb-f msb-f-${c.key}${on ? ' is-on' : ''}" data-board-cat="${c.key}" aria-pressed="${on}"><span class="msb-f-ic" aria-hidden="true">${c.icon}</span><span class="msb-f-tx">${c.label}</span><span class="msb-f-n">${fmt.num(n)}</span></button>`;
-    }).join('');
-    return `<div class="msb-filters" role="group" aria-label="نوع تسک‌های نمایش‌داده‌شده">${btns}</div>
-      <div class="msb-grid">${d.sel.days.map((x) => boardDay(x, opts)).join('')}</div>`;
-  }
-
   function liveHtml(d) {
-    const grid = boardHtml(d);
+    const grid = AP.weekUi.boardHtml(d.sel.days, { selfUrgent: !!(d.urgentCfg && d.urgentCfg.enabled) });
     const todayRow = d.cur && d.cur.days ? d.cur.days.find((x) => x.isToday) : null;
     const att = todayRow && todayRow.attendance;
     const live = !!(att && att.hasCheckIn && !att.checkOut);
@@ -688,7 +598,7 @@
         $$('[data-go]', root).forEach((b) => b.addEventListener('click', () => AP.go(b.dataset.go, b.dataset.param)));
         $$('[data-board-cat]', root).forEach((b) => b.addEventListener('click', () => { // فیلتر روتین/روزانه/فوری (حداقل یکی همیشه روشن می‌ماند)
           const k = b.dataset.boardCat;
-          if (boardOn.has(k)) { if (boardOn.size === 1) return; boardOn.delete(k); } else boardOn.add(k);
+          if (!AP.weekUi.toggleBoardCat(k)) return;
           root.innerHTML = liveHtml(data);
           bindLive(root, page);
           const again = $(`[data-board-cat="${k}"]`, root); if (again) again.focus({ preventScroll: true });
