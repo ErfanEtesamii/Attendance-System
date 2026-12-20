@@ -72,10 +72,29 @@ function styleCardTitle(row, ncols) {
   }
 }
 
-/** ردیف فیلدهای مشخصات: هر فیلد «برچسب: مقدار» در یک بازه‌ی ادغام‌شده. */
-function styleCardFields(row, ncols) {
+/** ردیف «هوالناظر» بالای شیت (زمینه‌ی کرم مثل مستطیل مشخصات، متن سرمه‌ای پررنگ). */
+function styleBanner(row, ncols, height = 30, align = 'center') {
   if (typeof row.getCell !== 'function') return; // exceljs ساختگی در تست‌ها
-  row.height = 28;
+  row.height = height;
+  for (let i = 1; i <= ncols; i += 1) {
+    const c = row.getCell(i);
+    c.font = { name: FONT_NAME, charset: FONT_CHARSET, bold: true, size: 12, color: { argb: COLORS.text } };
+    c.alignment = { vertical: 'middle', horizontal: align, readingOrder: 2 };
+    c.fill = solid(CARD.field);
+    c.border = BORDER;
+  }
+}
+
+/** قالب عددی ستون‌ها (numFmts: { ایندکس صفرمبنا: قالب }) روی یک ردیف؛ مثلاً '[h]:mm' برای مدت‌زمان. */
+function applyNumFmts(row, numFmts) {
+  if (!numFmts || typeof row.getCell !== 'function') return; // exceljs ساختگی در تست‌ها
+  for (const [idx, fmt] of Object.entries(numFmts)) row.getCell(Number(idx) + 1).numFmt = fmt;
+}
+
+/** ردیف فیلدهای مشخصات: هر فیلد «برچسب: مقدار» در یک بازه‌ی ادغام‌شده. */
+function styleCardFields(row, ncols, height = 28) {
+  if (typeof row.getCell !== 'function') return; // exceljs ساختگی در تست‌ها
+  row.height = height;
   for (let i = 1; i <= ncols; i += 1) {
     const c = row.getCell(i);
     c.font = { name: FONT_NAME, charset: FONT_CHARSET, bold: true, size: 12, color: { argb: COLORS.text } };
@@ -105,4 +124,4 @@ function styleTotalRow(row, ncols) {
   }
 }
 
-module.exports = { COLORS, FONT_NAME, columnKinds, styleHeader, styleBodyRow, sheetOptions, styleCardTitle, styleCardFields, applyTone, styleTotalRow };
+module.exports = { COLORS, FONT_NAME, columnKinds, styleHeader, styleBodyRow, sheetOptions, styleBanner, applyNumFmts, styleCardTitle, styleCardFields, applyTone, styleTotalRow };

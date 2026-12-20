@@ -36,14 +36,28 @@ function toCsv(headers, rows) {
 }
 
 /**
+ * مقدار هدر Content-Disposition برای دانلود.
+ * نام کاملاً لاتین مثل قبل: فقط `filename="..."` (نویسه‌های غیرمجاز ⇒ «_»).
+ * نام فارسی (مثل «افرا آقاداود - آبان 1405.xlsx»): نویسه‌های ممنوع ویندوز و کنترلی حذف می‌شوند و علاوه بر نسخه‌ی لاتین‌شده‌ی `filename`
+ * (برای کلاینت‌های قدیمی)، `filename*=UTF-8''...` (RFC 5987) هم می‌آید که مرورگرها و دکمه‌ی دانلود پنل همان نام فارسی را می‌گذارند.
+ */
+function contentDisposition(filename) {
+  const raw = String(filename == null ? '' : filename);
+  if (/^[\x00-\x7f]*$/.test(raw)) return `attachment; filename="${raw.replace(/[^a-zA-Z0-9._-]/g, '_')}"`;
+  const clean = raw.replace(/[\u0000-\u001f\u007f\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150) || 'export';
+  const ascii = clean.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/_+/g, '_');
+  const encoded = encodeURIComponent(clean).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
+/**
  * پاسخ CSV را با هدرهای مناسب برای دانلود می‌فرستد.
  * @param {import('express').Response} res
- * @param {string} filename - بدون کاراکتر خاص (فقط حروف/عدد/خط‌تیره/نقطه)
+ * @param {string} filename - نام فایل؛ لاتین (حروف/عدد/خط‌تیره/نقطه) یا فارسی (به شکل filename* فرستاده می‌شود)
  */
 function sendCsv(res, filename, headers, rows) {
-  const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+  res.setHeader('Content-Disposition', contentDisposition(filename));
   // S5-1c: حجم بالا ⇒ نوشتن تکه‌تکه (بدون ساخت یک رشته‌ی عظیم)؛ خروجی بایت‌به‌بایت با حالت عادی یکسان است
   const threshold = parseInt(process.env.CSV_STREAM_ROWS, 10) > 0 ? parseInt(process.env.CSV_STREAM_ROWS, 10) : 5000;
   if (rows.length > threshold && typeof res.write === 'function' && typeof res.end === 'function') {
@@ -58,4 +72,4 @@ function sendCsv(res, filename, headers, rows) {
   return res.send(toCsv(headers, rows));
 }
 
-module.exports = { toCsv, sendCsv };
+module.exports = { toCsv, sendCsv, contentDisposition };

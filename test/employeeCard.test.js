@@ -2,7 +2,7 @@
 process.env.TZ = 'Asia/Tehran';
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { buildCardSheets, CARD_HEADERS } = require('../src/services/employeeCardService');
+const { buildCardSheets, CARD_HEADERS, EFFECTIVE_COL, HOURS_FMT } = require('../src/services/employeeCardService');
 
 const report = {
   from: '2026-11-01', to: '2026-11-05',
@@ -43,12 +43,22 @@ describe('کارتکس کارمند', () => {
     assert.equal(l1.reduce((t, c) => t + c[1], 0), 8);
   });
 
+  test('کارکرد هر روز «ساعت مفید» است نه دقیقه: کسری از شبانه با قالب [h]:mm؛ استراحت و تأخیر دقیقه می‌مانند', () => {
+    assert.equal(CARD_HEADERS[EFFECTIVE_COL], 'ساعت مفید');
+    assert.ok(!CARD_HEADERS.includes('دقیقه مفید'));
+    assert.deepEqual(sheet.numFmts, { [EFFECTIVE_COL]: HOURS_FMT });
+    assert.equal(sheet.rows[0][EFFECTIVE_COL], 480 / 1440, '۸ ساعت = یک‌سوم شبانه (نمایش ۰۸:۰۰)');
+    assert.equal(sheet.rows[1][EFFECTIVE_COL], 450 / 1440);
+    assert.equal(sheet.footer.values[1], 930 / 1440, 'جمع کل هم ساعتی (۱۵:۳۰)');
+    assert.ok(CARD_HEADERS.includes('دقیقه استراحت') && CARD_HEADERS.includes('دقیقه تأخیر'));
+  });
+
   test('روزها: حاضر، بدون خروج/ناقص، غیبت، تعطیل؛ جمع کل و رنگ ردیف', () => {
-    assert.deepEqual(sheet.rows[0].slice(2), ['07:51', '17:21', 30, 480, 0, 'حاضر']);
+    assert.deepEqual(sheet.rows[0].slice(2), ['07:51', '17:21', 30, 480 / 1440, 0, 'حاضر']);
     assert.deepEqual(sheet.rows[2].slice(2), ['08:00', 'بدون خروج', 0, '—', 0, 'ناقص']);
     assert.deepEqual(sheet.rows[3].slice(2), ['—', '—', '—', '—', '—', 'غیبت']);
     assert.equal(sheet.rows[4][7], 'تعطیل');
     assert.deepEqual(sheet.rowTones, ['', '', 'incomplete', 'absent', 'holiday']);
-    assert.deepEqual(sheet.footer, { label: 'جمع کل', labelSpan: 4, values: [60, 930, 12, '1 روز غیبت'] });
+    assert.deepEqual(sheet.footer, { label: 'جمع کل', labelSpan: 4, values: [60, 930 / 1440, 12, '1 روز غیبت'] });
   });
 });

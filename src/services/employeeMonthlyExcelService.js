@@ -9,6 +9,7 @@ const settingsHistoryRepository = require('../repositories/settingsHistoryReposi
 const dayService = require('../engine/dayService');
 const jalali = require('../utils/jalali');
 const { BASE_FROM } = require('../utils/settingsHistory');
+const brand = require('../utils/xlsxBrand'); // ردیف «هوالناظر» + لوگوی فرازهنر بالای همه‌ی اکسل‌ها
 
 const WEEKDAYS = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
 const toFa = (s) => String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -64,26 +65,27 @@ function breakPolicyNote(toDate) {
 async function buildEmployeeWorkbook({ name, label, rows, note }) {
   const ExcelJS = require('exceljs');
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet(label.slice(0, 31), { views: [{ rightToLeft: true, showGridLines: false, state: 'frozen', ySplit: 4 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  const ws = wb.addWorksheet(label.slice(0, 31), { views: [{ rightToLeft: true, showGridLines: false, state: 'frozen', ySplit: 5 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
   const navy = 'FF1F3A5F'; const line = { style: 'thin', color: { argb: 'FFD5DDE8' } };
   const border = { top: line, bottom: line, left: line, right: line };
   const fill = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
   const f = (o) => ({ name: 'Arial', size: 11, ...o });
   ws.columns = [14, 12, 12, 12, 18, 18, 20, 13, 14, 20, 14].map((width) => ({ width }));
-  ws.mergeCells('A1:K1'); Object.assign(ws.getCell('A1'), { value: `گزارش رکوردهای ${name} — ${toFa(label)}` });
-  Object.assign(ws.getCell('A1'), { font: f({ size: 16, bold: true, color: { argb: 'FFFFFFFF' } }), fill: fill(navy), alignment: { horizontal: 'center', vertical: 'middle' } });
-  ws.getRow(1).height = 34;
-  ws.mergeCells('A2:K2'); Object.assign(ws.getCell('A2'), { value: 'ساعت‌ها به وقت شرکت · ستون‌های مدت‌زمان با قالب ساعت:دقیقه', font: f({ size: 10, color: { argb: 'FF5B6B7F' } }), alignment: { horizontal: 'center' } });
-  ws.mergeCells('A3:K3');
-  if (note) Object.assign(ws.getCell('A3'), { value: `⚠ ${note}`, font: f({ bold: true, color: { argb: 'FF7A4B00' } }), fill: fill('FFFFF1C9'), alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } });
-  ws.getRow(3).height = note ? 30 : 6;
+  brand.addBanner(ws, 11, { logoId: brand.registerLogo(wb), lastColWidthChars: 14 }); // ردیف ۱
+  ws.mergeCells('A2:K2'); Object.assign(ws.getCell('A2'), { value: `گزارش رکوردهای ${name} — ${toFa(label)}` });
+  Object.assign(ws.getCell('A2'), { font: f({ size: 16, bold: true, color: { argb: 'FFFFFFFF' } }), fill: fill(navy), alignment: { horizontal: 'center', vertical: 'middle' } });
+  ws.getRow(2).height = 34;
+  ws.mergeCells('A3:K3'); Object.assign(ws.getCell('A3'), { value: 'ساعت‌ها به وقت شرکت · ستون‌های مدت‌زمان با قالب ساعت:دقیقه', font: f({ size: 10, color: { argb: 'FF5B6B7F' } }), alignment: { horizontal: 'center' } });
+  ws.mergeCells('A4:K4');
+  if (note) Object.assign(ws.getCell('A4'), { value: `⚠ ${note}`, font: f({ bold: true, color: { argb: 'FF7A4B00' } }), fill: fill('FFFFF1C9'), alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } });
+  ws.getRow(4).height = note ? 30 : 6;
   ['تاریخ', 'روز هفته', 'ساعت ورود', 'ساعت خروج', 'ساعت حضور در شرکت', 'جمع کل استراحت‌ها', 'مانده استراحت بدون حقوق', 'دورکاری', 'ساعت مفید حضوری', 'ساعت مفید کل (حضوری + دورکاری)', 'تایم پرت (کسر شده)'].forEach((h, i) => {
-    const c = ws.getCell(4, i + 1); Object.assign(c, { value: h, font: f({ bold: true, color: { argb: 'FFFFFFFF' } }), fill: fill('FF2F5D8C'), border, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } });
+    const c = ws.getCell(5, i + 1); Object.assign(c, { value: h, font: f({ bold: true, color: { argb: 'FFFFFFFF' } }), fill: fill('FF2F5D8C'), border, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } });
   });
-  ws.getRow(4).height = 36;
+  ws.getRow(5).height = 36;
   const day = (m) => m / 1440; // مدت‌زمان به‌صورت کسری از شبانه؛ قالب [h]:mm
   const time = (s) => { if (!s) return null; const [h, m] = s.split(':').map(Number); return (h * 60 + m) / 1440; };
-  const first = 5;
+  const first = 6;
   const presenceDay = (x) => (x.in && x.out ? time(x.out) - time(x.in) + (time(x.out) < time(x.in) ? 1 : 0) : null); // خروج بعد از نیمه‌شب = روز بعد
   const presenceOf = (x, r) => ({ formula: `IF(OR(C${r}="",D${r}=""),"",D${r}-C${r}+IF(D${r}<C${r},1,0))`, result: presenceDay(x) === null ? '' : presenceDay(x) });
   rows.forEach((x, n) => {

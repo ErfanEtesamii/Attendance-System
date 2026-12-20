@@ -15,7 +15,7 @@ const auditRepository = require('../../../repositories/auditRepository');
 const { notifyUser } = require('../../../bot/notifier');
 const { buildRangeCardSheets } = require('../../../services/employeeCardService');
 const { sendSheets, exportAuditFields } = require('../../../utils/xlsx'); // S5-1a: پیش‌فرض CSV؛ ?format=xlsx ⇒ xlsx (بدون exceljs ⇒ CSV + اعلام fallback)
-const { isoDateToJalaliString } = require('../../../utils/jalali');
+const { isoDateToJalaliString, jalaliRangeLabel } = require('../../../utils/jalali');
 const { DATE_RE, STATUSES, scopedUserIds, visibleUsers, canAccessUser, parseRange, isoOrNull, enrichRecord, requireReason, audit, auditChange } = require('./common');
 const { attendanceRecordView, breakView } = require('../../../utils/auditViews');
 const quotaGuard = require('./recordEditQuota'); // مرحله ۲: سقف ماهانه‌ی اصلاح رکورد سرپرست
@@ -188,7 +188,10 @@ router.get('/admin/attendance/export', requirePermission('attendance.read'), (re
   };
   const sheets = () => buildRangeCardSheets({ users: [...userMap.values()], from, to });
   // S5-1c: audit درست قبل از ارسال بدنه و با قالب واقعاً تحویل‌شده (csv/xlsx/fallback/streamed)
-  return sendSheets(req, res, `attendance-records_${from}_${to}.csv`, sheets, {
+  // نام فایل: «نام کارمند - ماه/بازه» (مثلاً «افرا آقاداود - آبان 1405»)؛ برای چند کارمند «رکوردهای تردد - بازه»
+  const exportPeople = [...userMap.values()];
+  const exportWho = exportPeople.length === 1 ? (exportPeople[0].full_name || 'کارمند') : 'رکوردهای تردد';
+  return sendSheets(req, res, `${exportWho} - ${jalaliRangeLabel(from, to)}.csv`, sheets, {
     csv,
     onExport: (info) => audit(req, 'attendance_exported', { from, to, count: rows.length, ...exportAuditFields(info) }),
   });

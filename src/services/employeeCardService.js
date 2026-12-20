@@ -14,7 +14,12 @@ const jalali = (iso) => { try { return isoDateToJalaliString(iso); } catch (_) {
 const clock = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
 const DASH = '—';
 
-const CARD_HEADERS = ['تاریخ', 'روز هفته', 'ساعت ورود', 'ساعت خروج', 'دقیقه استراحت', 'دقیقه مفید', 'دقیقه تأخیر', 'وضعیت'];
+// کارکرد هر روز «ساعت مفید» است (نه دقیقه): مقدار سلول کسری از شبانه (دقیقه ÷ ۱۴۴۰) با قالب [h]:mm ⇒ «۰۷:۵۸»، و جمع کل هم «۱۷۲:۱۴» (از ۲۴ ساعت هم می‌گذرد).
+// استراحت و تأخیر همچنان دقیقه‌اند (سرستونشان «دقیقه …» است). CSV همان جدول تخت قبلی است و به این ستون‌ها ربطی ندارد.
+const CARD_HEADERS = ['تاریخ', 'روز هفته', 'ساعت ورود', 'ساعت خروج', 'دقیقه استراحت', 'ساعت مفید', 'دقیقه تأخیر', 'وضعیت'];
+const EFFECTIVE_COL = 5; // ایندکس صفرمبنای «ساعت مفید»
+const HOURS_FMT = '[h]:mm';
+const dayFraction = (minutes) => minutes / 1440;
 const STATUS_LABEL = {
   present: 'حاضر', late: 'حاضر', incomplete: 'ناقص', absent: 'غیبت', leave: 'مرخصی', manual_leave: 'مرخصی', mission: 'مأموریت',
   holiday: 'تعطیل', manual_holiday: 'تعطیل', weekend: 'تعطیل', pending: 'امروز', future: DASH, not_started: DASH, untimed: 'حاضر',
@@ -59,7 +64,7 @@ function buildCardSheets({ report, records, timezone }) {
         jalali(d.date), weekday(d.date),
         hasIn ? formatTime(rec.check_in_time, tz) : DASH,
         hasOut ? formatTime(rec.check_out_time, tz) : (hasIn ? 'بدون خروج' : DASH),
-        brk === null ? DASH : brk, eff === null ? DASH : eff, late === null ? DASH : late,
+        brk === null ? DASH : brk, eff === null ? DASH : dayFraction(eff), late === null ? DASH : late,
         STATUS_LABEL[d.status] || DASH,
       ]);
       tones.push(TONE[d.status] || '');
@@ -78,7 +83,8 @@ function buildCardSheets({ report, records, timezone }) {
           [[`IP:  ${[...ips].sort().join('، ') || DASH}`, 3], [`میانگین ورود:  ${avg(ins)}`, 2], [`میانگین خروج:  ${avg(outs)}`, 3]],
         ],
       },
-      footer: { label: 'جمع کل', labelSpan: 4, values: [breakSum, effSum, lateSum, `${absent} روز غیبت`] },
+      numFmts: { [EFFECTIVE_COL]: HOURS_FMT },
+      footer: { label: 'جمع کل', labelSpan: 4, values: [breakSum, dayFraction(effSum), lateSum, `${absent} روز غیبت`] },
     };
   });
 }
@@ -98,4 +104,4 @@ function buildMonthlyCardSheets(payload) {
   return buildCardSheets({ report: payload, records });
 }
 
-module.exports = { buildCardSheets, buildRangeCardSheets, buildMonthlyCardSheets, CARD_HEADERS };
+module.exports = { buildCardSheets, buildRangeCardSheets, buildMonthlyCardSheets, CARD_HEADERS, EFFECTIVE_COL, HOURS_FMT };

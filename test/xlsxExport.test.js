@@ -121,37 +121,38 @@ describe('xlsx: فایل واقعی (فقط با exceljs نصب‌شده)', { sk
     assert.equal(wb.worksheets.length, 1);
     const ws = wb.worksheets[0];
     assert.equal(ws.name, 'کارمندان');
-    assert.deepEqual([1, 2, 3].map((c) => ws.getCell(1, c).value), HEADERS);
-    assert.equal(ws.getCell(2, 1).value, 'الف');
-    assert.equal(typeof ws.getCell(3, 2).value, 'number');
-    assert.equal(ws.getCell(3, 2).value, 12.5);
-    assert.ok(ws.getCell(3, 3).value === null || ws.getCell(3, 3).value === '', 'null ⇒ سلول خالی');
+    assert.equal(ws.getCell(1, 1).value, 'هوالناظر', 'ردیف اول: هوالناظر');
+    assert.deepEqual([1, 2, 3].map((c) => ws.getCell(2, c).value), HEADERS);
+    assert.equal(ws.getCell(3, 1).value, 'الف');
+    assert.equal(typeof ws.getCell(4, 2).value, 'number');
+    assert.equal(ws.getCell(4, 2).value, 12.5);
+    assert.ok(ws.getCell(4, 3).value === null || ws.getCell(4, 3).value === '', 'null ⇒ سلول خالی');
     // رشته‌ی شبیه فرمول فرمول نمی‌شود و (S5-1c) با «'» خنثی است
-    assert.equal(typeof ws.getCell(4, 1).value, 'string');
-    assert.equal(ws.getCell(4, 1).value, "'=SUM(1+1)");
+    assert.equal(typeof ws.getCell(5, 1).value, 'string');
+    assert.equal(ws.getCell(5, 1).value, "'=SUM(1+1)");
   });
 
-  test('RTL، فریز سرستون و فیلتر خودکار روی ردیف ۱', async () => {
+  test('RTL، فریز سرستون و فیلتر خودکار روی ردیف ۲ (ردیف ۱ هوالناظر)', async () => {
     const { wb } = await roundTrip({ sheets: [{ name: 'a', headers: HEADERS, rows: ROWS }] });
     const ws = wb.worksheets[0];
     const v = ws.views[0];
     assert.equal(v.rightToLeft, true);
     assert.equal(v.state, 'frozen');
-    assert.equal(v.ySplit, 1);
+    assert.equal(v.ySplit, 2);
     const af = ws.autoFilter;
     const ref = typeof af === 'string' ? af : `${af.from.row}:${af.from.column}-${af.to.row}:${af.to.column}`;
-    assert.ok(ref === 'A1:C1' || ref === '1:1-1:3', `autoFilter: ${ref}`);
-    assert.equal(ws.getRow(1).font.bold, true);
+    assert.ok(ref === 'A2:C2' || ref === '2:1-2:3', `autoFilter: ${ref}`);
+    assert.equal(ws.getRow(2).font.bold, true);
   });
 
-  test('چند شیت با نام تکراری/ممنوع یکتا و معتبر می‌شوند؛ شیت بدون ردیف هم فقط سرستون دارد', async () => {
+  test('چند شیت با نام تکراری/ممنوع یکتا و معتبر می‌شوند؛ شیت بدون ردیف هم فقط هوالناظر و سرستون دارد', async () => {
     const { wb } = await roundTrip({ sheets: [
       { name: 'گزارش', headers: ['a'], rows: [] },
       { name: 'گزارش', headers: ['a'], rows: [[1]] },
       { name: 'x/y', headers: ['a', 'b'], rows: [[1, 2]] },
     ] });
     assert.deepEqual(wb.worksheets.map((s) => s.name), ['گزارش', 'گزارش (2)', 'x_y']);
-    assert.equal(wb.worksheets[0].rowCount, 1);
+    assert.equal(wb.worksheets[0].rowCount, 2);
   });
 
   test('sendTable با ?format=xlsx: Content-Type/پسوند درست و بدنه‌ی باینری قابل‌خواندن، بدون هدر fallback', async () => {

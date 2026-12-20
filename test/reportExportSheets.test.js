@@ -216,12 +216,12 @@ describe('route گزارش و خروجی‌ها: اسکوپ، CSV قدیمی، a
       assert.ok(!wb.worksheets.some((s) => s.name === 'ریز روزانه'), 'ریز روزانه‌ی بلند حذف شده؛ هر کارمند کارتکس خودش را دارد');
       assert.equal(wb.worksheets.length, 6, 'خلاصه + کارتکس یک کارمند + چهار شیت');
       const summary = wb.worksheets[0];
-      assert.equal(summary.rowCount, 2, 'سرستون + فقط کارمند تیم سرپرست');
-      assert.equal(summary.getCell(2, 1).value, "'=cmd|calc");
+      assert.equal(summary.rowCount, 3, 'هوالناظر + سرستون + فقط کارمند تیم سرپرست');
+      assert.equal(summary.getCell(3, 1).value, "'=cmd|calc");
       const leaveWs = wb.worksheets[2];
-      const reasonCol = leaveWs.getRow(1).values.indexOf('دلیل'); // «دلیل» دیگر آخرین ستون نیست (ستون‌های تکمیلی در انتها)
+      const reasonCol = leaveWs.getRow(2).values.indexOf('دلیل'); // «دلیل» دیگر آخرین ستون نیست (ستون‌های تکمیلی در انتها)
       assert.ok(reasonCol > 0);
-      assert.equal(leaveWs.getCell(2, reasonCol).value, "'@evil");
+      assert.equal(leaveWs.getCell(3, reasonCol).value, "'@evil");
       assert.equal(details.format, 'xlsx');
       assert.equal(details.sheets.length, 6);
     } else {

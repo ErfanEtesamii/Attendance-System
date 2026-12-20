@@ -60,8 +60,9 @@ describe('قالب سلول‌های اکسل کارمند', () => {
     const ExcelJS = require('exceljs');
     const buf = await svc.buildEmployeeWorkbook({ name: 'x', label: 'آبان 1405', note: null, rows: [{ jalali: '۱', weekday: 'شنبه', in: '08:00', out: '16:00', brk: 60, unpaid: 20, remote: 0, effective: 440 }] });
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf); const ws = wb.worksheets[0];
-    assert.equal(ws.getCell('C5').numFmt, 'hh:mm');
-    for (const col of 'EFGHI') assert.equal(ws.getCell(`${col}5`).numFmt, '[h]:mm', col);
-    assert.equal(ws.getCell('I6').numFmt, '[h]:mm');
+    assert.equal(ws.getCell('A1').value, 'هوالناظر', 'ردیف اول هوالناظر؛ جدول از ردیف ۶');
+    assert.equal(ws.getCell('C6').numFmt, 'hh:mm');
+    for (const col of 'EFGHI') assert.equal(ws.getCell(`${col}6`).numFmt, '[h]:mm', col);
+    assert.equal(ws.getCell('I7').numFmt, '[h]:mm');
   });
 });
