@@ -22,8 +22,7 @@ const EMPLOYEE_ALLOWED = [
   ['GET', /^\/admin\/me$/],
   ['GET', /^\/admin\/users\/\d+\/resume$/], // رزومه‌ی خودش (مسیر برای غیرِ خود ۴۰۳ می‌دهد)
   ['PUT', /^\/admin\/me\/resume$/], // ذخیره‌ی رزومه‌ی خود
-  ['GET', /^\/admin\/mbti\/questions$/], // پرسش‌های آزمون MBTI
-  ['POST', /^\/admin\/me\/mbti$/], // ثبت نتیجه‌ی آزمون MBTI خود
+  ['POST', /^\/admin\/me\/mbti$/], // ثبت دستیِ نتیجه‌ی MBTI خود (درصد چهار عامل)
   ['GET', /^\/admin\/me\/permissions$/], // S4-4b: مجوزهای خود کاربر (برای ساخت منوی پنل)
   ['GET', /^\/admin\/me\/week$/], // M1 («وضعیت من»): هفته‌ی خود کاربر (هویت فقط از نشست؛ بدون پارامتر کاربر)
   ['GET', /^\/admin\/me\/week\/export$/], // خروجی برنامه‌ی هفتگی خود کاربر

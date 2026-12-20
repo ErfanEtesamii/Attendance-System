@@ -2,8 +2,10 @@
 //   GET  /admin/users/:id/resume     رزومه‌ی خودِ کاربر یا کاربری در اسکوپِ پرسنده (users.read / me.read برای خود)
 //   PUT  /admin/me/resume            ذخیره‌ی رزومه‌ی خود
 //   PUT  /admin/users/:id/resume     ذخیره‌ی رزومه‌ی کارمندِ دیگر (users.write در اسکوپ)
-//   GET  /admin/mbti/questions       پرسش‌های آزمون
-//   POST /admin/me/mbti              { answers: ['a'|'b' × ۲۸] } ⇒ نتیجه ذخیره می‌شود (سرور امتیاز را حساب می‌کند)
+//   GET  /admin/mbti/questions       پرسش‌های آزمون (۳۲ جفت‌توصیف، مقیاس ۱ تا ۵)
+//   POST /admin/me/mbti              { answers: [۱..۵ × ۳۲] } ⇒ درصد هر چهار بُعد حساب و ذخیره می‌شود
+//                                    یا ثبت دستی: { axes: [{ letter, pct } × ۴] } (درصدِ حرفِ غالبِ E/I, S/N, T/F, J/P؛ ۵۰ تا ۱۰۰)
+//                                    یا فقط { type: 'INTJ' } (بدون درصد)
 const express = require('express');
 const { requirePermission, hasPermission } = require('../../../middleware/permissions');
 const { canAccessUser } = require('./common');
@@ -127,10 +129,6 @@ function save(req, res, targetId) {
   res.json(view(targetId));
 }
 
-router.get('/admin/mbti/questions', requirePermission('me.read'), (req, res) => {
-  res.json({ questions: mbti.QUESTIONS.map((q) => ({ a: q.a.t, b: q.b.t })) });
-});
-
 router.get('/admin/users/:id/resume', (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'شناسه نامعتبر است.' });
@@ -148,10 +146,18 @@ router.put('/admin/users/:id/resume', requirePermission('users.write'), (req, re
 });
 
 function saveMbti(req, res, targetId) {
-  const manual = req.body && typeof req.body.type === 'string' ? req.body.type.trim().toUpperCase() : null;
-  if (manual && !mbti.TYPE_TITLES[manual]) return res.status(400).json({ error: 'تیپ MBTI نامعتبر است.' });
-  const r = manual ? { type: manual, scores: null } : mbti.score(req.body && req.body.answers);
-  if (!r) return res.status(400).json({ error: 'همه‌ی پرسش‌ها باید پاسخ داده شوند.' });
+  const body = req.body || {};
+  let r;
+  if (Array.isArray(body.axes)) {
+    r = mbti.fromAxes(body.axes);
+    if (!r) return res.status(400).json({ error: 'برای هر چهار عامل، حرف غالب و درصدی بین ۵۰ تا ۱۰۰ وارد کنید.' });
+  } else if (typeof body.type === 'string') {
+    const manual = body.type.trim().toUpperCase();
+    if (!mbti.TYPE_TITLES[manual]) return res.status(400).json({ error: 'تیپ MBTI نامعتبر است.' });
+    r = { type: manual, scores: null };
+  } else {
+    return res.status(400).json({ error: 'درصد هر چهار عامل را وارد کنید.' });
+  }
   getDb().prepare(`INSERT INTO employee_resume (user_id, data, mbti_type, mbti_scores, mbti_at, updated_at, updated_by) VALUES (?, '{}', ?, ?, datetime('now'), datetime('now'), ?)
     ON CONFLICT(user_id) DO UPDATE SET mbti_type = excluded.mbti_type, mbti_scores = excluded.mbti_scores, mbti_at = excluded.mbti_at`)
     .run(targetId, r.type, r.scores ? JSON.stringify(r.scores) : null, req.adminUser.id);

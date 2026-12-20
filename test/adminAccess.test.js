@@ -89,7 +89,6 @@ describe('لیست سفید کارمند (default-deny)', () => {
       '/api/admin/sales-team/export': 'GET', // اکسل پورسانت (در سرویس فقط ادمین/مالک/سرپرست فروش)
       '/api/admin/users/5/resume': 'GET', // رزومه‌ی کارمند (غیرِ خود در مسیر ۴۰۳ می‌شود)
       '/api/admin/me/resume': 'PUT',
-      '/api/admin/mbti/questions': 'GET',
       '/api/admin/me/mbti': 'POST',
       '/api/admin/me/': 'GET',
     };

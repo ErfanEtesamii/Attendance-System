@@ -9,7 +9,8 @@
   const EMPTY = '<span class="rs-empty">پر نشده</span>';
   const val = (v) => (v ? esc(faD(v)) : EMPTY);
   const LEVELS = ['مقدماتی', 'متوسط', 'پیشرفته', 'مسلط', 'زبان‌مادری'];
-  const AXES = [['E', 'I', 'برون‌گرا', 'درون‌گرا'], ['S', 'N', 'حسی', 'شهودی'], ['T', 'F', 'منطقی', 'احساسی'], ['J', 'P', 'اهل برنامه', 'منعطف']];
+  // [حرف اول، حرف دوم، برچسب اول، برچسب دوم، عنوان عامل] — همان ترتیب و جفت‌های سرور (E/I, S/N, F/T, J/P)
+  const AXES = [['E', 'I', 'برون‌گرا', 'درون‌گرا', 'ذهن'], ['S', 'N', 'حسی', 'شهودی', 'انرژی'], ['F', 'T', 'احساسی', 'منطقی', 'ماهیت'], ['J', 'P', 'اهل برنامه', 'منعطف', 'تاکتیک']];
 
   const ISO = /^\d{4}-\d{2}-\d{2}$/;
   const birthText = (v) => {
@@ -47,7 +48,7 @@
 
   const sample = () => ({
     editable: false,
-    mbti: { type: 'ENFJ', title: 'مربی', scores: { E: 5, I: 2, S: 3, N: 4, T: 2, F: 5, J: 6, P: 1 } },
+    mbti: { type: 'ENFJ', title: 'مربی', scores: { E: 62, I: 38, S: 44, N: 56, T: 31, F: 69, J: 81, P: 19 } },
     data: {
       about: 'کارمند منظم و اهل کار تیمی؛ علاقه‌مند به بهبود فرایندها و یادگیری ابزارهای تازه.', birth: '۱۳۷۹/۰۴/۱۲',
       contact: { phone: '۰۹۱۲۱۲۳۴۵۶۷', email: 'sample@example.com', city: 'اصفهان', address: '', link: '' },
@@ -60,13 +61,14 @@
     },
   });
 
+  // درصد هر جفت: A/(A+B)؛ برای نتیجه‌های ذخیره‌شده با درصد (جمع ۱۰۰) همان مقدار است
+  const axisPct = (sc, a, b) => { const A = Number(sc[a]) || 0; const B = Number(sc[b]) || 0; const t = A + B; return t ? Math.round((A / t) * 100) : 50; };
   function mbtiBlock(m) {
     if (!m) return `<div class="rs-mbti is-none"><b>MBTI</b><span>آزمون هنوز انجام نشده</span></div>`;
     const s = m.scores || {};
-    const bars = !m.scores ? '' : AXES.map(([a, b, la, lb]) => {
-      const A = s[a] || 0; const B = s[b] || 0; const t = Math.max(1, A + B);
-      const pa = Math.round((A / t) * 100);
-      return `<div class="rs-ax"><span class="${A >= B ? 'is-win' : ''}">${la}</span><i class="rs-axbar" data-pa="${pa}"><i></i></i><span class="${B > A ? 'is-win' : ''}">${lb}</span></div>`;
+    const bars = !m.scores ? '' : AXES.map(([a, b, la, lb, title]) => {
+      const pa = axisPct(s, a, b); const pb = 100 - pa;
+      return `<div class="rs-axw"><div class="rs-axt">${title}</div><div class="rs-ax"><span class="${pa >= pb ? 'is-win' : ''}"><b>${faD(pa)}٪</b>${la}</span><i class="rs-axbar" data-pa="${pa}"><i></i></i><span class="${pb > pa ? 'is-win' : ''}"><b>${faD(pb)}٪</b>${lb}</span></div></div>`;
     }).join('');
     return `<div class="rs-mbti"><div class="rs-mbti-head"><b class="ltr">${esc(m.type)}</b><span>${esc(m.title || '')}</span></div>${bars}</div>`;
   }
@@ -242,45 +244,38 @@
     });
   }
 
-  // ---------- آزمون MBTI ----------
-  async function openTest(u, done) {
-    const { questions } = await AP.api('/admin/mbti/questions');
-    const body = `<form class="rs-test" novalidate><p class="rs-test-hint">برای هر پرسش، گزینه‌ای را انتخاب کنید که بیشتر شبیه شماست.</p>
-      ${questions.map((q, i) => `<fieldset class="rs-q"><legend><b>${faD(i + 1)}</b></legend>
-        <label><input type="radio" name="q${i}" value="a"><span>${esc(q.a)}</span></label>
-        <label><input type="radio" name="q${i}" value="b"><span>${esc(q.b)}</span></label></fieldset>`).join('')}
-      <div class="form-msg"></div><div class="modal-actions"><button class="btn primary" type="submit">ثبت نتیجه</button></div></form>`;
-    AP.modal({
-      title: 'آزمون MBTI', wide: true, body,
-      onMount(el, m) {
-        const form = $('form', el);
-        form.addEventListener('submit', async (ev) => {
-          ev.preventDefault();
-          const answers = questions.map((_, i) => { const c = form.querySelector(`[name="q${i}"]:checked`); return c ? c.value : null; });
-          const miss = answers.indexOf(null);
-          if (miss >= 0) { AP.toast(`به پرسش ${faD(miss + 1)} پاسخ داده نشده است.`, true); const f = $$('.rs-q', form)[miss]; if (f) f.scrollIntoView({ block: 'center' }); return; }
-          const r = await AP.attempt(() => AP.api(mbtiUrl(u), { method: 'POST', body: { answers } }), 'نتیجه‌ی آزمون ثبت شد.', $('button[type=submit]', form));
-          if (r && r !== true) { m.close(); done(r); }
-        });
-      },
-    });
-  }
-
+  // ---------- نتیجه‌ی MBTI (ثبت دستی) ----------
   const mbtiUrl = (u) => (u.id === AP.state.me.id ? '/admin/me/mbti' : `/admin/users/${u.id}/mbti`);
 
-  // ثبت دستی نتیجه‌ی آزمونی که بیرون از پنل انجام شده
-  function openManual(u, done) {
-    const list = ['ISTJ','ISFJ','INFJ','INTJ','ISTP','ISFP','INFP','INTP','ESTP','ESFP','ENFP','ENTP','ESTJ','ESFJ','ENFJ','ENTJ'];
-    const body = `<form class="rs-test" novalidate><p class="rs-test-hint">تیپ خود را از آزمونی که قبلاً داده‌اید انتخاب کنید.</p>
-      <div class="rs-chips">${list.map((t) => `<label class="rs-pick"><input type="radio" name="mt" value="${t}"><span class="ltr">${t}</span></label>`).join('')}</div>
+  // ثبت دستی نتیجه‌ی آزمونی که بیرون از پنل انجام شده: برای هر عامل، سمتِ غالب + درصدِ آن (۵۰ تا ۱۰۰)
+  function openManual(u, done, cur) {
+    const sc = (cur && cur.scores) || {};
+    const row = ([a, b, la, lb, title], i) => {
+      const pa = cur && cur.scores ? axisPct(sc, a, b) : null; // null = هنوز ثبت نشده
+      const side = pa === null ? '' : (pa >= 50 ? a : b);
+      const pv = pa === null ? '' : Math.max(pa, 100 - pa);
+      return `<div class="rs-man" data-i="${i}"><b class="rs-man-t">${title}</b>
+        <div class="rs-man-sides"><label class="rs-pick"><input type="radio" name="side${i}" value="${a}"${side === a ? ' checked' : ''}><span>${la}</span></label><label class="rs-pick"><input type="radio" name="side${i}" value="${b}"${side === b ? ' checked' : ''}><span>${lb}</span></label></div>
+        <label class="rs-f sm"><span>درصد (۵۰ تا ۱۰۰)</span><input name="pct${i}" class="ltr" inputmode="numeric" maxlength="3" autocomplete="off" value="${pv === '' ? '' : esc(faD(pv))}"></label></div>`;
+    };
+    const body = `<form class="rs-test" novalidate><p class="rs-test-hint">آزمون را بیرون از سایت بدهید و نتیجه‌ی آن را اینجا وارد کنید: برای هر چهار عامل، سمتی را که غالب بوده انتخاب کنید و درصدش را بنویسید (مثلاً درون‌گرا ۸۳٪). درصدِ سمت دیگر خودکار حساب می‌شود.</p>
+      ${AXES.map(row).join('')}
       <div class="form-msg"></div><div class="modal-actions"><button class="btn primary" type="submit">ثبت</button></div></form>`;
     AP.modal({ title: 'ثبت نتیجه‌ی MBTI', body, onMount(el, m) {
       const form = $('form', el);
+      form.addEventListener('input', (ev) => { if (ev.target.removeAttribute) ev.target.removeAttribute('aria-invalid'); });
       form.addEventListener('submit', async (ev) => {
         ev.preventDefault();
-        const c = form.querySelector('[name="mt"]:checked');
-        if (!c) { AP.toast('یک تیپ انتخاب کنید.', true); return; }
-        const r = await AP.attempt(() => AP.api(mbtiUrl(u), { method: 'POST', body: { type: c.value } }), 'نتیجه ثبت شد.', $('button[type=submit]', form));
+        const axes = [];
+        for (let i = 0; i < AXES.length; i += 1) {
+          const c = form.querySelector(`[name="side${i}"]:checked`);
+          const inpEl = form.querySelector(`[name="pct${i}"]`);
+          const p = Number(LAT(inpEl.value).replace(/[٪%\s]/g, ''));
+          if (!c) { AP.toast(`برای «${AXES[i][4]}» یک سمت را انتخاب کنید.`, true); return; }
+          if (!Number.isInteger(p) || p < 50 || p > 100) { inpEl.setAttribute('aria-invalid', 'true'); inpEl.focus(); AP.toast(`درصد «${AXES[i][4]}» باید عددی صحیح بین ۵۰ تا ۱۰۰ باشد.`, true); return; }
+          axes.push({ letter: c.value, pct: p });
+        }
+        const r = await AP.attempt(() => AP.api(mbtiUrl(u), { method: 'POST', body: { axes } }), 'نتیجه ثبت شد.', $('button[type=submit]', form));
         if (r && r !== true) { m.close(); done(r); }
       });
     } });
@@ -291,14 +286,13 @@
     const self = u.id === AP.state.me.id;
     const actions = opts.demo ? '' : `<div class="rs-actions">
       ${state.editable ? '<button type="button" class="btn primary small" data-rs-edit>ویرایش رزومه</button>' : ''}
-      ${self || state.editable ? `<button type="button" class="btn ghost small" data-rs-test>${state.mbti ? 'انجام دوباره‌ی MBTI' : 'آزمون MBTI'}</button><button type="button" class="btn ghost small" data-rs-manual>ثبت نتیجه‌ی MBTI</button>` : ''}</div>`;
+      ${self || state.editable ? `<button type="button" class="btn ghost small" data-rs-manual>${state.mbti ? 'ویرایش نتیجه‌ی MBTI' : 'ثبت نتیجه‌ی MBTI'}</button>` : ''}</div>`;
     slot.innerHTML = `<section class="rs">${actions}<div class="rs-body">${sideHtml(u, state.data, state.mbti)}${mainHtml(state.data)}</div></section>`;
     paint(slot);
     const upd = (r) => { state.data = r.data; state.mbti = r.mbti; render(slot, u, state, opts); };
     const e = $('[data-rs-edit]', slot); if (e) e.addEventListener('click', () => openEditor(u, state, upd));
-    const mn = $('[data-rs-manual]', slot); if (mn) mn.addEventListener('click', () => openManual(u, upd));
-    const t = $('[data-rs-test]', slot); if (t) t.addEventListener('click', () => AP.attempt(() => openTest(u, upd), null, t));
-  }
+    const mn = $('[data-rs-manual]', slot); if (mn) mn.addEventListener('click', () => openManual(u, upd, state.mbti));
+      }
 
   AP.resume = {
     holder: () => '<div id="resume-slot"><div class="rs-loading">در حال بارگذاری رزومه…</div></div>',
