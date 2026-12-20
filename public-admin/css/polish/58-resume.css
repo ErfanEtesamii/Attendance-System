@@ -31,20 +31,8 @@
 .rs-main .rs-kv span { opacity: .7; }
 
 /* MBTI */
-.rs-mbti { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, #fff 12%, transparent); margin: 2px 0 4px; }
 .rs-mbti.is-none { grid-auto-flow: column; justify-content: space-between; font-size: 12px; }
 .rs-mbti.is-none span { opacity: .75; }
-.rs-mbti-head { display: flex; align-items: baseline; justify-content: space-between; }
-.rs-mbti-head b { font-size: 22px; font-weight: 800; letter-spacing: .08em; }
-.rs-mbti-head span { font-size: 12.5px; font-weight: 700; opacity: .85; }
-.rs-axw { display: grid; gap: 3px; }
-.rs-axt { font-size: 10.5px; font-weight: 700; opacity: .7; text-align: center; letter-spacing: .02em; }
-.rs-ax { display: grid; grid-template-columns: 54px 1fr 54px; align-items: center; gap: 6px; font-size: 10.5px; opacity: .85; }
-.rs-ax span { display: grid; justify-items: center; line-height: 1.35; }
-.rs-ax span b { font-size: 12px; font-weight: 800; }
-.rs-ax .is-win { font-weight: 800; opacity: 1; }
-.rs-axbar { height: 5px; border-radius: 3px; background: color-mix(in srgb, #fff 20%, transparent); overflow: hidden; display: block; }
-.rs-axbar > i { display: block; height: 100%; width: var(--pa, 50%); background: #fff; border-radius: 3px; margin-inline-start: 0; }
 
 /* ستون اصلی */
 .rs-main { display: grid; gap: 12px; }
@@ -94,9 +82,6 @@
 .rs-side h4 { display: flex; align-items: center; gap: 7px; border-bottom: 0; padding-bottom: 0; }
 .rs-side h4::before { content: ""; width: 4px; height: 14px; border-radius: 2px; background: #fff; opacity: .85; }
 .rs-kv { padding: 5px 10px; border-radius: 10px; background: color-mix(in srgb, #fff 7%, transparent); }
-.rs-mbti { background: color-mix(in srgb, #fff 13%, transparent); border: 1px solid color-mix(in srgb, #fff 18%, transparent); backdrop-filter: blur(6px); }
-.rs-mbti-head b { font-size: 26px; }
-.rs-axbar > i { background: linear-gradient(90deg, color-mix(in srgb, #fff 70%, transparent), #fff); }
 
 .rs-main section { position: relative; overflow: hidden; border-radius: 20px; padding: 16px 18px 14px; box-shadow: 0 12px 26px -22px color-mix(in srgb, var(--brand) 70%, transparent); transition: box-shadow .2s ease, transform .2s ease; }
 .rs-main section::before { content: ""; position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, var(--brand), color-mix(in srgb, var(--brand) 25%, transparent)); }
@@ -158,3 +143,29 @@
 .rs-man-t { font-size: 13px; color: var(--brand); }
 .rs-man-sides { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 560px) { .rs-man { grid-template-columns: 1fr; } }
+
+
+/* بلوک MBTI: کارت شیشه‌ای، حرف‌های رنگی تیپ، چهار عامل با نوار دوطرفه و درصدِ درشتِ سمت غالب */
+.rs-mbti { display: grid; gap: 10px; padding: 14px 12px 12px; border-radius: 18px; margin: 4px 0 6px; background: linear-gradient(160deg, color-mix(in srgb, #fff 17%, transparent), color-mix(in srgb, #fff 7%, transparent)); border: 1px solid color-mix(in srgb, #fff 20%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent), 0 14px 28px -20px rgba(0, 0, 0, .6); backdrop-filter: blur(8px); }
+.rs-mbti-head { display: grid; justify-items: center; gap: 6px; padding-bottom: 4px; }
+.rs-mbti-letters { display: flex; gap: 6px; direction: ltr; }
+.rs-mbti-letters u { text-decoration: none; display: grid; place-items: center; width: 38px; height: 44px; border-radius: 12px; font-size: 24px; font-weight: 800; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); box-shadow: 0 8px 18px -12px var(--c); }
+.rs-mbti-title { font-size: 12px; font-weight: 700; padding: 2px 14px; border-radius: 999px; background: color-mix(in srgb, #fff 14%, transparent); }
+.rs-axw { --c: #fbbf24; display: grid; gap: 6px; padding: 8px 10px 9px; border-radius: 13px; background: color-mix(in srgb, #000 14%, transparent); border: 1px solid color-mix(in srgb, #fff 9%, transparent); }
+.rs-axw.ax1 { --c: #5eead4; } .rs-axw.ax2 { --c: #f9a8d4; } .rs-axw.ax3 { --c: #93c5fd; }
+.rs-mbti-letters u.ax0 { --c: #fbbf24; } .rs-mbti-letters u.ax1 { --c: #5eead4; } .rs-mbti-letters u.ax2 { --c: #f9a8d4; } .rs-mbti-letters u.ax3 { --c: #93c5fd; }
+.rs-axt { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; }
+.rs-axt em { font-style: normal; font-size: 10px; letter-spacing: .12em; padding: 1px 7px; border-radius: 999px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.rs-ax { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 8px; font-size: 10.5px; }
+.rs-ax span { display: grid; justify-items: center; line-height: 1.3; opacity: .72; }
+.rs-ax span b { font-size: 12px; font-weight: 700; }
+.rs-ax .is-win { opacity: 1; font-weight: 800; }
+.rs-ax .is-win b { font-size: 17px; color: var(--c); }
+.rs-axbar { position: relative; height: 8px; border-radius: 999px; display: block; background: color-mix(in srgb, #fff 16%, transparent); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35); }
+.rs-axbar::after { content: ""; position: absolute; inset-block: -3px; inset-inline-start: 50%; width: 1px; background: color-mix(in srgb, #fff 45%, transparent); }
+.rs-axbar > i { display: block; height: 100%; width: var(--pa, 50%); border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, transparent), var(--c)); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent); }
+.rs-axbar[data-win="b"] > i { width: calc(100% - var(--pa, 50%)); margin-inline-start: auto; background: linear-gradient(270deg, color-mix(in srgb, var(--c) 55%, transparent), var(--c)); }
+@media (prefers-reduced-motion: no-preference) {
+  .rs-axbar > i { animation: rs-grow .7s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes rs-grow { from { width: 0; } }
+}

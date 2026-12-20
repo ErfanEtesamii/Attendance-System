@@ -66,11 +66,12 @@
   function mbtiBlock(m) {
     if (!m) return `<div class="rs-mbti is-none"><b>MBTI</b><span>آزمون هنوز انجام نشده</span></div>`;
     const s = m.scores || {};
-    const bars = !m.scores ? '' : AXES.map(([a, b, la, lb, title]) => {
+    const letters = String(m.type || '').split('').map((ch, i) => `<u class="ax${i}">${esc(ch)}</u>`).join('');
+    const bars = !m.scores ? '' : AXES.map(([a, b, la, lb, title], i) => {
       const pa = axisPct(s, a, b); const pb = 100 - pa;
-      return `<div class="rs-axw"><div class="rs-axt">${title}</div><div class="rs-ax"><span class="${pa >= pb ? 'is-win' : ''}"><b>${faD(pa)}٪</b>${la}</span><i class="rs-axbar" data-pa="${pa}"><i></i></i><span class="${pb > pa ? 'is-win' : ''}"><b>${faD(pb)}٪</b>${lb}</span></div></div>`;
+      return `<div class="rs-axw ax${i}"><div class="rs-axt"><span>${title}</span><em class="ltr">${b} / ${a}</em></div><div class="rs-ax"><span class="${pa >= pb ? 'is-win' : ''}"><b>${faD(pa)}٪</b>${la}</span><i class="rs-axbar" data-pa="${pa}" data-win="${pa >= pb ? 'a' : 'b'}"><i></i></i><span class="${pb > pa ? 'is-win' : ''}"><b>${faD(pb)}٪</b>${lb}</span></div></div>`;
     }).join('');
-    return `<div class="rs-mbti"><div class="rs-mbti-head"><b class="ltr">${esc(m.type)}</b><span>${esc(m.title || '')}</span></div>${bars}</div>`;
+    return `<div class="rs-mbti"><div class="rs-mbti-head"><div class="rs-mbti-letters" aria-label="${esc(m.type)}">${letters}</div><span class="rs-mbti-title">${esc(m.title || '')}</span></div>${bars}</div>`;
   }
 
   function sideHtml(u, d, mbti) {
