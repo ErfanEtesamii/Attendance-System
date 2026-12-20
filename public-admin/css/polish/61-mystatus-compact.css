@@ -144,3 +144,89 @@
   #page:has(#ms-live) .ms-today .ms-row:nth-child(2) { grid-column: auto; }
   #page:has(#ms-live) .week-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* =====================================================================
+   لایه‌ی زیبایی: کاشی‌های گرد و رنگی، هدر گرادیانی، کارت «امروز» برجسته، کارت‌های روز با سرِ رنگی
+   ===================================================================== */
+#page:has(#ms-live) .card { border-color: color-mix(in srgb, var(--brand) 12%, var(--border)); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent), 0 16px 30px -24px color-mix(in srgb, var(--brand) 55%, transparent); }
+
+/* هدر: بنر گرادیانی + نقطه‌چین ملایم، دکمه‌ها شیشه‌ای */
+#page:has(#ms-live) .pfx { border: 1px solid color-mix(in srgb, var(--brand) 18%, var(--border)); }
+#page:has(#ms-live) .pfx-hero {
+  background:
+    radial-gradient(420px 200px at 100% -40%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 70%),
+    radial-gradient(380px 220px at 0% 140%, color-mix(in srgb, var(--accent-2) 30%, transparent), transparent 70%),
+    linear-gradient(120deg, color-mix(in srgb, var(--brand) 22%, var(--card)), color-mix(in srgb, var(--brand) 7%, var(--card)) 75%);
+}
+#page:has(#ms-live) .pfx-who h2 { font-size: 18px; letter-spacing: -.2px; }
+#page:has(#ms-live) .pfx-actions .btn { border: 1px solid color-mix(in srgb, var(--brand) 16%, var(--border)); background: color-mix(in srgb, var(--card) 78%, transparent); transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease; }
+#page:has(#ms-live) .pfx-actions .btn:hover:not(:disabled) { transform: translateY(-1px); background: var(--card); box-shadow: 0 8px 16px -10px color-mix(in srgb, var(--brand) 60%, transparent); }
+#page:has(#ms-live) .pfx-actions .week-nav { border-radius: 999px; background: color-mix(in srgb, var(--card) 85%, transparent); border: 1px solid color-mix(in srgb, var(--brand) 16%, var(--border)); }
+#page:has(#ms-live) .pfx-actions .week-nav .btn { border: 0; background: transparent; box-shadow: none; }
+#page:has(#ms-live) .pfx-actions .week-nav .btn:disabled { background: var(--brand); color: var(--on-brand); opacity: 1; box-shadow: 0 6px 12px -8px var(--brand); }
+
+/* کاشی‌های آمار: کارت‌های جدا و گرد با لبه‌ی رنگی (به‌جای جدول خط‌کشی‌شده) */
+@media (min-width: 1181px) {
+  #page:has(#ms-live) .pfx-grid { padding: 10px 12px 12px; background: color-mix(in srgb, var(--brand) 3%, var(--card)); }
+  #page:has(#ms-live) .pfx-grp { gap: 8px; }
+  #page:has(#ms-live) .pfx-cap { border-radius: 16px; }
+}
+#page:has(#ms-live) .pfx-t {
+  overflow: hidden; border: 1px solid color-mix(in srgb, var(--tone) 26%, var(--border)); border-radius: 16px; box-shadow: 0 10px 18px -16px var(--tone);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--tone) 15%, var(--card)), color-mix(in srgb, var(--tone) 3%, var(--card)) 80%);
+}
+#page:has(#ms-live) .pfx-t.is-zero { background: color-mix(in srgb, var(--hint) 4%, var(--card)); border-color: var(--border); box-shadow: none; }
+#page:has(#ms-live) .pfx-t::after { content: ""; position: absolute; inset-inline-end: -14px; inset-block-end: -18px; width: 54px; height: 54px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 10%, transparent); pointer-events: none; }
+#page:has(#ms-live) .pfx-tv .prk-v { font-size: 22px; text-shadow: 0 6px 14px color-mix(in srgb, var(--tone) 28%, transparent); }
+
+/* کارکرد ماه: نوار سبزِ درخشان */
+#page:has(#ms-live) .ms-money .earn-card {
+  background:
+    radial-gradient(260px 120px at 0% 0%, color-mix(in srgb, var(--green) 24%, transparent), transparent 72%),
+    radial-gradient(240px 120px at 100% 100%, color-mix(in srgb, var(--accent-2) 20%, transparent), transparent 72%), var(--card);
+  border-color: color-mix(in srgb, var(--green) 32%, var(--border));
+}
+#page:has(#ms-live) .ms-money .earn-amount > span:first-child { text-shadow: 0 10px 24px color-mix(in srgb, var(--green) 32%, transparent); }
+
+/* «امروز»: سربرگِ رنگی + کاشی‌ها با نوار رنگیِ بالا */
+#page:has(#ms-live) .ms-today { position: relative; overflow: hidden; border-color: color-mix(in srgb, var(--brand) 30%, var(--border)); background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 7%, var(--card)), var(--card) 130px); }
+#page:has(#ms-live) .ms-today::before { content: ""; position: absolute; inset-inline: 0; top: 0; height: 4px; background: linear-gradient(90deg, var(--accent), var(--brand), var(--accent-2)); }
+#page:has(#ms-live) .ms-today h3 { padding-top: 4px; font-size: 15.5px; }
+#page:has(#ms-live) .ms-row { position: relative; overflow: hidden; --rt: var(--brand); border-top: 3px solid var(--rt); background: linear-gradient(180deg, color-mix(in srgb, var(--rt) 9%, var(--card)), var(--card)); }
+#page:has(#ms-live) .ms-row:nth-child(2) { --rt: var(--blue); }
+#page:has(#ms-live) .ms-row:nth-child(3) { --rt: var(--green); }
+#page:has(#ms-live) .ms-row:nth-child(4) { --rt: var(--orange); }
+#page:has(#ms-live) .ms-row:nth-child(5) { --rt: var(--purple); }
+#page:has(#ms-live) .ms-row:nth-child(6) { --rt: var(--red-solid); }
+#page:has(#ms-live) .ms-row dd { color: var(--text); }
+#page:has(#ms-live) .ms-next .ms-row, #page:has(#ms-live) .ms-next .ms-row:first-child { border-top-width: 3px; }
+#page:has(#ms-live) .ms-task { border-inline-start: 3px solid color-mix(in srgb, var(--hint) 45%, transparent); }
+#page:has(#ms-live) .ms-task-actions .btn.success { background: var(--green-soft); color: var(--green); border-color: color-mix(in srgb, var(--green) 30%, transparent); }
+#page:has(#ms-live) .ms-actions .btn:hover, #page:has(#ms-live) .ms-task-actions .btn:hover { transform: translateY(-1px); }
+
+/* عنوان بخش هفته */
+#page:has(#ms-live) .ms-section-title { margin: 4px 0 10px; font-size: 15px; font-weight: 800; }
+#page:has(#ms-live) .ms-section-title::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 28%, var(--border)), transparent); }
+
+/* کارت روزها: سرِ گرادیانی؛ امروز پررنگ با حلقه‌ی برند */
+#page:has(#ms-live) .day-card > summary { background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 9%, var(--card)), color-mix(in srgb, var(--brand) 3%, var(--card))); border-bottom: 1px solid color-mix(in srgb, var(--brand) 12%, var(--border)); }
+#page:has(#ms-live) .day-card-date { font-weight: 800; color: var(--text); }
+#page:has(#ms-live) .card.day-card { transition: transform .18s ease, box-shadow .18s ease; }
+#page:has(#ms-live) .card.day-card:hover { transform: translateY(-2px); box-shadow: 0 16px 28px -20px color-mix(in srgb, var(--brand) 70%, transparent); }
+#page:has(#ms-live) .day-card.is-today { border-color: var(--brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 22%, transparent), 0 18px 32px -22px var(--brand); }
+#page:has(#ms-live) .day-card.is-today > summary { background: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 68%, var(--accent-2))); color: var(--on-brand); box-shadow: none; border-bottom: 0; }
+#page:has(#ms-live) .day-card.is-today .day-card-date, #page:has(#ms-live) .day-card.is-today .day-card-date::after, #page:has(#ms-live) .day-card.is-today > summary::after { color: var(--on-brand); }
+#page:has(#ms-live) .day-card.is-today .day-card-date::after { opacity: .85; }
+#page:has(#ms-live) .day-card .tk-empty { color: var(--hint); opacity: .85; }
+#page:has(#ms-live) .day-card-actions .btn { background: color-mix(in srgb, var(--brand) 6%, var(--card)); border: 1px dashed color-mix(in srgb, var(--brand) 35%, var(--border)); color: var(--brand); font-weight: 700; }
+#page:has(#ms-live) .day-card-actions .btn:hover { background: var(--brand-soft); }
+
+/* ستون کناری */
+#page:has(#ms-live) .ms-glance { background: radial-gradient(200px 120px at 0% 100%, color-mix(in srgb, var(--green) 14%, transparent), transparent 70%), var(--card); }
+#page:has(#ms-live) .gl-ring-box { box-shadow: 0 12px 22px -14px var(--green), inset 0 0 0 1px color-mix(in srgb, var(--green) 14%, transparent); }
+#page:has(#ms-live) .ms-next { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--card)), var(--card) 120px); }
+
+@media (prefers-reduced-motion: reduce) {
+  #page:has(#ms-live) .card.day-card, #page:has(#ms-live) .pfx-actions .btn { transition: none; }
+  #page:has(#ms-live) .card.day-card:hover, #page:has(#ms-live) .pfx-actions .btn:hover { transform: none; }
+}
