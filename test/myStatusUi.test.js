@@ -111,20 +111,20 @@ describe('render', () => {
     assert.match(html, /امروز · D:2026-10-20/);
     assert.match(html, /حاضر/); assert.match(html, /<bdi>07:30–17:00<\/bdi>/); assert.match(html, /125د/); assert.match(html, /هنوز خارج نشده/);
     assert.match(html, /پیش‌نویس/); // برنامه‌ی هفته‌ی بعد
-    assert.equal((html.match(/class="card day-card/g) || []).length, 7);
+    assert.equal((html.match(/class="msb-day/g) || []).length, 7);
     assert.match(html, /این هفته/);
   });
   test('فقط‌خواندنی: دکمه‌های مدیریتی کارت روز حتی با همه‌ی مجوزها ساخته نمی‌شود', async () => {
     const { def } = setup();
     const { html } = await def.render();
-    assert.doesNotMatch(html, /data-act="(urgent|schedule|seen)"/);
+    assert.doesNotMatch(html, /data-act="(urgent|schedule|day-edit|seen)"/);
     assert.doesNotMatch(html, /day-card-actions/);
   });
   test('عنوان تسک escape می‌شود و تسک واجب نشان 🔒 دارد', async () => {
     const { html } = await setup().def.render();
     assert.doesNotMatch(html, /<b>x<\/b>/);
     assert.match(html, /تسک &lt;b&gt;x&lt;\/b&gt;/);
-    assert.match(html, /🔒 واجب/);
+    assert.match(html, /🔒 گزارش تیم/);
   });
   test('لینک دفترچه فقط با team.week_view', async () => {
     assert.match((await setup().def.render()).html, /data-go="nextplan"/);
@@ -133,7 +133,7 @@ describe('render', () => {
   test('خطای هفته‌ی بعد صفحه را نمی‌شکند؛ پیام جایگزین', async () => {
     const { html } = await setup({ nextFail: true }).def.render();
     assert.match(html, /وضعیت برنامه‌ی هفته‌ی بعد در دسترس نیست/);
-    assert.equal((html.match(/class="card day-card/g) || []).length, 7);
+    assert.equal((html.match(/class="msb-day/g) || []).length, 7);
   });
   test('خطای هفته‌ی جاری به روتر پرتاب می‌شود (صفحه‌ی خطا + تلاش دوباره)', async () => {
     const { AP, def } = setup();
@@ -254,7 +254,7 @@ describe('M3: فهرست تعاملی تسک‌های امروز', () => {
     assert.match(html, /ثبت وضعیت تسک‌ها اکنون در دسترس نیست: قطع/);
     assert.doesNotMatch(html, /data-act="answer"/);
     assert.match(html, /تسک &lt;b&gt;x&lt;\/b&gt;/);
-    assert.equal(countOf(html, /class="card day-card/g), 7);
+    assert.equal(countOf(html, /class="msb-day/g), 7);
   });
   test('عنوان تسک و علت escape می‌شوند (XSS)', async () => {
     const daily = DAILY({ tasks: [{ id: 1, title: '<img src=x onerror=1>', isSystem: false }], answered: [{ taskId: 3, title: 'ok', status: 'not_done', reasonText: '<script>1</script>', canUndo: true }] });

@@ -325,7 +325,7 @@
       const hasReport = (d.tasks || []).some((t) => t.status !== 'no_answer');
       btns = [
         AP.can('tasks.assign_urgent') && !ctx.isSelf ? `<button type="button" class="msb-add" data-act="urgent" data-date="${esc(d.date)}">⚡ تسک فوری</button>` : '',
-        AP.can('schedule.manage') ? `<button type="button" class="msb-add is-soft" data-act="schedule" data-date="${esc(d.date)}">${icon('clock', 14)} ویرایش برنامه‌ی روز</button>` : '',
+        AP.can('plan.edit_team') || AP.can('schedule.manage') ? `<button type="button" class="msb-add is-soft" data-act="day-edit" data-date="${esc(d.date)}">✏️ ویرایش برنامه‌ی روز</button>` : '',
         AP.can('reviews.write') && !d.isFuture && hasReport ? `<button type="button" class="msb-add is-soft" data-act="seen" data-date="${esc(d.date)}">${d.review && d.review.reviewed ? 'ویرایش کامنت' : '👁 مشاهده شد'}</button>` : '',
       ].filter(Boolean).join('');
     } else if (ctx.selfUrgent && d.schedule && d.schedule.isWorkingDay && (d.isToday || d.isFuture)) {
@@ -443,7 +443,12 @@
             $$('[data-act="urgent"]', root).forEach((b) => b.addEventListener('click', () => {
               AP.openUrgentTaskForm(userId, r.user.fullName, () => AP.refresh(), b.dataset.date);
             }));
-            $$('[data-act="schedule"]', root).forEach((b) => b.addEventListener('click', async () => {
+            $$('[data-act="schedule"], [data-act="day-edit"]', root).forEach((b) => b.addEventListener('click', async () => {
+              // «ویرایش برنامه‌ی روز»: با مجوز plan.edit_team ⇒ ویرایش تسک‌های همان روز (AP.dayTasksEditor)؛ وگرنه فقط ساعت کاری روز
+              if (b.dataset.act === 'day-edit' && AP.can('plan.edit_team') && AP.dayTasksEditor) {
+                AP.dayTasksEditor.open({ userId, userName: r.user.fullName, date: b.dataset.date, onClose: () => AP.refresh() });
+                return;
+              }
               if (!AP.scheduleTab || !AP.scheduleTab.editModal) return;
               try {
                 const sr = await AP.api(`/admin/users/${userId}/schedule?from=${b.dataset.date}&to=${b.dataset.date}`);
