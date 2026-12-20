@@ -41,6 +41,7 @@ function setup({ ov = OV(), plan = PLAN(), week = WEEK(), planError = null, ovEr
     views: {}, nav: [], state: { me: { id: 1, role: 'admin' } },
     can: (...p) => p.every((x) => perms.includes(x)),
     esc, icon: () => '',
+    avatar: (n) => `<span class="avatar">${esc(n)}</span>`,
     badge: (cls, text) => `<span class="badge ${esc(cls)}">${esc(text)}</span>`,
     ROLE: { admin: 'ادمین', manager: 'سرپرست', employee: 'کارمند', hr: 'منابع انسانی' },
     glance: Object.assign((o) => `<section class="card pfx"><h2>${esc(o && o.hero && o.hero.title)}</h2><p>${(o && o.hero && o.hero.metaHtml) || ''}</p>${(o && o.hero && o.hero.actionsHtml) || ''}<pre class="g">${JSON.stringify((o && o.groups) || [])}</pre></section>`, { mount: () => {} }), // glance.js جداگانه تست می‌شود
@@ -132,11 +133,11 @@ describe('کارت هیرو و انتخاب کارمند (لیست کشویی)',
 });
 
 describe('اطلاعات کارمند، حالت‌ها و تابلو', () => {
-  test('نشان‌ها: شیفت مؤثر، وضعیت برنامه، قابل‌ویرایش/فقط‌خواندنی (دلیل قفل)', async () => {
+  test('نشان‌ها: شیفت مؤثر، وضعیت برنامه؛ فقط‌خواندنی فقط با دلیل قفل (نشان «قابل ویرایش» نیست)', async () => {
     let t = setup();
     let { html } = await t.def.render('7');
-    assert.match(html, /شیفت مؤثر: عصر \(<bdi dir="ltr">15:30–21:00<\/bdi>\)/);
-    assert.match(html, /✎ قابل ویرایش/);
+    assert.match(html, /شیفت مؤثر: <b>عصر \(<bdi dir="ltr">15:30–21:00<\/bdi>\)<\/b>/);
+    assert.doesNotMatch(html, /قابل ویرایش|تنظیم‌شده توسط سرپرست/); // نشان‌های اضافی حذف شده‌اند
     assert.match(html, /np-wr-date">۱۴۰۵\/۰۷\/۰۴<\/b><span class="np-wr-sep">تا<\/span><b class="np-wr-date">۱۴۰۵\/۰۷\/۱۰<\/b><span class="np-wr-tag">هفته‌ی بعد<\/span>/);
     for (const [plan, text] of [
       [{ editable: false, lockReason: 'week_started' }, 'فقط‌خواندنی (هفته شروع شده)'],
@@ -146,7 +147,6 @@ describe('اطلاعات کارمند، حالت‌ها و تابلو', () => {
       t = setup({ plan: PLAN({ plan }) });
       ({ html } = await t.def.render('7'));
       assert.ok(html.includes(text), text);
-      assert.doesNotMatch(html, /✎ قابل ویرایش/);
     }
   });
 

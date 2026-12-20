@@ -106,20 +106,21 @@
   function pickHtml(ov, userId, w, p) {
     const me = (ov.employees || []).find((e) => e.id === userId) || {};
     let tags = '';
-    let extra = '';
+    let shift = '';
     if (p && w) {
       const plan = p.plan;
       const [cls, label] = PLAN_STATUS[plan.id ? (plan.status === 'submitted' ? 'submitted' : 'draft') : 'none'];
+      // نشان «قابل ویرایش» و «تنظیم‌شده توسط سرپرست» نمایش داده نمی‌شود؛ فقط وقتی برنامه قفل/فقط‌خواندنی است دلیلش دیده می‌شود (وگرنه کاربر نمی‌داند چرا نمی‌تواند ویرایش کند)
+      const locked = !plan.editable || me.isSelf ? editBadge(plan, !!me.isSelf) : '';
       tags = `${me.role ? AP.badge(['admin', 'owner'].includes(me.role) ? 'purple' : me.role === 'manager' ? 'blue' : '', AP.ROLE[me.role] || me.role) : ''}
         ${AP.badge('', me.department || 'بدون دپارتمان')}
-        ${AP.badge(cls, label, true)}
-        ${plan.managerConfigured ? AP.badge('approved', 'تنظیم‌شده توسط سرپرست', true) : ''}
-        ${editBadge(plan, !!me.isSelf)}`;
-      extra = `<div class="muted np-shift">شیفت مؤثر: ${esc(shiftText(p.days)).replace(/\((\d{1,2}:\d{2})–(\d{1,2}:\d{2})\)/, '(<bdi dir="ltr">$1–$2</bdi>)')}</div>`;
+        ${AP.badge(cls, label, true)}${locked}`;
+      shift = `<span class="np-shift"><span aria-hidden="true">🕒</span> شیفت مؤثر: <b>${esc(shiftText(p.days)).replace(/\((\d{1,2}:\d{2})–(\d{1,2}:\d{2})\)/, '(<bdi dir="ltr">$1–$2</bdi>)')}</b></span>`;
     }
+    const avatar = userId && AP.avatar ? AP.avatar(me.fullName || '', 'lg', userId) : '';
     return `<section class="card np-pick" aria-label="انتخاب کارمند">
-      <label class="field np-pick-field"><span>کارمند</span>${selectHtml(ov, userId)}</label>
-      ${userId && p ? `<div class="np-pick-info">${tags ? `<div class="tags">${tags}</div>` : ''}${extra}</div>
+      <div class="np-pick-who">${avatar}<label class="np-pick-field"><span class="np-pick-cap">کارمند</span>${selectHtml(ov, userId)}</label></div>
+      ${userId && p ? `<div class="np-pick-info"><div class="tags">${tags}</div>${shift}</div>
       <button type="button" class="btn ghost small np-pick-go" data-go-weekly="${esc(userId)}">وضعیت تسک‌های انجام‌شده ◀</button>` : ''}
     </section>`;
   }
