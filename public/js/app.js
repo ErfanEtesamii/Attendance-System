@@ -3890,10 +3890,36 @@
       const rows = rEl('div', 'rr-rows');
       const sum = rEl('div', 'rr-sum');
       const msg = rEl('div', 'rr-msg', note); msg.setAttribute('role', 'alert');
+      // مدت فقط به شکل کامل «ساعت:دقیقه» (۰۱:۳۰) معتبر است؛ ورودی ناقص (مثل «۱۸:۳» یا «۱۸») ⇒ ۰
       const parseMin = (v) => {
-        const t = asciiDigits(v).trim();
-        let m = /^(\d{1,2}):([0-5]\d)$/.exec(t); if (m) return Number(m[1]) * 60 + Number(m[2]);
-        m = /^(\d+)$/.exec(t); return m ? Number(m[1]) : 0;
+        const m = /^(\d{2}):([0-5]\d)$/.exec(asciiDigits(v).trim());
+        return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+      };
+      const toHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+      const digitsOf = (s) => asciiDigits(s).replace(/\D/g, '');
+      // ماسک «ساعت:دقیقه»: کاربر فقط رقم می‌زند؛ با رسیدن به رقم سوم «:» خودکار می‌آید و رقم سوم و چهارم دقیقه‌اند
+      const maskDuration = (el, ev) => {
+        const prevDigits = digitsOf(el._prev || '');
+        const caret = el.selectionStart == null ? el.value.length : el.selectionStart;
+        let d = digitsOf(el.value);
+        let before = digitsOf(el.value.slice(0, caret)).length;
+        const type = ev && ev.inputType;
+        if (d.length === prevDigits.length && before > 0 && type === 'deleteContentBackward') { d = d.slice(0, before - 1) + d.slice(before); before -= 1; } // پاک‌کردنِ «:» ⇒ رقم قبل از آن حذف شود
+        else if (d.length === prevDigits.length && type === 'deleteContentForward') d = d.slice(0, before) + d.slice(before + 1);
+        else if (type === 'insertFromPaste') { // «1:30» یا «1.30» چسبانده‌شده ⇒ ساعتِ تک‌رقمی صفر پشتش می‌گیرد
+          const p = /^\s*(\d{1,2})\s*[:٫.]\s*(\d{1,2})\s*$/.exec(asciiDigits(el.value));
+          if (p) { d = p[1].padStart(2, '0') + p[2].padStart(2, '0'); before = d.length; }
+        } else if (ev && /^[:٫.]$/.test(ev.data || '') && d.length === 1) { d = `0${d}`; before = 2; } // «1» و بعد «:» ⇒ «01»
+        d = d.slice(0, 4);
+        before = Math.min(before, d.length);
+        const out = d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
+        if (out !== el.value) {
+          el.value = out;
+          const pos = before > 2 ? before + 1 : before;
+          try { el.setSelectionRange(pos, pos); } catch (_) { /* برخی کیبوردها */ }
+        }
+        el._prev = out;
+        el.setAttribute('aria-invalid', out.length === 5 && !parseMin(out) ? 'true' : 'false');
       };
       const refresh = () => {
         const total = [...rows.querySelectorAll('.rr-min')].reduce((n, el) => n + parseMin(el.value), 0);
@@ -3904,10 +3930,12 @@
         if (rows.children.length >= 20) return;
         const row = rEl('div', 'rr-row');
         const t = document.createElement('input'); t.type = 'text'; t.className = 'rr-title'; t.maxLength = 120; t.placeholder = 'عنوان کار'; t.value = title; t.setAttribute('aria-label', 'عنوان کار');
-        const m = document.createElement('input'); m.type = 'text'; m.className = 'rr-min'; m.setAttribute('inputmode', 'numeric'); m.placeholder = 'دقیقه'; m.value = minutes; m.dir = 'ltr'; m.setAttribute('aria-label', 'مدت (دقیقه یا ۱:۳۰)');
-        m.addEventListener('input', refresh);
+        const m = document.createElement('input'); m.type = 'text'; m.className = 'rr-min'; m.setAttribute('inputmode', 'numeric'); m.maxLength = 5; m.placeholder = '00:00'; m.dir = 'ltr'; m.autocomplete = 'off';
+        m.setAttribute('aria-label', 'مدت (ساعت و دقیقه، مثل ۰۱:۳۰)');
+        m.value = typeof minutes === 'number' ? toHHMM(minutes) : String(minutes || ''); m._prev = m.value;
+        m.addEventListener('input', (ev) => { maskDuration(m, ev); refresh(); });
         const x = rEl('button', 'rr-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'حذف ردیف');
-        x.addEventListener('click', () => { if (rows.children.length > 1) { row.remove(); refresh(); } else { t.value = ''; m.value = ''; refresh(); } });
+        x.addEventListener('click', () => { if (rows.children.length > 1) { row.remove(); refresh(); } else { t.value = ''; m.value = ''; m._prev = ''; m.setAttribute('aria-invalid', 'false'); refresh(); } });
         row.append(t, m, x); rows.appendChild(row);
       };
       (prefill.length ? prefill : ['']).slice(0, 20).forEach((p) => addRow(typeof p === 'string' ? p : p.title, typeof p === 'string' ? '' : (p.minutes || '')));
@@ -3919,7 +3947,7 @@
         const tasks = [...rows.children].map((r) => ({ title: r.querySelector('.rr-title').value.trim(), minutes: asciiDigits(r.querySelector('.rr-min').value).trim() })).filter((t) => t.title || t.minutes);
         if (!tasks.length) { msg.textContent = 'دست‌کم یک کار را بنویسید.'; return; }
         const bad = tasks.find((t) => !t.title || !parseMin(t.minutes));
-        if (bad) { msg.textContent = !bad.title ? 'عنوان هر کار را بنویسید.' : `مدت «${bad.title}» را به دقیقه یا مثل ۱:۳۰ بنویسید.`; return; }
+        if (bad) { msg.textContent = !bad.title ? 'عنوان هر کار را بنویسید.' : `مدت «${bad.title}» را کامل و به شکل ساعت:دقیقه بنویسید (مثلاً ۰۱:۳۰ یعنی یک ساعت و سی دقیقه).`; return; }
         finish(tasks);
       });
       const no = rEl('button', 'btn secondary', 'انصراف'); no.type = 'button'; no.addEventListener('click', () => finish(null));
