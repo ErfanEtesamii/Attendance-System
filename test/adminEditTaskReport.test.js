@@ -47,6 +47,33 @@ describe('ویرایش گزارش تسک توسط admin/owner', () => {
     assert.equal(svc.editDoneReport(admin, emp.id, task.id, { date, startTime: '09:00', endTime: '10:00' }).code, 'TIME_ONLY_FOR_DONE');
   });
 
+  test('تغییر وضعیت توسط admin/owner: روز گذشته‌ی بی‌پاسخ ⇒ done دیرهنگام؛ علت؛ audit؛ اعتبارسنجی', () => {
+    const plans = require('../src/repositories/weeklyPlanRepository'); const cal = require('../src/engine/calendarService'); const tr = require('../src/services/taskReportService');
+    const { addDays } = require('../src/utils/shiftDay');
+    const past = addDays(tr.reportDateFor(emp), -1);
+    const plan = plans.getOrCreate(emp.id, cal.weekStartOf(past, 6));
+    const t = plans.addTask(plan.id, { title: 'تسک دیروز', plannedDate: past });
+    assert.equal(logs.findByTaskDate(t.id, past), null, 'بی‌پاسخ');
+
+    assert.equal(svc.setTaskStatus(boss, emp.id, t.id, { date: past, status: 'done' }).code, 'FORBIDDEN');
+    assert.equal(svc.setTaskStatus(admin, emp.id, t.id, { date: past, status: 'x' }).code, 'INVALID_STATUS');
+    assert.equal(svc.setTaskStatus(admin, emp.id, t.id, { date: addDays(tr.reportDateFor(emp), 1), status: 'done' }).code, 'DATE_IN_FUTURE');
+    assert.equal(svc.setTaskStatus(admin, boss.id, t.id, { date: past, status: 'done' }).code, 'TASK_NOT_FOUND', 'تسک مال کارمند دیگری است');
+    assert.equal(svc.setTaskStatus(admin, emp.id, t.id, { date: addDays(past, -3), status: 'done' }).code, 'TASK_NOT_IN_DAY', 'تسک جزو آن روز نیست');
+    assert.equal(svc.setTaskStatus(admin, emp.id, t.id, { date: past, status: 'not_done' }).code, 'REASON_REQUIRED');
+    assert.equal(svc.setTaskStatus(admin, emp.id, t.id, { date: past, status: 'partial', reasonCode: 'other' }).code, 'REASON_TEXT_REQUIRED');
+
+    let r = svc.setTaskStatus(owner, emp.id, t.id, { date: past, status: 'done', reason: 'روز شنبه انجام شده بود' });
+    assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(r.changed, true); assert.equal(r.status, 'done');
+    let row = logs.findByTaskDate(t.id, past); assert.equal(row.status, 'done'); assert.equal(row.answered_late, 1);
+    const a = require('../src/db/connection').getDb().prepare("SELECT details FROM audit_log WHERE action = 'task_status_set_by_admin' ORDER BY id DESC LIMIT 1").get();
+    assert.match(a.details, /روز شنبه/);
+    assert.equal(svc.setTaskStatus(owner, emp.id, t.id, { date: past, status: 'done' }).changed, false, 'بدون تغییر');
+
+    r = svc.setTaskStatus(admin, emp.id, t.id, { date: past, status: 'not_done', reasonCode: 'no_time' });
+    assert.equal(r.ok, true); row = logs.findByTaskDate(t.id, past); assert.equal(row.status, 'not_done'); assert.equal(row.reason_code, 'no_time');
+  });
+
   test('دفترچه‌ی برنامه (getPlanState): ساعتِ انجام روزبه‌روز در days[i].doneTimes می‌آید', () => {
     const planAdmin = require('../src/services/weeklyPlanAdminService'); const cal = require('../src/engine/calendarService');
     logs.upsert({ taskId: task.id, userId: emp.id, logDate: date, status: 'done' });
