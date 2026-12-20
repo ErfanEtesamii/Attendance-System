@@ -170,7 +170,7 @@
         ${AP.glance({
           hero: {
             title: 'برنامه‌ی هفته', icon: 'attendance',
-            metaHtml: `هفته‌ی ${esc(ov.jalaliStart)} تا ${esc(ov.jalaliEnd)}${ov.isNextWeek ? ' (هفته‌ی بعد)' : ''}`,
+            metaHtml: `<span class="np-weekrange"><span class="np-wr-ic" aria-hidden="true">📅</span><span class="np-wr-label">هفته‌ی</span><b class="np-wr-date">${esc(ov.jalaliStart)}</b><span class="np-wr-sep">تا</span><b class="np-wr-date">${esc(ov.jalaliEnd)}</b>${ov.isNextWeek ? '<span class="np-wr-tag">هفته‌ی بعد</span>' : ''}</span>`,
             actionsHtml: `${weekNavHtml(ov)}<button type="button" class="btn ghost small" data-print>${icon('download', 14)} چاپ</button>`,
           },
           groups: glanceGroups(ov, p),

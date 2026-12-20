@@ -137,7 +137,7 @@ describe('اطلاعات کارمند، حالت‌ها و تابلو', () => {
     let { html } = await t.def.render('7');
     assert.match(html, /شیفت مؤثر: عصر \(<bdi dir="ltr">15:30–21:00<\/bdi>\)/);
     assert.match(html, /✎ قابل ویرایش/);
-    assert.match(html, /هفته‌ی ۱۴۰۵\/۰۷\/۰۴ تا ۱۴۰۵\/۰۷\/۱۰ \(هفته‌ی بعد\)/);
+    assert.match(html, /np-wr-date">۱۴۰۵\/۰۷\/۰۴<\/b><span class="np-wr-sep">تا<\/span><b class="np-wr-date">۱۴۰۵\/۰۷\/۱۰<\/b><span class="np-wr-tag">هفته‌ی بعد<\/span>/);
     for (const [plan, text] of [
       [{ editable: false, lockReason: 'week_started' }, 'فقط‌خواندنی (هفته شروع شده)'],
       [{ editable: false, lockReason: 'month_closed' }, 'فقط‌خواندنی (ماه بسته)'],

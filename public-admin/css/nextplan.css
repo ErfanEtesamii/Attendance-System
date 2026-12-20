@@ -63,3 +63,11 @@
 .np-main { margin-top: var(--space-3); }
 @media (max-width: 640px) { .np-pick { padding: var(--space-3); } .np-pick-field { flex-basis: 100%; } .np-pick-go { margin-inline-start: 0; } }
 @media print { .np-pick-field, .np-pick-go { display: none !important; } }
+
+/* بازه‌ی هفته زیر عنوان «برنامه‌ی هفته»: نشان درشت و خوانا */
+.np-weekrange { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; padding: 7px 16px; border-radius: 999px; background: linear-gradient(90deg, var(--brand-soft), color-mix(in srgb, var(--accent) 14%, var(--card))); border: 1.5px solid color-mix(in srgb, var(--brand) 35%, var(--border)); box-shadow: var(--shadow-1); font-size: var(--fs-md); font-weight: 800; color: var(--text); }
+.np-wr-ic { font-size: 1.1em; }
+.np-wr-label, .np-wr-sep { color: var(--hint); font-weight: 700; }
+.np-wr-date { color: var(--brand); font-size: 1.12em; letter-spacing: .3px; font-variant-numeric: tabular-nums; }
+.np-wr-tag { padding: 2px 10px; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-size: var(--fs-xs); font-weight: 800; }
+@media (max-width: 640px) { .np-weekrange { font-size: var(--fs-sm); padding: 6px 12px; } }
