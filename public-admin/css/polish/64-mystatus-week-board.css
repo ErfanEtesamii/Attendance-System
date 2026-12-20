@@ -1,20 +1,20 @@
-/* ===== ۶۴) «وضعیت من»: تابلوی «روزهای هفته» (۴ کارت بالا + ۳ کارت پایین) + سه دکمه‌ی فیلتر ===== 
+/* ===== ۶۴) «وضعیت من»: تابلوی (تمِ فیروزه‌ای/کرم هم‌رنگ کارت‌های بالای صفحه؛ نوارِ روزها مثل روبانِ طرح نمونه) «روزهای هفته» (۴ کارت بالا + ۳ کارت پایین) + سه دکمه‌ی فیلتر ===== 
    جایگزین بصریِ شبکه‌ی قبلی (.week-grid / لایه‌ی ۶۳) فقط در همین صفحه؛ نمای هفتگیِ تیم/پروفایل کارمند دست‌نخورده است.
    رنگ‌ها فقط از توکن‌های رسمی پنل می‌آیند. دکمه‌ها: 🔁 روتین، 📌 روزانه (پیش‌فرض)، ⚡ فوری. */
 
 /* ---------- دکمه‌های فیلتر ---------- */
 .msb-filters { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 4px 0 16px; padding: 6px; }
 .msb-f {
-  --fk: var(--purple);
+  --fk: var(--accent-2);
   position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 14px;
   border-radius: 999px; cursor: pointer; font: inherit; font-weight: 800; font-size: 14px; color: var(--text);
   background: var(--card); border: 1.5px solid color-mix(in srgb, var(--fk) 26%, var(--border));
   box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent);
   transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease, color .18s ease;
 }
-.msb-f-routine { --fk: color-mix(in srgb, var(--blue) 55%, var(--green)); }
-.msb-f-daily { --fk: var(--purple); }
-.msb-f-urgent { --fk: var(--red); }
+.msb-f-routine { --fk: var(--green); }
+.msb-f-daily { --fk: var(--accent-2); }
+.msb-f-urgent { --fk: var(--accent-dark, var(--accent)); }
 .msb-f:hover { transform: translateY(-2px); border-color: var(--fk); box-shadow: 0 10px 20px -12px var(--fk); }
 .msb-f:active { transform: translateY(0) scale(.97); }
 .msb-f:focus-visible { outline: 3px solid color-mix(in srgb, var(--fk) 45%, transparent); outline-offset: 2px; }
@@ -48,75 +48,81 @@
   .msb-f { flex: 1 1 auto; justify-content: center; }
 }
 
-/* ---------- کارت روز ---------- */
+/* ---------- کارت روز: کاغذِ کرم با قاب فیروزه‌ای (هم‌رنگ کارت‌های بالای صفحه) ---------- */
 .msb-day {
-  --dk: var(--purple);
-  position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 20px;
+  --dk: var(--accent-2);                                   /* رنگ اصلی کارت: فیروزه‌ای پنل */
+  --paper: color-mix(in srgb, var(--accent) 7%, var(--card)); /* کاغذ کرم */
+  --rb: color-mix(in srgb, var(--accent) 30%, var(--hint));    /* روبان خاکستریِ‌ شنی مثل طرح نمونه */
+  --rb-2: color-mix(in srgb, var(--accent) 18%, var(--hint));
+  position: relative; display: flex; flex-direction: column; border-radius: 22px; padding-top: 18px;
   background:
-    radial-gradient(120% 60% at 100% 0%, color-mix(in srgb, var(--dk) 7%, transparent), transparent 60%),
-    var(--card);
-  border: 1px solid color-mix(in srgb, var(--dk) 22%, var(--border));
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent), 0 18px 30px -24px color-mix(in srgb, var(--dk) 55%, transparent);
+    radial-gradient(120% 55% at 100% 0%, color-mix(in srgb, var(--accent-2) 9%, transparent), transparent 62%),
+    var(--paper);
+  border: 1.5px solid color-mix(in srgb, var(--dk) 30%, var(--border));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent), 0 18px 30px -24px color-mix(in srgb, var(--dk) 60%, transparent);
   transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
   animation: msb-in .45s cubic-bezier(.2, .8, .2, 1) both;
 }
 .msb-day:nth-child(1) { animation-delay: .02s; } .msb-day:nth-child(2) { animation-delay: .07s; } .msb-day:nth-child(3) { animation-delay: .12s; }
 .msb-day:nth-child(4) { animation-delay: .17s; } .msb-day:nth-child(5) { animation-delay: .22s; } .msb-day:nth-child(6) { animation-delay: .27s; } .msb-day:nth-child(7) { animation-delay: .32s; }
 @keyframes msb-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
-.msb-day:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--dk) 55%, var(--border)); box-shadow: 0 2px 4px color-mix(in srgb, var(--text) 6%, transparent), 0 26px 38px -24px var(--dk); }
-.msb-day.is-past { --dk: color-mix(in srgb, var(--purple) 55%, var(--hint)); }
-.msb-day:has(.msb-chips .badge.leave) { --dk: var(--purple); }
-.msb-day:has(.msb-chips .badge.mission) { --dk: var(--blue); }
+.msb-day:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--dk) 60%, var(--border)); box-shadow: 0 2px 4px color-mix(in srgb, var(--text) 6%, transparent), 0 26px 38px -24px var(--dk); }
+.msb-day.is-past { --rb: color-mix(in srgb, var(--accent) 22%, var(--hint)); --rb-2: color-mix(in srgb, var(--accent) 12%, var(--hint)); }
+.msb-day:has(.msb-chips .badge.leave) { --dk: var(--accent-dark, var(--accent)); }
+.msb-day:has(.msb-chips .badge.mission) { --dk: var(--green); }
 .msb-day:has(.msb-chips .badge.holiday) { --dk: var(--hint); }
 .msb-day:has(.msb-chips .badge.absent) { --dk: var(--red); }
 
-/* سربرگِ روبانی (مثل برچسبِ آویزانِ هر روز در طرح نمونه) */
+/* نوارِ روز: روبانِ آویزان (شنبه، یکشنبه، دوشنبه، ...) مثل طرح نمونه — کمی بیرون‌زده از دو طرف کارت، با دو «ریسمان» بالا */
 .msb-head {
-  position: relative; display: flex; align-items: center; gap: 8px; padding: 12px 14px 11px; color: #fff;
-  background: linear-gradient(120deg, var(--dk), color-mix(in srgb, var(--dk) 68%, var(--brand)));
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0 -9px; padding: 9px 16px 9px; color: var(--text);
+  background: linear-gradient(180deg, var(--rb), var(--rb-2));
+  border-radius: 8px;
+  box-shadow: 0 6px 12px -6px color-mix(in srgb, var(--text) 40%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 35%, transparent), inset 0 -2px 0 color-mix(in srgb, var(--text) 12%, transparent);
 }
-.msb-head::before { /* برق ملایم روی روبان */
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(160px 70px at 0% 0%, color-mix(in srgb, #fff 24%, transparent), transparent 70%);
+.msb-head::before, .msb-head::after { /* ریسمان‌های آویز */
+  content: ""; position: absolute; top: -17px; width: 2px; height: 20px; background: color-mix(in srgb, var(--text) 55%, transparent); border-radius: 2px; transform: rotate(var(--rot));
 }
-.msb-head::after { /* دو «میخِ» کوچک دو سرِ روبان */
-  content: ""; position: absolute; inset-inline-end: 12px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%;
-  background: color-mix(in srgb, #fff 55%, transparent); box-shadow: -10px 0 0 color-mix(in srgb, #fff 30%, transparent); display: none;
-}
-.msb-dn { position: relative; display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.msb-head::before { inset-inline-start: 26px; --rot: -12deg; }
+.msb-head::after { inset-inline-end: 26px; --rot: 12deg; }
+.msb-dn { position: relative; display: flex; align-items: baseline; gap: 8px; line-height: 1.3; min-width: 0; flex-wrap: wrap; }
 .msb-wd { font-size: 16px; font-weight: 900; letter-spacing: -.1px; }
-.msb-dt { font-size: 11.5px; font-weight: 700; opacity: .85; }
+.msb-dt { font-size: 11.5px; font-weight: 700; opacity: .75; }
 .msb-now {
   position: relative; font-size: 10.5px; font-weight: 900; padding: 2px 10px; border-radius: 999px;
-  background: var(--accent, #f7a01d); color: #1d1500; box-shadow: 0 4px 10px -4px var(--accent, #f7a01d);
+  background: var(--accent); color: #1d1500; box-shadow: 0 4px 10px -4px var(--accent);
   animation: msb-pulse 2.4s ease-in-out infinite;
 }
-@keyframes msb-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent, #f7a01d) 55%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
-.msb-cnt { position: relative; margin-inline-start: auto; font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, #fff 22%, transparent); backdrop-filter: blur(2px); }
+@keyframes msb-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+.msb-cnt { position: relative; margin-inline-start: auto; font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--card) 70%, transparent); color: var(--text); }
 
-.msb-bar { height: 4px; background: color-mix(in srgb, var(--dk) 14%, transparent); }
-.msb-bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: linear-gradient(90deg, var(--green), color-mix(in srgb, var(--green) 55%, #fff)); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+.msb-bar { height: 4px; margin: 12px 4px 0; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--dk) 14%, transparent); }
+.msb-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--green), var(--accent-2)); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
 .msb-bar.is-empty { background: transparent; }
 
-.msb-card-body { display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 14px; flex: 1; }
+/* بدنه: خط‌های نقطه‌چینِ کاغذ (فقط پس‌زمینه‌ی بخش‌های خالی) */
+.msb-card-body { display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 14px; flex: 1;
+  border-radius: 0 0 20px 20px;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--hint) 24%, transparent) 1px, transparent 1.4px); background-size: 9px 26px; background-position: 0 20px; }
 .msb-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .msb-chips .badge { font-size: 10.5px; padding: 1px 9px; border-radius: 999px; }
 .msb-day .day-att { flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 10px; border-radius: 12px;
-  background: color-mix(in srgb, var(--dk) 7%, var(--card-2)); font-size: 11px; font-weight: 600; }
+  background: color-mix(in srgb, var(--accent-2) 9%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent-2) 18%, transparent); font-size: 11px; font-weight: 600; }
 .msb-day .day-att > span:first-child { font-size: 12.5px; font-weight: 800; color: var(--text); }
 
-/* امروز: هاله و روبان پررنگ‌تر */
-.msb-day.is-today { --dk: var(--brand); border-color: color-mix(in srgb, var(--accent, #f7a01d) 60%, var(--brand));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #f7a01d) 22%, transparent), 0 26px 40px -24px var(--brand); }
-.msb-day.is-today .msb-head { background: radial-gradient(240px 100px at 100% -40%, color-mix(in srgb, var(--accent, #f7a01d) 50%, transparent), transparent 70%), linear-gradient(120deg, var(--brand), color-mix(in srgb, var(--brand) 70%, var(--accent-2, var(--purple)))); color: var(--on-brand); }
+/* امروز: روبانِ فیروزه‌ای-سبز با هاله‌ی طلایی (هم‌رنگ کارت «کارکرد این ماه») */
+.msb-day.is-today { --dk: var(--accent-2); border-color: color-mix(in srgb, var(--accent) 65%, var(--accent-2));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent), 0 26px 40px -24px var(--accent-2); }
+.msb-day.is-today .msb-head { color: #fff; background: radial-gradient(200px 80px at 100% -30%, color-mix(in srgb, var(--accent) 45%, transparent), transparent 70%), linear-gradient(120deg, var(--accent-2), color-mix(in srgb, var(--accent-2) 62%, var(--green))); }
+.msb-day.is-today .msb-cnt { background: color-mix(in srgb, #fff 24%, transparent); color: #fff; }
 .msb-day.is-today .msb-wd { font-size: 17px; }
 
 /* ---------- تسک‌ها ---------- */
-.msb-sec { border-radius: 14px; overflow: hidden; --sk: var(--purple);
-  border: 1px solid color-mix(in srgb, var(--sk) 22%, var(--border)); background: color-mix(in srgb, var(--sk) 4%, var(--card)); }
-.msb-sec.msb-routine { --sk: color-mix(in srgb, var(--blue) 55%, var(--green)); }
-.msb-sec.msb-daily { --sk: var(--purple); }
-.msb-sec.msb-urgent { --sk: var(--red); }
+.msb-sec { border-radius: 14px; overflow: hidden; --sk: var(--accent-2);
+  border: 1px solid color-mix(in srgb, var(--sk) 22%, var(--border)); background: color-mix(in srgb, var(--sk) 5%, var(--card)); }
+.msb-sec.msb-routine { --sk: var(--green); }
+.msb-sec.msb-daily { --sk: var(--accent-2); }
+.msb-sec.msb-urgent { --sk: var(--accent-dark, var(--accent)); }
 .msb-sec-h { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 11.5px; font-weight: 800; color: var(--sk);
   background: color-mix(in srgb, var(--sk) 11%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--sk) 16%, transparent); }
 .msb-sec-h b { margin-inline-start: auto; font-size: 10.5px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--sk) 18%, transparent); }
@@ -138,7 +144,7 @@
   background: color-mix(in srgb, var(--green) 12%, transparent); color: var(--green); }
 .msb-own { display: inline-flex; gap: 5px; }
 .msb-mini { font: inherit; font-size: 10.5px; font-weight: 800; min-height: 24px; padding: 0 10px; border-radius: 999px; cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--border)); background: color-mix(in srgb, var(--brand) 6%, var(--card)); color: var(--brand); }
+  border: 1px solid color-mix(in srgb, var(--accent-2) 35%, var(--border)); background: color-mix(in srgb, var(--accent-2) 7%, var(--card)); color: var(--teal-text); }
 .msb-mini.is-del { border-color: color-mix(in srgb, var(--red) 35%, var(--border)); color: var(--red); background: color-mix(in srgb, var(--red) 6%, var(--card)); }
 .msb-mini:hover { filter: brightness(.96); }
 
@@ -148,9 +154,9 @@
 
 .msb-foot { margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--border); }
 .msb-add { font: inherit; font-size: 11.5px; font-weight: 800; width: 100%; min-height: 32px; border-radius: 999px; cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--red) 30%, var(--border)); color: var(--red); background: color-mix(in srgb, var(--red) 5%, var(--card)); transition: all .15s ease; }
-.msb-add:hover { background: color-mix(in srgb, var(--red) 12%, var(--card)); transform: translateY(-1px); }
-.msb-add:focus-visible, .msb-mini:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 40%, transparent); outline-offset: 2px; }
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); color: var(--text); background: color-mix(in srgb, var(--accent) 10%, var(--card)); transition: all .15s ease; }
+.msb-add:hover { background: color-mix(in srgb, var(--accent) 22%, var(--card)); transform: translateY(-1px); }
+.msb-add:focus-visible, .msb-mini:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent-2) 45%, transparent); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .msb-day, .msb-now { animation: none; }
