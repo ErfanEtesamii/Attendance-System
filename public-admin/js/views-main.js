@@ -677,7 +677,7 @@
         },
       });
 
-      const tabs = [['attendance', 'تردد'], ...((d.remoteDays || []).length ? [['remote', 'دورکاری']] : []), ['leave', 'مرخصی و مأموریت'], ['disputes', 'اعتراض‌ها'], ['info', 'اطلاعات و ویرایش']];
+      const tabs = [['attendance', 'تردد'], ...((d.remoteDays || []).length ? [['remote', 'دورکاری']] : []), ['leave', 'مرخصی و مأموریت'], ['disputes', 'اعتراض‌ها'], ['info', AP.can('users.write') ? 'اطلاعات و ویرایش' : 'رزومه']];
       if (AP.scheduleTab && AP.can('schedule.read')) tabs.push(['schedule', 'برنامه‌ی روزبه‌روز']); // B2
       if (d.team.length) tabs.push(['team', 'اعضای تیم']);
       if (AP.can('audit.read')) tabs.push(['activity', 'سوابق و رویدادها']);
@@ -836,14 +836,9 @@
         },
         info() {
           const resumeHolder = AP.resume ? `<section class="inf-box"><h3 class="inf-title">رزومه</h3>${AP.resume.holder()}</section>` : '';
-          if (!AP.can('users.write')) {
-            return `${resumeHolder}<section class="inf-box"><h3 class="inf-title">اطلاعات پنل</h3><div class="card"><div class="kv">
-              <div class="kv-row"><span>نام</span><span>${esc(u.fullName)}</span></div>
-              <div class="kv-row"><span>کد پرسنلی</span><span>${esc(faD(u.personnelCode || '—'))}</span></div>
-              <div class="kv-row"><span>دپارتمان</span><span>${esc(u.department || '—')}</span></div>
-              <div class="kv-row"><span>نقش</span><span>${esc(AP.ROLE[u.role])}</span></div>
-              <div class="kv-row"><span>آیدی تلگرام</span><span class="ltr">${esc(u.telegramUserId || '—')}</span></div></div></div></section>`;
-          }
+          // «اطلاعات پنل» (فرم تنظیمات: نرخ ساعتی، بیمه، دپارتمان، نقش، سرپرست و …) فقط مدیریتی است؛
+          // کارمند، سرپرست و منابع انسانی فقط «رزومه» را می‌بینند (سرور هم PATCH/PUT این بخش را ۴۰۳ می‌کند).
+          if (!AP.can('users.write')) return resumeHolder;
           const full = users.find((x) => x.id === u.id) || { ...u, managerId: u.managerId };
           return `${resumeHolder}<section class="inf-box"><h3 class="inf-title">اطلاعات پنل</h3><div class="card"><form class="form" id="pf-form">${employeeFormFields({ ...full, managerId: u.managerId, isActive: u.isActive }, users)}
             <div class="form-msg"></div>

@@ -74,19 +74,39 @@
     return `<div class="rs-mbti"><div class="rs-mbti-head"><div class="rs-mbti-letters" aria-label="${esc(m.type)}">${letters}</div><span class="rs-mbti-title">${esc(m.title || '')}</span></div>${bars}</div>`;
   }
 
+  // آیکن‌های خطی کوچک برای ردیف‌های اطلاعات تماس
+  const svg = (d) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICO = {
+    phone: svg('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'),
+    mail: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'),
+    pin: svg('<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>'),
+    home: svg('<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>'),
+    link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>'),
+    cake: svg('<path d="M4 21h16v-7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M4 16c2 1.5 4 1.5 6 0s4-1.5 6 0 3 1 4 0"/><path d="M12 12V8"/><path d="M12 4c1 1 1 2 0 3-1-1-1-2 0-3z"/>'),
+    sos: svg('<path d="M12 3 3 19h18z"/><path d="M12 10v4"/><path d="M12 17h.01"/>'),
+  };
+  const ci = (ic, label, html, cls = '') => `<div class="rs-ci-i ${cls}"><span class="rs-ci-ic" aria-hidden="true">${ICO[ic]}</span><div class="rs-ci-t"><em>${label}</em><b>${html}</b></div></div>`;
+
   function sideHtml(u, d, mbti) {
     const c = d.contact || {};
+    const e = d.emergency || {};
+    const hasSos = !!(e.name || e.phone);
     return `<aside class="rs-side">
       <div class="rs-id">${u.avatarHtml || AP.avatar(u.fullName, 'lg', u.id)}<h3>${esc(u.fullName)}</h3><p>${esc([AP.ROLE[u.role], u.department].filter(Boolean).join(' · '))}</p></div>
       ${mbtiBlock(mbti)}
       <h4>اطلاعات تماس</h4>
-      <div class="rs-kv"><span>تلفن</span><b class="ltr">${val(c.phone)}</b></div>
-      <div class="rs-kv"><span>ایمیل</span><b class="ltr">${c.email ? esc(c.email) : EMPTY}</b></div>
-      <div class="rs-kv"><span>شهر</span><b>${val(c.city)}</b></div>
-      <div class="rs-kv"><span>آدرس</span><b>${val(c.address)}</b></div>
-      <div class="rs-kv"><span>لینک</span><b class="ltr">${c.link ? `<a class="rs-link" href="https://${esc(c.link)}" target="_blank" rel="noopener noreferrer">${esc(c.link)}</a>` : EMPTY}</b></div>
-      <div class="rs-kv"><span>تولد</span><b>${d.birth ? esc(faD(birthText(d.birth))) : EMPTY}</b></div>
-      <div class="rs-kv"><span>تماس اضطراری</span><b>${d.emergency && (d.emergency.name || d.emergency.phone) ? esc(faD([d.emergency.name, d.emergency.relation && `(${d.emergency.relation})`, d.emergency.phone].filter(Boolean).join(' '))) : EMPTY}</b></div>
+      <div class="rs-ci">
+        ${ci('phone', 'تلفن', c.phone ? `<a class="rs-link ltr" href="tel:${esc(c.phone)}">${esc(faD(c.phone))}</a>` : EMPTY)}
+        ${ci('mail', 'ایمیل', c.email ? `<a class="rs-link ltr" href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : EMPTY)}
+        ${ci('pin', 'شهر', val(c.city))}
+        ${ci('home', 'آدرس', val(c.address), 'wide')}
+        ${ci('link', 'لینک', c.link ? `<a class="rs-link ltr" href="https://${esc(c.link)}" target="_blank" rel="noopener noreferrer">${esc(c.link)}</a>` : EMPTY, 'wide')}
+        ${ci('cake', 'تاریخ تولد', d.birth ? esc(faD(birthText(d.birth))) : EMPTY, 'wide')}
+      </div>
+      <h4>تماس اضطراری</h4>
+      <div class="rs-sos">${hasSos
+        ? `<span class="rs-sos-ic" aria-hidden="true">${ICO.sos}</span><div><b>${esc([e.name, e.relation && `(${e.relation})`].filter(Boolean).join(' '))}</b>${e.phone ? `<a class="rs-link ltr" href="tel:${esc(e.phone)}">${esc(faD(e.phone))}</a>` : ''}</div>`
+        : `<span class="rs-sos-ic" aria-hidden="true">${ICO.sos}</span><div>${EMPTY}</div>`}</div>
     </aside>`;
   }
 

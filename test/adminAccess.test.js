@@ -104,6 +104,12 @@ describe('لیست سفید کارمند (default-deny)', () => {
       ['GET', '/api/admin/users'],
       ['POST', '/api/admin/users'],
       ['PATCH', '/api/admin/users/3'],
+      ['PUT', '/api/admin/users/3/resume'], // رزومه‌ی دیگران را فقط ادمین ویرایش می‌کند
+      ['POST', '/api/admin/users/3/mbti'],
+      ['GET', '/api/admin/users/3/hourly-rate'], // بخش «اطلاعات پنل»: مدیریتی
+      ['PUT', '/api/admin/users/3/hourly-rate'],
+      ['GET', '/api/admin/users/3/didar-email'],
+      ['PUT', '/api/admin/users/3/didar-email'],
       ['DELETE', '/api/admin/users/3'],
       ['GET', '/api/admin/users/export'],
       ['GET', '/api/admin/settings'],
