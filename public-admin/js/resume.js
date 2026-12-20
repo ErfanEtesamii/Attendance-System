@@ -92,8 +92,9 @@
 
   function skillsHtml(d) {
     const chips = (d.softSkills || []).length ? `<div class="rs-chips">${d.softSkills.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : EMPTY;
-    const langs = (d.languages || []).length ? d.languages.map((l) => `<div class="rs-kv"><span>${esc(l.name)}</span><b>${esc(l.level || '')}</b></div>`).join('') : EMPTY;
-    const tech = (d.techSkills || []).length ? d.techSkills.map((t) => `<div class="rs-tech"><span class="ltr">${esc(t.name)}</span><i class="rs-dots" data-lv="${t.level}"><u></u><u></u><u></u><u></u><u></u></i></div>`).join('') : EMPTY;
+    const dots = (n) => `<i class="rs-dots" data-lv="${n}"><u></u><u></u><u></u><u></u><u></u></i>`;
+    const langs = (d.languages || []).length ? d.languages.map((l) => `<div class="rs-tech rs-lang"><span>${esc(l.name)}<small>${esc(l.level || '')}</small></span>${dots(Math.max(1, LEVELS.indexOf(l.level) + 1))}</div>`).join('') : EMPTY;
+    const tech = (d.techSkills || []).length ? `<div class="rs-techs">${d.techSkills.map((t) => `<div class="rs-tech"><span><b class="ltr">${esc(t.name)}</b><small>سطح ${faD(t.level)} از ${faD(5)}</small></span><i class="rs-dots" data-lv="${t.level}"><u></u><u></u><u></u><u></u><u></u></i></div>`).join('')}</div>` : EMPTY;
     return `<section class="rs-skills"><h4>مهارت‌ها</h4><div class="rs-sk3"><div><h5>نرم</h5>${chips}</div><div><h5>زبان‌ها</h5>${langs}</div><div><h5>فنی</h5>${tech}</div></div></section>`;
   }
 
@@ -103,8 +104,7 @@
     const jobs = (d.jobs || []).length ? d.jobs.map((j) => `<div class="rs-tl"><div class="rs-tl-t"><b>${esc(j.title || '')}</b><span>${esc(range(j))}</span></div><p>${esc([j.org, j.desc].filter(Boolean).join(' — '))}</p></div>`).join('') : EMPTY;
     return `<div class="rs-main">
       <section><h4>درباره‌ی من</h4><p class="rs-about">${d.about ? esc(d.about) : EMPTY}</p></section>
-      <section><h4>سوابق تحصیلی</h4>${edu}</section>
-      <section><h4>سوابق شغلی</h4>${jobs}</section>
+      <div class="rs-duo"><section><h4>سوابق تحصیلی</h4>${edu}</section><section><h4>سوابق شغلی</h4>${jobs}</section></div>
       ${skillsHtml(d)}
     </div>`;
   }

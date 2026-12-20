@@ -99,9 +99,10 @@
 .rs-actions .btn { border-radius: 999px; }
 @media (min-width: 901px) {
   .rs-body { align-items: stretch; }
-  .rs-main { grid-template-rows: auto auto auto 1fr; }
+  .rs-main { grid-template-rows: auto auto 1fr; }
   .rs-skills { display: flex; flex-direction: column; }
-  .rs-sk3 { flex: 1; align-items: stretch; }
+  .rs-sk3 { flex: 1; align-content: start; }
+}
 }
 .rs-side::after { background: radial-gradient(circle, color-mix(in srgb, var(--accent, var(--brand)) 28%, transparent), transparent 70%); }
 
@@ -119,7 +120,6 @@
 
 /* ===== واکنش‌گرا بر اساس عرض خودِ رزومه (با منوی باز، ستون محتوا باریک‌تر از صفحه است) ===== */
 .rs { container-type: inline-size; }
-.rs-sk3 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .rs-sk3 > div, .rs-main section, .rs-side { min-width: 0; }
 .rs-tech > span { min-width: 0; overflow-wrap: anywhere; }
 .rs-dots { flex: none; }
@@ -168,4 +168,31 @@
 @media (prefers-reduced-motion: no-preference) {
   .rs-axbar > i { animation: rs-grow .7s cubic-bezier(.2, .8, .2, 1) both; }
   @keyframes rs-grow { from { width: 0; } }
+}
+
+/* ستون اصلیِ رزومه: بدون کارت‌های خالیِ بلند؛ تحصیلات و سوابق کنار هم، مهارت‌ها در دو ستونِ متوازن */
+.rs-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.rs-duo > section { display: grid; align-content: start; }
+.rs-tl-t { flex-wrap: wrap; }
+.rs-main section:has(.rs-about) { background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 7%, var(--card)), var(--card) 60%); }
+.rs-main section:has(.rs-about)::after { content: "\201D"; position: absolute; inset-inline-end: 16px; top: -10px; font-size: 90px; line-height: 1; font-weight: 800; color: color-mix(in srgb, var(--brand) 10%, transparent); pointer-events: none; }
+.rs-sk3 { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 12px; }
+.rs-sk3 > div { display: grid; align-content: start; gap: 8px; }
+.rs-sk3 > div:nth-child(3) { grid-column: 1; grid-row: 1 / span 2; }
+.rs-sk3 > div:nth-child(1) { grid-column: 2; grid-row: 1; align-self: start; }
+.rs-sk3 > div:nth-child(2) { grid-column: 2; grid-row: 2; align-self: start; }
+.rs-sk3 h5 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 12.5px; color: var(--brand); }
+.rs-sk3 h5::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent); }
+.rs-techs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.rs-techs .rs-tech b { display: block; font-weight: 800; text-align: start; }
+.rs-sk3 .rs-tech { padding: 11px 12px; border-radius: 12px; background: color-mix(in srgb, var(--brand) 5%, var(--card)); border: 1px solid color-mix(in srgb, var(--brand) 9%, transparent); transition: transform .15s ease, border-color .15s ease; }
+.rs-sk3 .rs-tech:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--brand) 28%, transparent); }
+.rs-tech small { display: block; margin-top: 1px; font-size: 10.5px; font-weight: 600; color: var(--hint); }
+.rs-lang { align-items: center; }
+@container (max-width: 900px) {
+  .rs-duo { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 640px) {
+  .rs-sk3 { grid-template-columns: minmax(0, 1fr); }
+  .rs-sk3 > div:nth-child(n) { grid-column: 1; grid-row: auto; }
 }
