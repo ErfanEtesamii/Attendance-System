@@ -259,7 +259,7 @@
   }
 
   // M2/M3 («وضعیت من»): استفاده‌ی مجدد از همین قطعه‌ها (بدون کپی؛ REASONS برای فهرست علت‌ها در M3)؛ dayCard با { readOnly: true } دکمه‌های مدیریتی را نمی‌سازد.
-  AP.weekUi = { kpi, dayCard, planBadge, TASK_STATUS, REASONS };
+  AP.weekUi = { kpi, dayCard, planBadge, TASK_STATUS, REASONS, taskKind, dayChips, dayAttendanceLine };
 
   AP.view('weekly', {
     skeleton: 'plan',

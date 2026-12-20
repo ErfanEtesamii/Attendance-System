@@ -1,0 +1,164 @@
+/* ===== ۶۴) «وضعیت من»: تابلوی «روزهای هفته» (۴ کارت بالا + ۳ کارت پایین) + سه دکمه‌ی فیلتر ===== 
+   جایگزین بصریِ شبکه‌ی قبلی (.week-grid / لایه‌ی ۶۳) فقط در همین صفحه؛ نمای هفتگیِ تیم/پروفایل کارمند دست‌نخورده است.
+   رنگ‌ها فقط از توکن‌های رسمی پنل می‌آیند. دکمه‌ها: 🔁 روتین، 📌 روزانه (پیش‌فرض)، ⚡ فوری. */
+
+/* ---------- دکمه‌های فیلتر ---------- */
+.msb-filters { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 4px 0 16px; padding: 6px; }
+.msb-f {
+  --fk: var(--purple);
+  position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 14px;
+  border-radius: 999px; cursor: pointer; font: inherit; font-weight: 800; font-size: 14px; color: var(--text);
+  background: var(--card); border: 1.5px solid color-mix(in srgb, var(--fk) 26%, var(--border));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent);
+  transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+.msb-f-routine { --fk: color-mix(in srgb, var(--blue) 55%, var(--green)); }
+.msb-f-daily { --fk: var(--purple); }
+.msb-f-urgent { --fk: var(--red); }
+.msb-f:hover { transform: translateY(-2px); border-color: var(--fk); box-shadow: 0 10px 20px -12px var(--fk); }
+.msb-f:active { transform: translateY(0) scale(.97); }
+.msb-f:focus-visible { outline: 3px solid color-mix(in srgb, var(--fk) 45%, transparent); outline-offset: 2px; }
+.msb-f-ic { font-size: 17px; line-height: 1; transition: transform .2s ease; }
+.msb-f:hover .msb-f-ic { transform: scale(1.15) rotate(-6deg); }
+.msb-f-n {
+  min-width: 24px; padding: 1px 8px; border-radius: 999px; text-align: center; font-size: 11.5px; font-weight: 800;
+  background: color-mix(in srgb, var(--fk) 14%, transparent); color: var(--fk);
+}
+.msb-f.is-on {
+  color: #fff; border-color: transparent;
+  background: linear-gradient(135deg, var(--fk), color-mix(in srgb, var(--fk) 62%, var(--accent, #f7a01d)));
+  box-shadow: 0 12px 22px -12px var(--fk), inset 0 1px 0 color-mix(in srgb, #fff 35%, transparent);
+}
+.msb-f.is-on .msb-f-n { background: color-mix(in srgb, #fff 26%, transparent); color: #fff; }
+.msb-f.is-on::after { content: "✓"; position: absolute; top: -6px; inset-inline-start: -4px; width: 18px; height: 18px; display: grid; place-items: center;
+  border-radius: 50%; font-size: 11px; font-weight: 900; background: var(--card); color: var(--fk); box-shadow: 0 0 0 1.5px var(--fk); }
+
+/* ---------- شبکه: ردیف بالا ۴ کارت، ردیف پایین ۳ کارت (۱۲ ستونه) ---------- */
+.msb-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+.msb-day { grid-column: span 4; }
+.msb-day:nth-child(-n+4) { grid-column: span 3; }
+@media (max-width: 1100px) {
+  .msb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .msb-day, .msb-day:nth-child(-n+4) { grid-column: auto; }
+  .msb-day:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .msb-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .msb-day:last-child:nth-child(odd) { grid-column: auto; }
+  .msb-f { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ---------- کارت روز ---------- */
+.msb-day {
+  --dk: var(--purple);
+  position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 20px;
+  background:
+    radial-gradient(120% 60% at 100% 0%, color-mix(in srgb, var(--dk) 7%, transparent), transparent 60%),
+    var(--card);
+  border: 1px solid color-mix(in srgb, var(--dk) 22%, var(--border));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent), 0 18px 30px -24px color-mix(in srgb, var(--dk) 55%, transparent);
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+  animation: msb-in .45s cubic-bezier(.2, .8, .2, 1) both;
+}
+.msb-day:nth-child(1) { animation-delay: .02s; } .msb-day:nth-child(2) { animation-delay: .07s; } .msb-day:nth-child(3) { animation-delay: .12s; }
+.msb-day:nth-child(4) { animation-delay: .17s; } .msb-day:nth-child(5) { animation-delay: .22s; } .msb-day:nth-child(6) { animation-delay: .27s; } .msb-day:nth-child(7) { animation-delay: .32s; }
+@keyframes msb-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+.msb-day:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--dk) 55%, var(--border)); box-shadow: 0 2px 4px color-mix(in srgb, var(--text) 6%, transparent), 0 26px 38px -24px var(--dk); }
+.msb-day.is-past { --dk: color-mix(in srgb, var(--purple) 55%, var(--hint)); }
+.msb-day:has(.msb-chips .badge.leave) { --dk: var(--purple); }
+.msb-day:has(.msb-chips .badge.mission) { --dk: var(--blue); }
+.msb-day:has(.msb-chips .badge.holiday) { --dk: var(--hint); }
+.msb-day:has(.msb-chips .badge.absent) { --dk: var(--red); }
+
+/* سربرگِ روبانی (مثل برچسبِ آویزانِ هر روز در طرح نمونه) */
+.msb-head {
+  position: relative; display: flex; align-items: center; gap: 8px; padding: 12px 14px 11px; color: #fff;
+  background: linear-gradient(120deg, var(--dk), color-mix(in srgb, var(--dk) 68%, var(--brand)));
+}
+.msb-head::before { /* برق ملایم روی روبان */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(160px 70px at 0% 0%, color-mix(in srgb, #fff 24%, transparent), transparent 70%);
+}
+.msb-head::after { /* دو «میخِ» کوچک دو سرِ روبان */
+  content: ""; position: absolute; inset-inline-end: 12px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%;
+  background: color-mix(in srgb, #fff 55%, transparent); box-shadow: -10px 0 0 color-mix(in srgb, #fff 30%, transparent); display: none;
+}
+.msb-dn { position: relative; display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.msb-wd { font-size: 16px; font-weight: 900; letter-spacing: -.1px; }
+.msb-dt { font-size: 11.5px; font-weight: 700; opacity: .85; }
+.msb-now {
+  position: relative; font-size: 10.5px; font-weight: 900; padding: 2px 10px; border-radius: 999px;
+  background: var(--accent, #f7a01d); color: #1d1500; box-shadow: 0 4px 10px -4px var(--accent, #f7a01d);
+  animation: msb-pulse 2.4s ease-in-out infinite;
+}
+@keyframes msb-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent, #f7a01d) 55%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+.msb-cnt { position: relative; margin-inline-start: auto; font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, #fff 22%, transparent); backdrop-filter: blur(2px); }
+
+.msb-bar { height: 4px; background: color-mix(in srgb, var(--dk) 14%, transparent); }
+.msb-bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: linear-gradient(90deg, var(--green), color-mix(in srgb, var(--green) 55%, #fff)); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+.msb-bar.is-empty { background: transparent; }
+
+.msb-card-body { display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 14px; flex: 1; }
+.msb-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.msb-chips .badge { font-size: 10.5px; padding: 1px 9px; border-radius: 999px; }
+.msb-day .day-att { flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 10px; border-radius: 12px;
+  background: color-mix(in srgb, var(--dk) 7%, var(--card-2)); font-size: 11px; font-weight: 600; }
+.msb-day .day-att > span:first-child { font-size: 12.5px; font-weight: 800; color: var(--text); }
+
+/* امروز: هاله و روبان پررنگ‌تر */
+.msb-day.is-today { --dk: var(--brand); border-color: color-mix(in srgb, var(--accent, #f7a01d) 60%, var(--brand));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #f7a01d) 22%, transparent), 0 26px 40px -24px var(--brand); }
+.msb-day.is-today .msb-head { background: radial-gradient(240px 100px at 100% -40%, color-mix(in srgb, var(--accent, #f7a01d) 50%, transparent), transparent 70%), linear-gradient(120deg, var(--brand), color-mix(in srgb, var(--brand) 70%, var(--accent-2, var(--purple)))); color: var(--on-brand); }
+.msb-day.is-today .msb-wd { font-size: 17px; }
+
+/* ---------- تسک‌ها ---------- */
+.msb-sec { border-radius: 14px; overflow: hidden; --sk: var(--purple);
+  border: 1px solid color-mix(in srgb, var(--sk) 22%, var(--border)); background: color-mix(in srgb, var(--sk) 4%, var(--card)); }
+.msb-sec.msb-routine { --sk: color-mix(in srgb, var(--blue) 55%, var(--green)); }
+.msb-sec.msb-daily { --sk: var(--purple); }
+.msb-sec.msb-urgent { --sk: var(--red); }
+.msb-sec-h { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 11.5px; font-weight: 800; color: var(--sk);
+  background: color-mix(in srgb, var(--sk) 11%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--sk) 16%, transparent); }
+.msb-sec-h b { margin-inline-start: auto; font-size: 10.5px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--sk) 18%, transparent); }
+.msb-list { list-style: none; margin: 0; padding: 0; }
+.msb-task { display: flex; align-items: flex-start; gap: 9px; padding: 9px 11px; transition: background-color .15s ease; }
+.msb-task + .msb-task { border-top: 1px dashed color-mix(in srgb, var(--sk) 22%, var(--border)); }
+.msb-task:hover { background: color-mix(in srgb, var(--sk) 7%, transparent); }
+.msb-mark { flex: none; font-size: 19px; line-height: 1.25; filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--text) 18%, transparent)); transition: transform .2s ease; }
+.msb-task:hover .msb-mark { transform: scale(1.18) rotate(-5deg); }
+.msb-task.is-pending .msb-mark { filter: grayscale(.2) opacity(.85); }
+.msb-body { min-width: 0; flex: 1; }
+.msb-title { font-size: 13px; font-weight: 800; line-height: 1.55; color: var(--text); overflow-wrap: anywhere; }
+.msb-task.is-done .msb-title { color: var(--hint); }
+.msb-hi { font-size: 10px; margin-inline-end: 4px; }
+.msb-sub, .msb-reason { margin-top: 2px; font-size: 11px; line-height: 1.5; color: var(--hint); }
+.msb-reason { color: var(--red-text, var(--red)); }
+.msb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.msb-time { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 999px;
+  background: color-mix(in srgb, var(--green) 12%, transparent); color: var(--green); }
+.msb-own { display: inline-flex; gap: 5px; }
+.msb-mini { font: inherit; font-size: 10.5px; font-weight: 800; min-height: 24px; padding: 0 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--border)); background: color-mix(in srgb, var(--brand) 6%, var(--card)); color: var(--brand); }
+.msb-mini.is-del { border-color: color-mix(in srgb, var(--red) 35%, var(--border)); color: var(--red); background: color-mix(in srgb, var(--red) 6%, var(--card)); }
+.msb-mini:hover { filter: brightness(.96); }
+
+.msb-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px 8px; text-align: center;
+  font-size: 11.5px; line-height: 1.7; color: var(--hint); border: 1.5px dashed color-mix(in srgb, var(--dk) 25%, var(--border)); border-radius: 14px; }
+.msb-empty > span:first-child { font-size: 26px; opacity: .85; }
+
+.msb-foot { margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--border); }
+.msb-add { font: inherit; font-size: 11.5px; font-weight: 800; width: 100%; min-height: 32px; border-radius: 999px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--red) 30%, var(--border)); color: var(--red); background: color-mix(in srgb, var(--red) 5%, var(--card)); transition: all .15s ease; }
+.msb-add:hover { background: color-mix(in srgb, var(--red) 12%, var(--card)); transform: translateY(-1px); }
+.msb-add:focus-visible, .msb-mini:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 40%, transparent); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .msb-day, .msb-now { animation: none; }
+  .msb-day:hover, .msb-f:hover, .msb-task:hover .msb-mark { transform: none; }
+  .msb-bar i { transition: none; }
+}
+@media print {
+  .msb-filters, .msb-foot, .msb-own { display: none; }
+  .msb-grid { grid-template-columns: repeat(2, 1fr); }
+  .msb-day, .msb-day:nth-child(-n+4) { grid-column: auto; break-inside: avoid; animation: none; box-shadow: none; }
+}
