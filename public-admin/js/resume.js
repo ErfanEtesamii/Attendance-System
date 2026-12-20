@@ -88,25 +88,9 @@
   const ci = (ic, label, html, cls = '') => `<div class="rs-ci-i ${cls}"><span class="rs-ci-ic" aria-hidden="true">${ICO[ic]}</span><div class="rs-ci-t"><em>${label}</em><b>${html}</b></div></div>`;
 
   function sideHtml(u, d, mbti) {
-    const c = d.contact || {};
-    const e = d.emergency || {};
-    const hasSos = !!(e.name || e.phone);
     return `<aside class="rs-side">
       <div class="rs-id">${u.avatarHtml || AP.avatar(u.fullName, 'lg', u.id)}<h3>${esc(u.fullName)}</h3><p>${esc([AP.ROLE[u.role], u.department].filter(Boolean).join(' · '))}</p></div>
       ${mbtiBlock(mbti)}
-      <h4>اطلاعات تماس</h4>
-      <div class="rs-ci">
-        ${ci('phone', 'تلفن', c.phone ? `<a class="rs-link ltr" href="tel:${esc(c.phone)}">${esc(faD(c.phone))}</a>` : EMPTY)}
-        ${ci('mail', 'ایمیل', c.email ? `<a class="rs-link ltr" href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : EMPTY)}
-        ${ci('pin', 'شهر', val(c.city))}
-        ${ci('home', 'آدرس', val(c.address), 'wide')}
-        ${ci('link', 'لینک', c.link ? `<a class="rs-link ltr" href="https://${esc(c.link)}" target="_blank" rel="noopener noreferrer">${esc(c.link)}</a>` : EMPTY, 'wide')}
-        ${ci('cake', 'تاریخ تولد', d.birth ? esc(faD(birthText(d.birth))) : EMPTY, 'wide')}
-      </div>
-      <h4>تماس اضطراری</h4>
-      <div class="rs-sos">${hasSos
-        ? `<span class="rs-sos-ic" aria-hidden="true">${ICO.sos}</span><div><b>${esc([e.name, e.relation && `(${e.relation})`].filter(Boolean).join(' '))}</b>${e.phone ? `<a class="rs-link ltr" href="tel:${esc(e.phone)}">${esc(faD(e.phone))}</a>` : ''}</div>`
-        : `<span class="rs-sos-ic" aria-hidden="true">${ICO.sos}</span><div>${EMPTY}</div>`}</div>
     </aside>`;
   }
 
@@ -118,6 +102,24 @@
     return `<section class="rs-skills"><h4>مهارت‌ها</h4><div class="rs-sk3"><div><h5>نرم</h5>${chips}</div><div><h5>زبان‌ها</h5>${langs}</div><div><h5>فنی</h5>${tech}</div></div></section>`;
   }
 
+  // نوار افقیِ «اطلاعات تماس» زیر مهارت‌ها (هم‌تم با ستون کناری)
+  function contactHtml(d) {
+    const c = d.contact || {};
+    const e = d.emergency || {};
+    const sos = e.name || e.phone
+      ? `<b>${esc([e.name, e.relation && `(${e.relation})`].filter(Boolean).join(' '))}</b>${e.phone ? `<a class="rs-link ltr" href="tel:${esc(e.phone)}">${esc(faD(e.phone))}</a>` : ''}`
+      : EMPTY;
+    return `<div class="rs-contact"><h4>اطلاعات تماس</h4><div class="rs-ci">
+      ${ci('phone', 'تلفن', c.phone ? `<a class="rs-link ltr" href="tel:${esc(c.phone)}">${esc(faD(c.phone))}</a>` : EMPTY)}
+      ${ci('mail', 'ایمیل', c.email ? `<a class="rs-link ltr" href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : EMPTY)}
+      ${ci('pin', 'شهر', val(c.city))}
+      ${ci('cake', 'تاریخ تولد', d.birth ? esc(faD(birthText(d.birth))) : EMPTY)}
+      ${ci('home', 'آدرس', val(c.address))}
+      ${ci('link', 'لینک', c.link ? `<a class="rs-link ltr" href="https://${esc(c.link)}" target="_blank" rel="noopener noreferrer">${esc(c.link)}</a>` : EMPTY)}
+      ${ci('sos', 'تماس اضطراری', sos, 'sos')}
+    </div></div>`;
+  }
+
   const range = (r) => [r.from, r.to].filter(Boolean).map(faD).join(' – ');
   function mainHtml(d) {
     const edu = (d.education || []).length ? d.education.map((e) => `<div class="rs-tl"><div class="rs-tl-t"><b>${esc(e.degree || '')}</b><span>${esc(range(e))}</span></div><p>${esc(e.school || '')}</p></div>`).join('') : EMPTY;
@@ -126,6 +128,7 @@
       <section><h4>درباره‌ی من</h4><p class="rs-about">${d.about ? esc(d.about) : EMPTY}</p></section>
       <div class="rs-duo"><section><h4>سوابق تحصیلی</h4>${edu}</section><section><h4>سوابق شغلی</h4>${jobs}</section></div>
       ${skillsHtml(d)}
+      ${contactHtml(d)}
     </div>`;
   }
 

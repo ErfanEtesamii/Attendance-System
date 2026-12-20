@@ -1,18 +1,25 @@
-/* ===== ستون اطلاعات (کنار رزومه): کارت‌های تماس با آیکن ===== */
-.rs-ci { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.rs-ci-i { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 9px 10px; border-radius: 14px; background: color-mix(in srgb, #fff 9%, transparent); border: 1px solid color-mix(in srgb, #fff 14%, transparent); backdrop-filter: blur(4px); transition: background .2s ease, transform .2s ease; }
+/* ===== نوار افقی «اطلاعات تماس» زیر مهارت‌ها (هم‌تم با ستون کناریِ سرمه‌ای) ===== */
+.rs-main { grid-template-rows: none; }
+.rs-main .rs-skills { display: block; }
+.rs-contact { position: relative; overflow: hidden; isolation: isolate; border-radius: 20px; padding: 16px 18px 18px; color: #fff; display: grid; gap: 12px;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--brand) 92%, #000), color-mix(in srgb, var(--brand) 72%, #000));
+  box-shadow: 0 18px 34px -22px color-mix(in srgb, var(--brand) 80%, transparent); min-width: 0; }
+.rs-contact::before, .rs-contact::after { content: ""; position: absolute; z-index: -1; border-radius: 50%; pointer-events: none; }
+.rs-contact::before { width: 240px; height: 240px; top: -110px; inset-inline-start: -70px; background: radial-gradient(circle, color-mix(in srgb, #fff 20%, transparent), transparent 70%); }
+.rs-contact::after { width: 280px; height: 280px; bottom: -140px; inset-inline-end: -80px; background: radial-gradient(circle, color-mix(in srgb, var(--accent, var(--brand)) 28%, transparent), transparent 70%); }
+.rs-main .rs-contact h4 { margin: 0; color: #fff; font-size: 14.5px; }
+.rs-main .rs-contact h4::before { content: ""; width: 4px; height: 14px; border-radius: 2px; background: #fff; opacity: .85; }
+.rs-main .rs-contact h4::after { background: color-mix(in srgb, #fff 22%, transparent); }
+.rs-contact .rs-empty { color: color-mix(in srgb, #fff 70%, transparent); }
+.rs-ci { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.rs-ci-i { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, #fff 9%, transparent); border: 1px solid color-mix(in srgb, #fff 14%, transparent); backdrop-filter: blur(4px); transition: background .2s ease, transform .2s ease; }
 .rs-ci-i:hover { background: color-mix(in srgb, #fff 15%, transparent); transform: translateY(-1px); }
-.rs-ci-i.wide { grid-column: 1 / -1; }
-.rs-ci-ic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: linear-gradient(145deg, color-mix(in srgb, #fff 30%, transparent), color-mix(in srgb, #fff 10%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 22%, transparent); }
+.rs-ci-ic { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: linear-gradient(145deg, color-mix(in srgb, #fff 30%, transparent), color-mix(in srgb, #fff 10%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 22%, transparent); }
 .rs-ci-t { display: grid; gap: 1px; min-width: 0; }
 .rs-ci-t em { font-style: normal; font-size: 10.5px; opacity: .7; font-weight: 600; }
-.rs-ci-t b { font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; line-height: 1.5; text-align: start; }
+.rs-ci-t b { font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; line-height: 1.6; text-align: start; display: grid; gap: 1px; }
 .rs-ci-t .rs-link { text-decoration: none; }
 .rs-ci-t .rs-link:hover { text-decoration: underline; }
-.rs-sos { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(135deg, color-mix(in srgb, #ff8a5c 38%, transparent), color-mix(in srgb, #ff5c7a 22%, transparent)); border: 1px solid color-mix(in srgb, #fff 22%, transparent); }
-.rs-sos > div { display: grid; gap: 2px; min-width: 0; font-size: 12.5px; }
-.rs-sos b { font-weight: 800; overflow-wrap: anywhere; }
-.rs-sos .rs-link { text-decoration: none; opacity: .9; font-weight: 700; }
-.rs-sos-ic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, #fff 22%, transparent); }
-@container (max-width: 640px) { .rs-ci { grid-template-columns: 1fr; } }
+.rs-ci-i.sos { background: linear-gradient(135deg, color-mix(in srgb, #ff8a5c 38%, transparent), color-mix(in srgb, #ff5c7a 22%, transparent)); border-color: color-mix(in srgb, #fff 22%, transparent); }
+.rs-ci-i.sos .rs-ci-ic { border-radius: 50%; }
 @media (prefers-reduced-motion: reduce) { .rs-ci-i { transition: none; } .rs-ci-i:hover { transform: none; } }
