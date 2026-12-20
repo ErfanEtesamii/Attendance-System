@@ -134,8 +134,12 @@
   .pfx-meta { display: none; }
   .pfx-actions { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; gap: 5px; margin: 2px -12px 0; padding: 2px 12px; scrollbar-width: none; }
   .pfx-actions::-webkit-scrollbar { display: none; }
-  .pfx-actions .btn { flex: none; min-height: 28px; padding: 0 10px; font-size: 11.5px; }
+  .pfx-actions > * { flex: none; }
+  .pfx-actions .btn { flex: none; min-height: 28px; padding: 0 10px; font-size: 11.5px; white-space: nowrap; }
   .pfx-actions .btn svg { width: 13px; height: 13px; }
+  /* ناوبری هفته داخل نوار اسکرولی: عرض طبیعیِ محتوا (نه ۱۰۰٪/شبکه‌ی ۳ستونه‌ی style.css) تا فشرده و بریده نشود */
+  .pfx-actions .week-nav { display: inline-flex; flex-wrap: nowrap; width: auto; gap: 2px; padding: 2px; }
+  .pfx-actions .week-nav .btn { min-height: 26px; padding: 0 10px; }
 
   .pfx-range .rb { padding: 6px 12px; gap: 6px; }
   .pfx-range .rb-top, .pfx-range .rb-foot { width: 100%; min-width: 0; gap: 6px; }

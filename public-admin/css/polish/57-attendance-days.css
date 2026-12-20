@@ -140,3 +140,28 @@
   .atd-m:first-child { grid-row: auto; min-width: 0; }
   .atd-m:not(:first-child) { grid-column: 1; }
 }
+
+/* ===== فقط گوشی (≤۵۶۰px): کارت روزِ فشرده؛ ردیف اول تاریخ + ورود/خروج، ردیف دوم «ساعت مفید + وضعیت + IP + استراحت» کنار هم =====
+   .atd-metrics و .atd-state با display:contents باز می‌شوند تا فرزندانشان هم‌ردیف شوند. دسکتاپ و تبلت دست‌نخورده می‌مانند. */
+@media (max-width: 560px) {
+  .atd-list { gap: 6px; }
+  .atd-day { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 10px; border-radius: 14px; }
+  .atd-date { flex: none; width: 52px; padding: 3px 4px 4px; }
+  .atd-date b { font-size: 18px; }
+  .atd-times { flex: 1 1 calc(100% - 64px); min-width: 0; flex-wrap: nowrap; justify-content: center; gap: 10px; padding: 4px 10px; }
+  .atd-t b { font-size: 15px; }
+  .atd-metrics, .atd-state { display: contents; }
+
+  .atd-day .atd-m:first-child { order: 1; flex: 0 0 auto; min-width: 104px; max-width: none; margin: 0; }
+  .atd-day .atd-m:first-child b { font-size: 13px; }
+  .atd-day .atd-m:first-child .atd-bar { height: 4px; margin-top: 2px; }
+  .atd-state > .badge, .atd-state > .atd-ip { order: 2; }
+  .atd-day .atd-state .badge { padding: 2px 9px; font-size: 11px; }
+  .atd-day .atd-ip { padding: 1px 6px; }
+  .atd-day .atd-m:not(:first-child) { order: 3; padding: 3px 9px; gap: 4px; }
+  .atd-day .atd-m:not(:first-child) em { font-size: 10px; }
+  .atd-day .atd-m:not(:first-child) b { font-size: 11px; }
+  .atd-day .atd-m.atd-brk:not(:first-child) { padding: 3px 18px 3px 8px; }
+  .atd-day .atd-m.atd-brk:not(:first-child)::before { right: 7px; }
+  .atd-nobrk em { display: none; }
+}
