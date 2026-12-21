@@ -57,7 +57,7 @@
     break_record_manually_created: 'ثبت دستی استراحت', break_record_manually_edited: 'ویرایش دستی استراحت', break_record_deleted: 'حذف استراحت',
     record_manually_fixed: 'اصلاح دستی رکورد (بات)', record_auto_marked_incomplete: 'رکورد خودکار ناقص شد', record_auto_marked_non_working_day: 'روز غیرکاری خودکار ثبت شد',
     check_in: 'ثبت ورود', check_out: 'ثبت خروج', re_check_in: 'ورود مجدد', check_in_with_permission: 'ورود با اجازه', check_in_blocked: 'ورود مسدود شد', check_out_blocked: 'خروج مسدود شد',
-    check_in_late_limit_warning: 'هشدار سقف تأخیر', attendance_rejected_ip: 'ورود از IP غیرمجاز', attendance_allowed_via_mission: 'ورود با ماموریت', attendance_allowed_via_pending_mission: 'ورود با ماموریت در انتظار',
+    check_in_late_limit_warning: 'هشدار سقف تأخیر', attendance_rejected_ip: 'ورود از IP غیرمجاز', attendance_allowed_via_mission: 'ورود با ماموریت', attendance_allowed_via_location: 'تردد با لوکیشن', location_verified: 'لوکیشن تأیید شد', location_rejected: 'لوکیشن رد شد', work_location_added: 'افزودن محدوده‌ی لوکیشن', work_location_updated: 'ویرایش محدوده‌ی لوکیشن', work_location_removed: 'حذف محدوده‌ی لوکیشن', attendance_allowed_via_pending_mission: 'ورود با ماموریت در انتظار',
     checkin_permission_requested: 'درخواست اجازه‌ی ورود',
     leave_requested: 'درخواست مرخصی', mission_requested: 'درخواست ماموریت', leave_request_created: 'ثبت درخواست مرخصی', leave_request_approved: 'تأیید درخواست مرخصی', leave_request_rejected: 'رد درخواست مرخصی',
     leave_request_created_by_admin: 'ثبت مرخصی توسط ادمین', leave_request_edited_by_admin: 'ویرایش مرخصی توسط ادمین', leave_request_deleted_by_admin: 'حذف مرخصی توسط ادمین',

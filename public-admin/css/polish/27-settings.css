@@ -651,3 +651,16 @@ body:has(.st-layout) .ai-panel { height: min(680px, calc(100vh - 170px)); }
 .st-layout .st-cron-help { margin: 0; color: var(--hint); font-size: var(--fs-sm); line-height: 1.9; }
 @media (max-width: 760px) { .st-layout .st-cron-summary { flex-wrap: wrap; } .st-layout .st-cron-edit { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .st-layout .st-cron-panel { animation: none; } }
+
+/* محدوده‌های لوکیشن */
+.loc-panel { min-width: 0; }
+.loc-panel [data-loc-list], .loc-new-title { padding-inline: var(--space-3); }
+.loc-panel [data-loc-list] .loc-new-title { padding-inline: 0; }
+.loc-panel [data-loc-list] { padding-bottom: var(--space-2); }
+.loc-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-2); align-items: end; padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.loc-form .field { margin: 0; min-width: 0; }
+.loc-form .field input { width: 100%; }
+.loc-active { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+.loc-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.loc-form .form-msg { grid-column: 1 / -1; }
+.loc-new-title { margin: var(--space-3) 0 0; font-size: var(--fs-sm); }

@@ -11,6 +11,7 @@ const router = express.Router();
 const { telegramAuth } = require('../../middleware/telegramAuth');
 const { networkRestriction, getRemoteAccess } = require('../../middleware/networkRestriction');
 const missionNowService = require('../../services/missionNowService');
+const locationService = require('../../services/locationService');
 const pendingMissionService = require('../../services/pendingMissionService');
 const planGateService = require('../../services/planGateService');
 const disputeService = require('../../services/disputeService');
@@ -137,6 +138,13 @@ const miniAppMyUrgentLimiter = createRateLimiter({
   message: 'تعداد درخواست‌های تسک فوری بیش از حد مجاز است. لطفاً کمی صبر کنید.',
   keyFn: miniAppRateLimitKey,
 });
+const miniAppLocationLimiter = createRateLimiter({
+  name: 'miniapp-location',
+  windowMs: 60 * 1000,
+  max: 10,
+  message: 'تعداد تلاش‌های ثبت لوکیشن بیش از حد مجاز است. لطفاً یک دقیقه صبر کنید.',
+  keyFn: miniAppRateLimitKey,
+});
 router.use('/miniapp/daily-tasks', miniAppTasksLimiter);
 router.use('/miniapp/week-board', miniAppTasksLimiter);
 router.use('/miniapp/daily-report', miniAppTasksLimiter);
@@ -187,8 +195,26 @@ router.get('/miniapp/me', (req, res) => {
 // فقط نتیجه‌ی تصمیم سرور از روی req.ip؛ کلاینت هیچ ورودی‌ای برای تشخیص نمی‌فرستد (query/body/header خوانده نمی‌شود).
 // فقط سه فیلد برمی‌گردد و چیزی از رنج شبکه یا ماموریت لو نمی‌رود. بدون audit (مثل /me در هر بار باز شدن برنامه صدا می‌خورد).
 router.get('/miniapp/network-state', (req, res) => {
-  const { inNetwork, viaMission, remoteAllowed } = getRemoteAccess(req);
-  res.json({ inNetwork, viaMission, remoteAllowed });
+  res.json(getRemoteAccess(req));
+});
+
+// ---------- ثبت با لوکیشن ----------
+// کلاینت فقط مختصات دستگاه را می‌فرستد؛ فاصله و مجاز بودن را سرور حساب می‌کند و مختصات محدوده‌ها هرگز برنمی‌گردد.
+router.post('/miniapp/location/verify', miniAppLocationLimiter, (req, res) => {
+  const result = locationService.verify(req.miniAppUser, req.body);
+  if (result.code !== 'LOCATION_DISABLED') {
+    auditRepository.logEvent({
+      userId: req.miniAppUser.id,
+      action: result.ok ? 'location_verified' : 'location_rejected',
+      ipAddress: req.ip,
+      details: {
+        source: 'miniapp', code: result.code || null, latitude: result.latitude, longitude: result.longitude, accuracyMeters: result.accuracy,
+        distanceMeters: result.distance, locationId: result.ok ? result.location.id : result.nearestLocationId,
+      },
+    });
+  }
+  if (!result.ok) return res.status(result.status).json({ error: result.error, code: result.code });
+  return res.json({ ok: true, locationName: result.location.name, expiresAt: result.expiresAt });
 });
 
 // ---------- وضعیت امروز ----------

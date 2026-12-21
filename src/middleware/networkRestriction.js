@@ -69,13 +69,22 @@ function resolveNetworkAccess(req) {
   const pendingId = require('../services/pendingMissionService').pendingMissionPass(userId, todayDateString());
   if (pendingId) return { ip, userId, inNetwork: false, missionKind: 'pending', pendingId };
 
-  return { ip, userId, inNetwork: false, missionKind: null, pendingId: null };
+  // لوکیشن: مجوز کوتاه‌مدتی که سرور بعد از بررسی مختصات داده (locationService.verify)
+  const location = require('../services/locationService').activeGrant(req.miniAppUser);
+  return { ip, userId, inNetwork: false, missionKind: null, pendingId: null, location };
 }
 
 // وضعیت شبکه برای کلاینت: { inNetwork, viaMission }. viaMission فقط بیرون از شبکه معنا دارد (داخل شبکه ماموریت بررسی نمی‌شود).
+// فقط وقتی ثبت با لوکیشن روشن است دو فیلد دیگر هم می‌آید: viaLocation (مجوز معتبر دارد) و locationAvailable (می‌شود لوکیشن را پیشنهاد داد).
 function getNetworkState(req) {
   const a = resolveNetworkAccess(req);
-  return { inNetwork: a.inNetwork, viaMission: !a.inNetwork && a.missionKind !== null };
+  const state = { inNetwork: a.inNetwork, viaMission: !a.inNetwork && a.missionKind !== null };
+  const locationService = require('../services/locationService');
+  if (locationService.isEnabled()) {
+    state.viaLocation = Boolean(a.location);
+    state.locationAvailable = !state.inNetwork && !state.viaMission && locationService.isAvailableFor(req.miniAppUser);
+  }
+  return state;
 }
 
 // دورکاری فقط وقتی مجاز است که: بیرون از شبکه، بدون ماموریت (تأییدشده یا در انتظار)، کاربرِ فعالِ ثبت‌نام‌شده (هویت امضاشده)
@@ -83,7 +92,7 @@ function getNetworkState(req) {
 function isRemoteAllowed(req, state = getNetworkState(req)) {
   const u = req.miniAppUser;
   if (!u || !u.id || !u.is_active) return false;
-  if (state.inNetwork || state.viaMission) return false;
+  if (state.inNetwork || state.viaMission || state.viaLocation) return false;
   return require('../repositories/settingsRepository').getAll().remoteWorkEnabled === true;
 }
 
@@ -110,6 +119,16 @@ function networkRestriction(req, res, next) {
 
   if (access.missionKind === 'pending') {
     req.viaPendingMission = access.pendingId;
+    return next();
+  }
+
+  if (access.location) {
+    auditRepository.logEvent({
+      userId: access.userId,
+      action: 'attendance_allowed_via_location',
+      ipAddress: access.ip,
+      details: { path: req.originalUrl, locationId: access.location.location_id, locationName: access.location.location_name, distanceMeters: access.location.distance_m, accuracyMeters: access.location.accuracy_m },
+    });
     return next();
   }
 

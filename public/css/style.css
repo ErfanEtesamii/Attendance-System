@@ -1015,6 +1015,8 @@ body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-botto
 .remote-dialog-text { margin: 0 0 var(--space-4); line-height: 2; }
 .remote-dialog-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .remote-dialog-actions .btn { min-height: 48px; }
+.remote-dialog-actions .btn.wide { grid-column: 1 / -1; }
+.remote-dialog-actions:empty { display: none; }
 .remote-note { margin-block-start: 6px; font-size: var(--fs-xs); color: var(--hint); line-height: 1.8; overflow-wrap: anywhere; }
 .badge.remote-system { background: var(--ov-08); color: var(--hint); }
 

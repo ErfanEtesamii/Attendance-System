@@ -46,6 +46,8 @@
 
   // حالت دورکاری (R4): active = نمای دورکاری باز است؛ accepted = کاربر در همین نشست دیالوگ را «تأیید» کرده
   const remoteUi = { active: false, accepted: false, dialog: null, today: null, busy: false };
+  // ثبت با لوکیشن: accepted = در همین نشست با لوکیشن تأیید شده؛ failure = دلیل آخرین تازه‌سازی ناموفق
+  const locationUi = { accepted: false, busy: false, failure: null };
 
   // ---------- شناسه‌ی دستگاه (S2-3) ----------
   // یک شناسه‌ی تصادفی پایدار برای همین مرورگر/نصب تلگرام که فقط همراه ورود/خروج فرستاده می‌شود.
@@ -235,6 +237,12 @@
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       if ((options.method || 'GET') !== 'GET') TGI.notify(res.status === 409 ? 'warning' : 'error');
+      // مجوز لوکیشن منقضی شده و کاربر قبلاً در همین نشست لوکیشن را پذیرفته ⇒ یک‌بار موقعیت تازه می‌گیریم و همان درخواست را تکرار می‌کنیم
+      if (data.code === 'OUT_OF_NETWORK' && locationUi.accepted && !options.locationRetried && OUT_OF_NETWORK_PATHS.includes(path)) {
+        const check = await verifyLocation();
+        if (check.ok) return api(path, { ...options, locationRetried: true });
+        locationUi.failure = check;
+      }
       const err = new Error(data.error || 'خطای ناشناخته');
       err.status = res.status;
       err.data = data;
@@ -3985,7 +3993,10 @@
   async function fetchNetworkState() {
     try {
       const s = await api('/network-state');
-      return { inNetwork: s.inNetwork === true, viaMission: s.viaMission === true, remoteAllowed: s.remoteAllowed === true };
+      const net = { inNetwork: s.inNetwork === true, viaMission: s.viaMission === true, remoteAllowed: s.remoteAllowed === true };
+      if (s.locationAvailable === true) net.locationAvailable = true;
+      if (s.viaLocation === true) net.viaLocation = true;
+      return net;
     } catch (_) {
       return { inNetwork: false, viaMission: false, remoteAllowed: false };
     }
@@ -3995,6 +4006,7 @@
     const d = remoteUi.dialog;
     if (!d) return;
     document.removeEventListener('keydown', onRemoteDialogKey, true);
+    remoteUi.onEscape = null;
     if (d.parentNode) d.parentNode.removeChild(d);
     remoteUi.dialog = null;
   }
@@ -4003,7 +4015,7 @@
   function onRemoteDialogKey(ev) {
     const root = remoteUi.dialog;
     if (!root) return;
-    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); exitRemoteFlow(); return; }
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (remoteUi.onEscape) remoteUi.onEscape(); else exitRemoteFlow(); return; }
     if (ev.key !== 'Tab') return;
     const items = Array.from(root.querySelectorAll('button:not([disabled])'));
     if (!items.length) return;
@@ -4090,9 +4102,180 @@
   // خطای OUT_OF_NETWORK یکی از چهار مسیر تردد: اگر سرور دورکاری را مجاز می‌داند دیالوگ/حالت دورکاری، وگرنه همان پیام خطای قبلی
   async function handleOutOfNetwork(fallbackMsg) {
     const net = await fetchNetworkState();
+    const failure = locationUi.failure;
+    locationUi.failure = null;
+    if (net.locationAvailable) {
+      state.network = net;
+      if (failure) showLocationFailed(failure, net);
+      else showLocationAsk(net);
+      return;
+    }
     if (!net.remoteAllowed) { showToast(fallbackMsg, true); return; }
     if (remoteUi.accepted) enterRemoteMode();
     else showRemoteDialog();
+  }
+
+  // ---------- ثبت با لوکیشن ----------
+  // وقتی سرور IP را در شبکه‌ی شرکت تشخیص نداد و ثبت با لوکیشن روشن است: اول می‌پرسیم، بعد موقعیت را برای سرور می‌فرستیم.
+  // داخل محدوده ⇒ پنل اصلی؛ خارج/نادقیق/بدون دسترسی ⇒ پیام و بعد پنل دورکاری.
+  const LOCATION_FAIL_MSG = 'شما در محدوده‌ی موردنظر نیستید یا لوکیشن شما موقعیت درستی نمی‌دهد.';
+
+  function showChoiceDialog(titleText, message, buttons, onEscape) {
+    closeRemoteDialog();
+    const backdrop = rEl('div', 'remote-backdrop');
+    const box = rEl('div', 'remote-dialog');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', 'remote-dialog-title');
+    box.setAttribute('aria-describedby', 'remote-dialog-text');
+    box.setAttribute('tabindex', '-1');
+    const title = rEl('h2', 'remote-dialog-title', titleText);
+    title.id = 'remote-dialog-title';
+    const text = rEl('p', 'remote-dialog-text', message);
+    text.id = 'remote-dialog-text';
+    text.setAttribute('aria-live', 'polite');
+    const actions = rEl('div', 'remote-dialog-actions');
+    const nodes = buttons.map((b) => {
+      const el = rEl('button', 'btn ' + b.cls, b.label);
+      el.type = 'button';
+      el.addEventListener('click', b.handler);
+      actions.appendChild(el);
+      return el;
+    });
+    box.appendChild(title);
+    box.appendChild(text);
+    box.appendChild(actions);
+    backdrop.appendChild(box);
+    document.body.appendChild(backdrop);
+    remoteUi.dialog = backdrop;
+    remoteUi.onEscape = onEscape;
+    document.addEventListener('keydown', onRemoteDialogKey, true);
+    if (nodes[0]) nodes[0].focus(); else box.focus();
+  }
+
+  // پنل اصلی، یا (اگر سرور دورکاری را مجاز بداند) دیالوگ/حالت دورکاری
+  async function openForNetwork(net) {
+    if (net.remoteAllowed) {
+      if (remoteUi.accepted) enterRemoteMode();
+      else showRemoteDialog();
+      return;
+    }
+    await openMainPanel();
+  }
+
+  async function openMainPanel() {
+    remoteUi.active = false;
+    $('#app').classList.remove('remote-mode');
+    $('#app').classList.remove('hidden');
+    if (REMOTE_VIEWS.includes(state.currentView)) switchView('today');
+    showTodaySkeleton(true);
+    try { await loadToday(); } finally { showTodaySkeleton(false); }
+    openDeepLink();
+  }
+
+  const openSafely = (promise) => promise.catch((err) => showToast(err.message, true));
+
+  function showLocationAsk(net) {
+    const decline = () => { closeRemoteDialog(); locationUi.accepted = false; openSafely(openForNetwork(net)); };
+    showChoiceDialog(
+      'حضور شما از روی شبکه تشخیص داده نشد',
+      'می‌خواهید از طریق لوکیشن اقدام کنید؟',
+      [{ label: 'بله، با لوکیشن', cls: 'primary', handler: () => openSafely(runLocationFlow(net)) }, { label: 'نه', cls: 'secondary', handler: decline }],
+      decline,
+    );
+  }
+
+  function showLocationFailed(failure, net) {
+    const proceed = () => {
+      closeRemoteDialog();
+      locationUi.accepted = false;
+      if (net.remoteAllowed) { remoteUi.accepted = true; enterRemoteMode(); } else openSafely(openMainPanel());
+    };
+    const buttons = [
+      { label: 'تلاش دوباره', cls: 'secondary', handler: () => openSafely(runLocationFlow(net)) },
+      { label: net.remoteAllowed ? 'ورود به پنل دورکاری' : 'ادامه', cls: 'primary', handler: proceed },
+    ];
+    const lm = tg && tg.LocationManager;
+    if (failure.denied && failure.viaTelegram && lm && typeof lm.openSettings === 'function') {
+      buttons.push({ label: 'تنظیمات دسترسی لوکیشن', cls: 'secondary wide', handler: () => { try { lm.openSettings(); } catch (_) { /* ignore */ } } });
+    }
+    showChoiceDialog('لوکیشن تأیید نشد', failure.message, buttons, proceed);
+  }
+
+  async function runLocationFlow(net) {
+    if (locationUi.busy) return;
+    locationUi.busy = true;
+    showChoiceDialog('در حال دریافت موقعیت…', 'اگر گوشی اجازه‌ی دسترسی به لوکیشن خواست، تأیید کنید. بهتر است GPS روشن باشد.', [], () => {});
+    let result;
+    try { result = await verifyLocation(); } finally { locationUi.busy = false; }
+    closeRemoteDialog();
+    if (!result.ok) { showLocationFailed(result, net); return; }
+    locationUi.accepted = true;
+    remoteUi.accepted = false;
+    state.network = { ...net, viaLocation: true, remoteAllowed: false };
+    showToast(result.locationName ? `موقعیت تأیید شد: ${result.locationName}` : 'موقعیت تأیید شد.');
+    await openMainPanel();
+  }
+
+  // { ok: true, locationName } | { ok: false, message, denied?, viaTelegram? } — هرگز throw نمی‌کند
+  async function verifyLocation() {
+    const position = await readPosition();
+    if (!position.coords) {
+      const why = position.denied ? 'دسترسی لوکیشن داده نشده است.' : 'موقعیت دریافت نشد؛ GPS و دسترسی لوکیشن را بررسی کنید.';
+      return { ok: false, message: `${LOCATION_FAIL_MSG} ${why}`, denied: position.denied, viaTelegram: position.viaTelegram };
+    }
+    try {
+      const res = await api('/location/verify', { method: 'POST', body: position.coords });
+      return { ok: true, locationName: res.locationName };
+    } catch (err) {
+      return { ok: false, message: err.message || LOCATION_FAIL_MSG };
+    }
+  }
+
+  // اول LocationManager تلگرام (Bot API 8.0)؛ اگر نبود یا دقت نداد، geolocation خود مرورگر
+  async function readPosition() {
+    const fromTelegram = await telegramPosition();
+    if (fromTelegram.coords && fromTelegram.coords.accuracy != null) return fromTelegram;
+    const fromBrowser = await browserPosition();
+    if (fromBrowser.coords) return fromBrowser;
+    if (fromTelegram.coords) return fromTelegram;
+    return fromTelegram.denied ? fromTelegram : fromBrowser;
+  }
+
+  function telegramPosition() {
+    return new Promise((resolve) => {
+      const lm = tg && tg.LocationManager;
+      if (!lm || typeof tg.isVersionAtLeast !== 'function' || !tg.isVersionAtLeast('8.0')) { resolve({}); return; }
+      let done = false;
+      const finish = (value) => { if (!done) { done = true; clearTimeout(timer); resolve(value); } };
+      const timer = setTimeout(() => finish({}), 30000);
+      const ask = () => {
+        try {
+          if (!lm.isLocationAvailable) { finish({}); return; }
+          lm.getLocation((data) => {
+            if (data) finish({ coords: { latitude: data.latitude, longitude: data.longitude, accuracy: data.horizontal_accuracy }, viaTelegram: true });
+            else finish({ denied: Boolean(lm.isAccessRequested && !lm.isAccessGranted), viaTelegram: true });
+          });
+        } catch (_) { finish({}); }
+      };
+      // init بعد از مقداردهیِ قبلی callback را صدا نمی‌زند
+      try { if (lm.isInited) ask(); else lm.init(ask); } catch (_) { finish({}); }
+    });
+  }
+
+  function browserPosition() {
+    return new Promise((resolve) => {
+      const geo = typeof navigator !== 'undefined' ? navigator.geolocation : null;
+      if (!geo) { resolve({}); return; }
+      let done = false;
+      const finish = (value) => { if (!done) { done = true; clearTimeout(timer); resolve(value); } };
+      const timer = setTimeout(() => finish({}), 30000);
+      geo.getCurrentPosition(
+        (p) => finish({ coords: { latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy } }),
+        (e) => finish({ denied: Boolean(e && e.code === 1) }),
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+      );
+    });
   }
 
   const minutesBetween = (a, b) => (Date.parse(b) - Date.parse(a)) / 60000;
@@ -4914,6 +5097,9 @@
       // R4: اول وضعیت شبکه (قبل از رندر کارت ثبت تردد). بیرون از شبکه و بدون ماموریت ⇒ دیالوگ دورکاری؛ در غیر این صورت رفتار فعلی
       const net = await fetchNetworkState();
       state.network = net;
+      // IP تشخیص داده نشد و لوکیشن روشن است ⇒ اول بپرس (اگر مجوز معتبر دارد مستقیم پنل اصلی)
+      if (net.locationAvailable && !net.viaLocation) { showLocationAsk(net); return; }
+      if (net.viaLocation) locationUi.accepted = true;
       if (net.remoteAllowed) {
         if (remoteUi.accepted) enterRemoteMode();
         else showRemoteDialog();

@@ -33,6 +33,7 @@ const GROUP_LABELS = {
   disputes: 'اعتراض‌ها',
   supervisors: 'سرپرست‌ها',
   sales: 'تیم فروش و پورسانت',
+  location: 'ثبت تردد با لوکیشن',
 };
 
 // ---------- اعتبارسنجی بر اساس نوع ----------
@@ -258,6 +259,10 @@ def('disputeMaxPerMonth', 'dispute_max_per_month', 'number', { group: 'disputes'
 def('systemGoLive', 'system_go_live', 'boolean', { group: 'security', default: false, label: 'حالت راه‌اندازی نهایی', description: 'با روشن بودن، بازنشانی برنامه (حذف داده‌ی عملیاتی) مسدود می‌شود.', hint: 'مگر اینکه ALLOW_DATA_RESET=true در فایل .env باشد؛ در غیر این صورت خطای ۴۰۳ می‌دهد.' });
 def('duplicateTapWindowSeconds', 'duplicate_tap_window_seconds', 'number', { group: 'security', min: 0, max: 600, default: 120, label: 'مهلت تشخیص ثبت تکراری', description: 'اگر همان کار (ورود، خروج، استراحت) در این چند ثانیه تکرار شود، خطا نمی‌دهد. (۰ = خاموش)', hint: 'جلوی خطای «قبلاً ثبت شده» در دوبار لمس یا شبکه‌ی کند را می‌گیرد؛ چیزی دوبار ثبت نمی‌شود.' });
 def('blockOnSharedDevice', 'block_on_shared_device', 'boolean', { group: 'security', default: false, label: 'دستگاه مشترک', description: 'ثبت تردد از دستگاهی که همان روز برای کاربر دیگری استفاده شده، مسدود شود.' });
+// ثبت تردد با لوکیشن (وقتی IP تشخیص داده نشد). محدوده‌ها در جدول work_locations (migration ۰۷۷) و در همین بخشِ تنظیمات مدیریت می‌شوند.
+def('locationCheckEnabled', 'location_check_enabled', 'boolean', { group: 'location', default: false, label: 'ثبت تردد با لوکیشن', description: 'اگر IP کارمند تشخیص داده نشد، بتواند با لوکیشن داخل محدوده‌های تعریف‌شده ثبت تردد کند.', hint: 'خاموش = هیچ اثری ندارد. برای کار کردن حداقل یک محدوده‌ی فعال لازم است. لوکیشن گوشی با برنامه‌ی GPS جعلی قابل دستکاری است.' });
+def('locationMaxAccuracyMeters', 'location_max_accuracy_meters', 'number', { group: 'location', min: 0, max: 5000, default: 150, label: 'حداقل دقت لوکیشن (متر)', description: 'اگر خطای اعلامیِ GPS بیشتر از این باشد، لوکیشن پذیرفته نمی‌شود.', hint: 'داخل ساختمان دقت معمولاً ۲۰ تا ۱۰۰ متر است. ۰ = دقت بررسی نشود.' });
+def('locationGrantMinutes', 'location_grant_minutes', 'number', { group: 'location', min: 1, max: 120, default: 15, label: 'اعتبار هر تأیید لوکیشن (دقیقه)', description: 'بعد از تأیید، تا این مدت ثبت تردد بدون بررسی دوباره ممکن است.' });
 def('remoteWorkEnabled', 'remote_work_enabled', 'boolean', { related: ['supervisors'], group: 'security', default: true, label: 'دورکاری بیرون از شبکه', description: 'کارمندِ بیرون از شبکه‌ی شرکت بتواند ساعتش را دورکاری ثبت کند.', hint: 'این ساعت‌ها تا تأیید سرپرست در هیچ گزارشی حساب نمی‌شوند. اگر خاموش باشد، فقط خطای «خارج از شبکه» می‌آید.' });
 def('remoteWorkBotEnabled', 'remote_work_bot_enabled', 'boolean', { group: 'security', default: true, label: 'دورکاری از بات', description: 'ثبت دورکاری از بات تلگرام مجاز باشد.', hint: 'خاموش‌کردن اضطراری فقط شروع نشست تازه را می‌بندد؛ پایان نشستِ باز همچنان ممکن است.' });
 def('remoteWorkBotBlockOnsiteToday', 'remote_work_bot_block_onsite_today', 'boolean', { group: 'security', default: true, label: 'مسدودسازی دورکاری پس از حضور حضوری', description: 'اگر کارمند همان روز حضوری ثبت کرده، دورکاری از بات ثبت نشود.' });

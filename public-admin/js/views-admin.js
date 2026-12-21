@@ -450,6 +450,7 @@
     performance: ['trend', 'وزن‌ها و قواعد محاسبه‌ی امتیاز عملکرد را مدیریت کنید.'],
     disputes: ['disputes', 'مهلت و روند ثبت و رسیدگی به اعتراض‌ها را تعیین کنید.'],
     supervisors: ['employees', 'قواعد و محدودیت‌های سرپرست‌ها، مرور شبانه و صف تأییدها را مدیریت کنید.'],
+    location: ['audit', 'ثبت تردد با لوکیشن و محدوده‌های مجاز را مدیریت کنید.'],
   };
   const stGroupMeta = (g) => ST_GROUP_META[g] || ['settings', 'تنظیمات این بخش را بررسی و مدیریت کنید.'];
 
@@ -632,7 +633,8 @@
         if (IMPACT_GROUPS.has(g)) notes.push(`<div class="st-banner st-banner-warn" role="note"><span class="st-banner-ico" aria-hidden="true">${icon('alert')}</span><p>${esc(IMPACT_SHORT)}</p></div>`);
         if (g === 'schedule') notes.push(`<div class="st-banner st-banner-info" role="note"><span class="st-banner-ico" aria-hidden="true">${icon('clock')}</span><p>تغییر زمان‌بندی بدون ری‌استارت و بلافاصله اعمال می‌شود. مقدار پیش‌فرض از فایل <code class="ltr">.env</code> می‌آید.</p></div>`);
         if (g === 'supervisors' && AP.supervisorsPanel && AP.can('supervisors.manage')) notes.push(AP.supervisorsPanel.html()); // فاز C
-        return `${notes.join('')}${fieldGroups(g, list)}${relatedCard(g)}
+        const extra = g === 'location' && AP.workLocations ? AP.workLocations.html() : '';
+        return `${notes.join('')}${fieldGroups(g, list)}${extra}${relatedCard(g)}
           <div class="st-actionbar" data-bar="${esc(g)}">
             <div class="st-save-state"><span class="st-status-dot" aria-hidden="true"></span><span class="st-pending" data-pending="${esc(g)}" aria-live="polite">تغییری ذخیره‌نشده نیست</span></div>
             <div class="form-msg" data-msg></div>
@@ -680,6 +682,8 @@
           let active = groupKeys[0];
           const mountSupervisors = () => { if (AP.supervisorsPanel && AP.can('supervisors.manage') && $('[data-sup-panel]', page)) AP.supervisorsPanel.mount(page); }; // فاز C؛ بعد از هر repaint گروه دوباره
           mountSupervisors();
+          const mountLocations = () => { if (AP.workLocations && $('[data-loc-panel]', page)) AP.workLocations.mount(page); }; // محدوده‌های لوکیشن؛ بعد از هر repaint دوباره
+          mountLocations();
           const stickyTop = $('.topbar');
           if (stickyTop && page.style) page.style.setProperty('--st-sticky-top', `${stickyTop.offsetHeight}px`);
           const msgOf = (g) => $(`.st-panel[data-group="${CSS.escape(g)}"] [data-msg]`, page);
@@ -710,6 +714,7 @@
             body.innerHTML = groupBody(g);
             bind(g);
             if (g === 'supervisors') mountSupervisors();
+            if (g === 'location') mountLocations();
             refreshSave(g);
             applyFilter();
           };
