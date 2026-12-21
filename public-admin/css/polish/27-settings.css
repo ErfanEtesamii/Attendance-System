@@ -339,3 +339,328 @@ body:has(.st-layout) .ai-panel { height: min(680px, calc(100vh - 170px)); }
   .st-layout .st-nav-item { transition: none; }
   .st-layout .st-save-btn[aria-busy="true"]::before { animation-duration: 1.4s; }
 }
+
+/* ===== زیربخش‌ها (عنوان گروه‌کننده‌ی فیلدها، مثلاً «ناهار» و «استراحت») ===== */
+.st-layout .st-fields .st-section {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 12px;
+  margin: var(--space-4) 0 var(--space-1); padding: 0; font-size: var(--fs-md); font-weight: 800; color: var(--text);
+}
+.st-layout .st-fields .st-section:first-child { margin-top: 0; }
+.st-layout .st-fields .st-section::before {
+  content: ""; flex: none; width: 4px; height: 20px; border-radius: 4px;
+  background: linear-gradient(180deg, var(--accent), var(--brand));
+}
+.st-layout .st-fields .st-section::after {
+  content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 22%, transparent), transparent);
+}
+[dir="rtl"] .st-layout .st-fields .st-section::after { background: linear-gradient(270deg, color-mix(in srgb, var(--brand) 22%, transparent), transparent); }
+
+/* ===== تنظیم وابسته: وقتی شرطش برقرار نیست کم‌رنگ می‌شود و دلیلش را می‌گوید ===== */
+.st-layout .st-field .st-dep-note { display: none; margin: 0; padding: 6px 10px; border-radius: var(--r-sm); font-size: var(--fs-xs); color: var(--hint); background: var(--card-2); }
+.st-layout .st-field.st-inactive { border-style: dashed; background: color-mix(in srgb, var(--hint) 4%, var(--card)); }
+.st-layout .st-field.st-inactive .st-head, .st-layout .st-field.st-inactive .st-ctl, .st-layout .st-field.st-inactive .st-aux, .st-layout .st-field.st-inactive .st-foot { opacity: .55; }
+.st-layout .st-field.st-inactive .st-dep-note { display: block; }
+.st-layout .st-field.st-inactive:hover { transform: none; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .st-layout .st-field.st-inactive { transition: none; } }
+
+/* ===== بازطراحی: بخش‌ها به‌صورت کارت، تنظیم‌ها به‌صورت ردیف فشرده (عنوان و توضیح کنار کنترل) ===== */
+.st-layout .st-body > .st-group { margin-top: 18px; }
+.st-layout .st-group {
+  border: 1px solid color-mix(in srgb, var(--brand) 14%, var(--border)); border-radius: var(--r-xl);
+  background: var(--card); overflow: hidden;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--brand) 8%, transparent), 0 18px 34px -28px color-mix(in srgb, var(--brand) 50%, transparent);
+}
+.st-layout .st-group-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 16px 20px 14px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--brand) 7%, var(--card)), var(--card));
+  border-bottom: 1px solid color-mix(in srgb, var(--brand) 12%, var(--border));
+}
+.st-layout .st-group-head .st-section { margin: 0; padding: 0; border: 0; background: none; font-size: var(--fs-md, 1rem); font-weight: 800; display: flex; align-items: center; gap: 10px; }
+.st-layout .st-group-head .st-section::before { content: ""; width: 4px; height: 18px; border-radius: 4px; background: linear-gradient(180deg, var(--accent), var(--brand)); flex: none; }
+.st-layout .st-group-head .st-section::after { content: none; }
+.st-layout .st-group-count { font-size: var(--fs-xs); font-weight: 700; color: var(--hint); padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 8%, var(--card)); }
+.st-layout .st-group-what { grid-column: 1 / -1; margin: 2px 0 0; color: var(--text); opacity: .86; font-size: var(--fs-sm); line-height: 1.9; }
+.st-layout .st-group-eg {
+  grid-column: 1 / -1; margin: 6px 0 0; display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--accent) 10%, var(--card)); border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--hint); font-size: var(--fs-sm); line-height: 1.8;
+}
+.st-layout .st-group-eg span { flex: none; font-weight: 800; font-size: var(--fs-xs); color: var(--brand); padding: 1px 9px; border-radius: 999px; background: var(--card); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+
+.st-layout .st-group .st-fields { display: block; padding: 0; gap: 0; }
+.st-layout .st-group .st-field {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 290px); grid-template-areas: "head ctl" "aux foot" "hint hint" "dep dep";
+  column-gap: 28px; row-gap: 3px; align-items: center; padding: 12px 20px; margin: 0;
+  border: 0; border-radius: 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent); background: transparent;
+  position: relative; transition: background-color var(--motion-fast);
+}
+.st-layout .st-group .st-field:last-child { border-bottom: 0; }
+.st-layout .st-group .st-field:hover { background: color-mix(in srgb, var(--brand) 4%, var(--card)); }
+.st-layout .st-group .st-head { grid-area: head; align-items: center; gap: 12px; }
+.st-layout .st-group .st-ico { width: 34px; height: 34px; border-radius: 10px; flex: none; }
+.st-layout .st-group .st-label { font-weight: 800; }
+.st-layout .st-group .st-ctl { grid-area: ctl; min-width: 0; }
+.st-layout .st-group .st-aux { grid-area: aux; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.st-layout .st-group .st-hint { grid-area: hint; margin: 4px 0 0; }
+.st-layout .st-group .st-dep-note { grid-area: dep; margin: 2px 0 0; }
+.st-layout .st-group .st-foot { grid-area: foot; margin: 0; padding: 0; border: 0; justify-content: flex-end; gap: 8px; }
+.st-layout .st-group .st-field.full { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "ctl" "aux" "hint" "dep" "foot"; row-gap: 10px; align-items: stretch; }
+.st-layout .st-group .st-field.full .st-foot { justify-content: flex-start; }
+
+/* تغییر‌کرده از پیش‌فرض: نوار رنگی کنار ردیف؛ ذخیره‌نشده: زرد */
+.st-layout .st-group .st-field.changed::before { content: ""; position: absolute; inset-block: 10px; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--brand); }
+.st-layout .st-group .st-field.dirty { background: color-mix(in srgb, var(--yellow) 8%, var(--card)); }
+.st-layout .st-group .st-field.dirty::before { content: ""; position: absolute; inset-block: 10px; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--yellow); }
+
+/* واحد کنار عدد */
+.st-layout .st-unit-wrap { display: flex; align-items: stretch; width: 100%; }
+.st-layout .st-unit-wrap > input { flex: 1; min-width: 0; border-start-end-radius: 0; border-end-end-radius: 0; text-align: center; font-weight: 700; }
+.st-layout .st-unit {
+  display: inline-flex; align-items: center; padding: 0 14px; font-size: var(--fs-sm); font-weight: 700; color: var(--brand); white-space: nowrap;
+  background: var(--brand-soft); border: 1px solid color-mix(in srgb, var(--brand) 14%, transparent); border-inline-start: 0;
+  border-start-start-radius: 0; border-end-start-radius: 0; border-start-end-radius: var(--r-md); border-end-end-radius: var(--r-md);
+}
+
+@media (max-width: 760px) {
+  .st-layout .st-group .st-field { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "ctl" "aux" "hint" "dep" "foot"; row-gap: 10px; padding: 14px 16px; }
+  .st-layout .st-group .st-foot { justify-content: flex-start; }
+  .st-layout .st-group-head { padding: 14px 16px 12px; }
+}
+
+/* ===== الگوبرداری از Stripe / Linear / Vercel / iOS ===== */
+/* پرش بین بخش‌ها (مثل «On this page») */
+.st-layout .st-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 10px 12px; border-radius: var(--r-lg); background: color-mix(in srgb, var(--brand) 5%, var(--card)); border: 1px solid color-mix(in srgb, var(--brand) 12%, var(--border)); }
+.st-layout .st-jump-chip { appearance: none; cursor: pointer; font: inherit; font-size: var(--fs-xs); font-weight: 700; color: var(--brand); padding: 5px 13px; border-radius: 999px; background: var(--card); border: 1px solid color-mix(in srgb, var(--brand) 22%, transparent); transition: background-color var(--motion-fast), transform var(--motion-fast), box-shadow var(--motion-fast); }
+.st-layout .st-jump-chip:hover { background: var(--brand-soft); transform: translateY(-1px); box-shadow: 0 6px 12px -8px color-mix(in srgb, var(--brand) 60%, transparent); }
+.st-layout .st-jump-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.st-layout .st-group { scroll-margin-top: calc(var(--st-sticky-top, 72px) + 12px); }
+
+/* برچسب «سفارشی» (فقط CSS): آیتم flex خودِ .st-label تا هیچ‌وقت حرف‌به‌حرف نشکند */
+.st-layout .st-field.changed .st-label::after {
+  content: "سفارشی"; flex: none; align-self: center; white-space: nowrap; margin-inline-start: 8px; padding: 1px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; line-height: 1.7;
+  color: var(--brand); background: var(--brand-soft); border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
+}
+.st-layout .st-mark { background: color-mix(in srgb, var(--accent) 45%, transparent); color: inherit; border-radius: 4px; padding: 0 2px; }
+
+/* کلید روشن/خاموش: سوئیچ تمیز و فشرده، بدون کپسول بزرگ دور آن */
+.st-layout .st-group .st-ctl:has(.st-switch-wrap) { display: flex; justify-content: flex-end; }
+.st-layout .st-group .st-switch-wrap { min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; flex-direction: row-reverse; gap: 12px; }
+.st-layout .st-group .st-track { width: 48px; height: 28px; }
+.st-layout .st-group .st-track::after { width: 22px; height: 22px; top: 2px; }
+.st-layout .st-group .st-switch:checked + .st-track::after { inset-inline-start: 22px; }
+.st-layout .st-group .st-sw-on, .st-layout .st-group .st-sw-off { font-weight: 800; font-size: var(--fs-sm); min-width: 46px; }
+.st-layout .st-group .st-sw-on { color: var(--green); }
+.st-layout .st-group .st-sw-off { color: var(--hint); }
+
+/* ورودی‌ها: همه هم‌قد و هم‌عرض */
+.st-layout .st-group .st-ctl :where(input:not([type="checkbox"]), select) { min-height: 42px; border-radius: var(--r-md); }
+.st-layout .st-group .st-field:not(.full) { grid-template-columns: minmax(0, 1fr) 260px; }
+
+/* پیش‌فرض: متن آرام، نه قرص جدا؛ دکمه‌ی بازنشانی فقط وقتی لازم است */
+.st-layout .st-group .st-foot { font-size: var(--fs-xs); }
+.st-layout .st-group .st-def { gap: 6px; background: none; border: 0; padding: 0; color: var(--hint); }
+.st-layout .st-group .st-def bdi { font-weight: 700; color: var(--text); opacity: .75; }
+
+/* نوار ذخیره‌ی شناور (مثل Linear/Vercel) */
+.st-layout .st-actionbar.dirty {
+  position: sticky; bottom: 14px; margin: 18px 12px 12px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--border)); border-top-width: 1px;
+  border-radius: var(--r-xl); background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(10px);
+  box-shadow: 0 18px 40px -14px color-mix(in srgb, var(--brand) 55%, transparent), 0 2px 6px color-mix(in srgb, var(--brand) 14%, transparent);
+  animation: st-bar-in .22s ease-out;
+}
+@keyframes st-bar-in { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .st-layout .st-actionbar.dirty { animation: none; } }
+.st-layout .st-actionbar:not(.dirty) { border-top: 0; background: none; padding-top: 0; }
+@media (max-width: 760px) {
+  .st-layout .st-group .st-field:not(.full) { grid-template-columns: minmax(0, 1fr); }
+  .st-layout .st-group .st-ctl:has(.st-switch-wrap) { justify-content: flex-start; }
+}
+
+/* overflow:hidden پنل نوار ذخیره را از حالت چسبان درمی‌آورد؛ clip گوشه‌ها را می‌برد ولی اسکرول‌کانتینر نمی‌سازد */
+.st-layout .st-panel { overflow: clip; }
+.st-layout .st-panel:has(.st-actionbar.dirty) { overflow: visible; }
+
+/* ===== تب‌های زیربخش، خلاصه‌ی زنده، جمله‌ی اثر و «پیشرفته» ===== */
+.st-layout .st-group.st-tab-off { display: none; }
+.st-layout .st-tabs {
+  display: flex; gap: 6px; margin: 16px 0 0; padding: 6px; overflow-x: auto; scrollbar-width: thin; border-radius: var(--r-xl);
+  background: color-mix(in srgb, var(--brand) 6%, var(--card)); border: 1px solid color-mix(in srgb, var(--brand) 14%, var(--border));
+}
+.st-layout .st-tab {
+  appearance: none; flex: none; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font: inherit; font-size: var(--fs-sm); font-weight: 700;
+  padding: 9px 16px; border: 1px solid transparent; border-radius: var(--r-lg); color: var(--hint); background: transparent;
+  transition: background-color var(--motion-fast), color var(--motion-fast), box-shadow var(--motion-fast);
+}
+.st-layout .st-tab:hover { color: var(--text); background: color-mix(in srgb, var(--brand) 8%, transparent); }
+.st-layout .st-tab[aria-selected="true"] {
+  color: var(--brand); background: var(--card); border-color: color-mix(in srgb, var(--brand) 22%, transparent);
+  box-shadow: 0 8px 16px -10px color-mix(in srgb, var(--brand) 65%, transparent), inset 0 -2px 0 var(--accent);
+}
+.st-layout .st-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.st-layout .st-tab-n { min-width: 22px; height: 20px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 11px; font-weight: 800; color: var(--hint); background: color-mix(in srgb, var(--brand) 10%, var(--card)); }
+.st-layout .st-tab[aria-selected="true"] .st-tab-n { color: var(--brand); background: var(--brand-soft); }
+
+/* خلاصه‌ی وضعیت فعلی (چیپ‌ها) و جمله‌ی اثر */
+.st-layout .st-live { grid-column: 1 / -1; display: grid; gap: 10px; margin-top: 4px; }
+.st-layout .st-live:empty { display: none; }
+.st-layout .st-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-layout .st-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; font-size: var(--fs-xs);
+  background: color-mix(in srgb, var(--brand) 7%, var(--card)); border: 1px solid color-mix(in srgb, var(--brand) 16%, transparent);
+}
+.st-layout .st-chip-k { color: var(--hint); font-weight: 600; }
+.st-layout .st-chip-v { font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.st-layout .st-chip[data-on]::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--hint); flex: none; }
+.st-layout .st-chip[data-on="1"]::before { background: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 25%, transparent); }
+.st-layout .st-chip[data-on="1"] .st-chip-v { color: var(--green); }
+.st-layout .st-effect {
+  display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 11px 14px; border-radius: var(--r-lg); line-height: 1.95; font-size: var(--fs-sm); color: var(--text);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 8%, var(--card)), color-mix(in srgb, var(--accent-2) 6%, var(--card)));
+  border: 1px solid color-mix(in srgb, var(--brand) 18%, transparent);
+}
+.st-layout .st-effect-ico { flex: none; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; color: var(--brand); background: var(--card); border: 1px solid color-mix(in srgb, var(--brand) 20%, transparent); }
+.st-layout .st-effect-ico svg { width: 15px; height: 15px; }
+
+/* تنظیمات پیشرفته (جمع‌شونده) */
+.st-layout .st-adv { border-top: 1px dashed color-mix(in srgb, var(--brand) 28%, var(--border)); }
+.st-layout .st-adv > summary {
+  list-style: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 13px 20px; cursor: pointer; user-select: none;
+  color: var(--brand); font-weight: 800; font-size: var(--fs-sm); background: color-mix(in srgb, var(--brand) 3%, var(--card));
+}
+.st-layout .st-adv > summary::-webkit-details-marker { display: none; }
+.st-layout .st-adv > summary::before { content: ""; width: 9px; height: 9px; border-inline-start: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform var(--motion-fast); margin-inline-end: 2px; }
+.st-layout .st-adv[open] > summary::before { transform: rotate(-135deg); }
+.st-layout .st-adv > summary:hover { background: color-mix(in srgb, var(--brand) 7%, var(--card)); }
+.st-layout .st-adv > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.st-layout .st-adv-n { min-width: 22px; height: 20px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 11px; background: var(--brand-soft); }
+.st-layout .st-adv-h { color: var(--hint); font-weight: 600; font-size: var(--fs-xs); }
+.st-layout .st-adv > .st-fields { border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent); }
+.st-layout .st-adv.hidden, .st-layout .st-tabs.hidden { display: none; }
+
+/* ===== مقیاس یکدست فاصله و تایپوگرافی (همه‌ی کارت/ردیف/تب هم‌تراز با --st-pad) ===== */
+.st-layout {
+  --st-pad: 24px;      /* حاشیه‌ی افقیِ ثابتِ هدر، ردیف، تب و پیشرفته */
+  --st-row-y: 16px;    /* فاصله‌ی عمودی ردیف‌ها */
+  --st-block: 20px;    /* فاصله‌ی بین کارت‌ها و تب‌ها */
+  --st-t-title: 1rem;  --st-t-body: var(--fs-sm); --st-t-meta: var(--fs-xs);
+}
+.st-layout .st-body > .st-group { margin-top: var(--st-block); }
+.st-layout .st-tabs { margin-top: var(--st-block); }
+.st-layout .st-group-head { padding: 20px var(--st-pad) 18px; gap: 8px 12px; }
+.st-layout .st-group .st-field { padding: var(--st-row-y) var(--st-pad); }
+.st-layout .st-adv > summary { padding: 14px var(--st-pad); }
+.st-layout .st-group .st-label { font-size: var(--st-t-title); line-height: 1.6; }
+.st-layout .st-group .st-sub, .st-layout .st-group-what, .st-layout .st-group-eg, .st-layout .st-effect { font-size: var(--st-t-body); }
+.st-layout .st-group .st-meta, .st-layout .st-group .st-more, .st-layout .st-group .st-foot, .st-layout .st-group-count, .st-layout .st-adv-h { font-size: var(--st-t-meta); }
+.st-layout .st-group .st-sub { line-height: 1.85; }
+@media (max-width: 760px) { .st-layout { --st-pad: 16px; --st-row-y: 14px; --st-block: 16px; } }
+
+/* ===== چیپ‌های خلاصه: اولین چیزی که دیده می‌شود (کاشی‌های آماری) ===== */
+.st-layout .st-group-head .st-live { order: 2; margin: 6px 0 2px; }
+.st-layout .st-group-head .st-group-what { order: 3; }
+.st-layout .st-group-head .st-group-eg { order: 4; }
+.st-layout .st-chips { gap: 10px; }
+.st-layout .st-chip {
+  flex-direction: column; align-items: flex-start; gap: 3px; min-width: 124px; padding: 10px 16px; border-radius: var(--r-lg);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--brand) 10%, var(--card)), var(--card));
+  border: 1px solid color-mix(in srgb, var(--brand) 22%, transparent);
+  box-shadow: 0 10px 18px -14px color-mix(in srgb, var(--brand) 70%, transparent);
+  transition: transform var(--motion-fast), box-shadow var(--motion-fast);
+}
+.st-layout .st-chip:hover { transform: translateY(-1px); box-shadow: 0 14px 22px -14px color-mix(in srgb, var(--brand) 80%, transparent); }
+.st-layout .st-chip-k { font-size: 11.5px; letter-spacing: 0; }
+.st-layout .st-chip-v { font-size: 1.12rem; line-height: 1.4; color: var(--brand); }
+.st-layout .st-chip[data-on] { position: relative; padding-inline-start: 30px; }
+.st-layout .st-chip[data-on]::before { position: absolute; inset-inline-start: 14px; top: 50%; transform: translateY(-50%); }
+.st-layout .st-chip[data-on="0"] .st-chip-v { color: var(--hint); }
+.st-layout .st-effect { padding: 13px 16px; font-size: var(--st-t-body); }
+
+/* ===== حرکت نرم: تعویض تب و باز شدن «پیشرفته» ===== */
+@keyframes st-pane-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes st-adv-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.st-layout .st-group:not(.st-tab-off) { animation: st-pane-in .26s cubic-bezier(.2, .7, .2, 1); }
+.st-layout .st-adv[open] > .st-fields { animation: st-adv-in .24s cubic-bezier(.2, .7, .2, 1); }
+.st-layout .st-tab { transition: background-color .18s, color .18s, box-shadow .2s, transform .18s; }
+.st-layout .st-tab:active { transform: scale(.97); }
+.st-layout .st-chip-v { transition: color .2s; }
+@media (prefers-reduced-motion: reduce) {
+  .st-layout .st-group:not(.st-tab-off), .st-layout .st-adv[open] > .st-fields { animation: none; }
+  .st-layout .st-chip, .st-layout .st-tab { transition: none; }
+}
+
+/* ===== اسکلت لودینگ تنظیمات: همان ساختار صفحه (ناوبری، تب‌ها، کاشی‌ها، ردیف‌ها) ===== */
+.sk-settings.st-layout { align-items: start; }
+.sk-settings .sk-box { border: 1px solid color-mix(in srgb, var(--brand) 14%, var(--border)); border-radius: var(--r-xl); background: var(--card); padding: 22px; gap: 14px; }
+.sk-settings .sk-line { background: color-mix(in srgb, var(--brand) 9%, var(--card-2)); }
+.sk-settings .sk-head { display: grid; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.sk-settings .sk-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.sk-settings .sk-pill { width: 118px; height: 36px; border-radius: 999px; }
+.sk-settings .sk-tiles { display: flex; gap: 10px; flex-wrap: wrap; }
+.sk-settings .sk-tile { display: grid; gap: 8px; width: 140px; padding: 12px 16px; border-radius: var(--r-lg); border: 1px solid color-mix(in srgb, var(--brand) 14%, var(--border)); }
+.sk-settings .sk-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.sk-settings .sk-field { padding: 16px 0; border-bottom: 1px solid var(--border); }
+.sk-settings .sk-field:last-child { border-bottom: 0; }
+
+/* ===== کادر روشن برای هر تنظیم (کارت جدا، فاصله‌ی مشخص) ===== */
+.st-layout .st-group .st-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px var(--st-pad) 18px; }
+.st-layout .st-group .st-field {
+  border: 1px solid color-mix(in srgb, var(--brand) 16%, var(--border)); border-radius: var(--r-lg); background: var(--card);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--brand) 6%, transparent);
+  transition: border-color var(--motion-fast), box-shadow var(--motion-fast), background-color var(--motion-fast);
+}
+.st-layout .st-group .st-field:last-child { border-bottom: 1px solid color-mix(in srgb, var(--brand) 16%, var(--border)); }
+.st-layout .st-group .st-field:hover {
+  background: var(--card); border-color: color-mix(in srgb, var(--brand) 42%, transparent);
+  box-shadow: 0 10px 22px -16px color-mix(in srgb, var(--brand) 60%, transparent);
+}
+.st-layout .st-group .st-field.changed::before, .st-layout .st-group .st-field.dirty::before { inset-block: 12px; inset-inline-start: -1px; }
+.st-layout .st-group .st-field.dirty { border-color: color-mix(in srgb, var(--yellow) 55%, var(--border)); }
+.st-layout .st-group .st-field.st-inactive { background: color-mix(in srgb, var(--hint) 5%, var(--card)); }
+.st-layout .st-adv > .st-fields { border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent); background: color-mix(in srgb, var(--brand) 3%, var(--card)); }
+
+}
+
+/* ===== انتخاب‌گر زمان‌بندی (به‌جای نوشتن cron) ===== */
+.st-layout .st-group .st-field.full[data-type="cron"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "ctl" "aux" "hint" "dep" "foot"; row-gap: 12px; align-items: stretch; }
+.st-layout .st-group .st-field[data-type="cron"] .st-foot { justify-content: flex-start; }
+.st-layout .st-cron { display: grid; gap: 0; width: 100%; border: 1px solid color-mix(in srgb, var(--brand) 18%, var(--border)); border-radius: var(--r-lg); background: color-mix(in srgb, var(--brand) 4%, var(--card)); overflow: hidden; }
+.st-layout .st-cron:not([data-mode="custom"]) .st-cron-raw { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; opacity: 0; pointer-events: none; }
+.st-layout .st-cron[data-mode="custom"] .st-cron-raw { margin: 12px 14px 0; width: auto; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .05em; text-align: left; direction: ltr; }
+.st-layout .st-cron.is-bad { border-color: var(--red); }
+.st-layout .st-cron-summary { display: flex; align-items: center; gap: 14px; padding: 12px 14px; }
+.st-layout .st-cron-ico { flex: none; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; color: var(--brand); background: var(--brand-soft); border: 1px solid color-mix(in srgb, var(--brand) 22%, transparent); }
+.st-layout .st-cron-ico svg { width: 20px; height: 20px; }
+.st-layout .st-cron-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.st-layout .st-cron-txt strong { font-size: 1.05rem; font-weight: 800; color: var(--text); line-height: 1.5; }
+.st-layout .st-cron-code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px; color: var(--hint); letter-spacing: .04em; text-align: start; }
+.st-layout .st-cron-edit { flex: none; border-radius: 999px; font-weight: 700; padding-inline: 16px; }
+.st-layout .st-cron-panel { padding: 14px; display: grid; gap: 14px; border-top: 1px dashed color-mix(in srgb, var(--brand) 28%, var(--border)); background: var(--card); animation: st-adv-in .22s cubic-bezier(.2, .7, .2, 1); }
+.st-layout .st-cron-panel[hidden] { display: none; }
+.st-layout .st-cron-modes { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px; border-radius: var(--r-lg); background: color-mix(in srgb, var(--brand) 6%, var(--card)); border: 1px solid color-mix(in srgb, var(--brand) 14%, var(--border)); }
+.st-layout .st-cron-mode { appearance: none; flex: 1 1 auto; cursor: pointer; font: inherit; font-size: var(--fs-sm); font-weight: 700; padding: 8px 14px; border: 1px solid transparent; border-radius: var(--r-md); color: var(--hint); background: transparent; transition: background-color var(--motion-fast), color var(--motion-fast), box-shadow var(--motion-fast); }
+.st-layout .st-cron-mode:hover { color: var(--text); }
+.st-layout .st-cron-mode[aria-selected="true"] { color: var(--brand); background: var(--card); border-color: color-mix(in srgb, var(--brand) 22%, transparent); box-shadow: 0 6px 12px -8px color-mix(in srgb, var(--brand) 65%, transparent), inset 0 -2px 0 var(--accent); }
+.st-layout .st-cron-mode:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.st-layout .st-cron-body { display: grid; gap: 12px; }
+.st-layout .st-cron-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: var(--fs-sm); color: var(--text); font-weight: 600; }
+.st-layout .st-cron-line[hidden] { display: none; }
+.st-layout .st-cron-line select { width: auto; min-width: 84px; min-height: 40px; text-align: center; font-weight: 800; }
+.st-layout .st-cron-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: var(--fs-sm); font-weight: 600; width: fit-content; }
+.st-layout .st-cron-days { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.st-layout .st-cron-all { appearance: none; cursor: pointer; font: inherit; font-size: var(--fs-xs); font-weight: 700; color: var(--brand); background: none; border: 0; padding: 4px 8px; text-decoration: underline; text-underline-offset: 3px; }
+.st-layout .st-cron-help { margin: 0; color: var(--hint); font-size: var(--fs-sm); line-height: 1.9; }
+@media (max-width: 760px) { .st-layout .st-cron-summary { flex-wrap: wrap; } .st-layout .st-cron-edit { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .st-layout .st-cron-panel { animation: none; } }
+
+/* محدوده‌های لوکیشن */
+.loc-panel { min-width: 0; }
+.loc-panel [data-loc-list], .loc-new-title { padding-inline: var(--space-3); }
+.loc-panel [data-loc-list] .loc-new-title { padding-inline: 0; }
+.loc-panel [data-loc-list] { padding-bottom: var(--space-2); }
+.loc-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-2); align-items: end; padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.loc-form .field { margin: 0; min-width: 0; }
+.loc-form .field input { width: 100%; }
+.loc-active { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+.loc-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.loc-form .form-msg { grid-column: 1 / -1; }
+.loc-new-title { margin: var(--space-3) 0 0; font-size: var(--fs-sm); }

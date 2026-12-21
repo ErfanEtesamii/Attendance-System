@@ -1,0 +1,198 @@
+/* رزومه‌ی کارمند (تب «اطلاعات و ویرایش») */
+.rs { display: grid; gap: 12px; }
+.rs-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.rs-loading { padding: 28px; text-align: center; color: var(--hint); font-size: 13px; }
+.rs-body { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px; align-items: start; }
+.rs-empty { color: var(--hint); font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px dashed color-mix(in srgb, currentColor 40%, transparent); }
+
+/* ستون کناری */
+.rs-side { border-radius: 20px; padding: 18px 16px 16px; color: #fff; display: grid; gap: 7px;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--brand) 92%, #000), color-mix(in srgb, var(--brand) 72%, #000)); }
+.rs-side h4 { margin: 12px 0 2px; font-size: 13px; font-weight: 800; padding-bottom: 5px; border-bottom: 1px solid color-mix(in srgb, #fff 22%, transparent); }
+.rs-id { display: grid; justify-items: center; gap: 4px; text-align: center; padding-bottom: 6px; }
+.rs-id .avatar { width: 96px; height: 96px; font-size: 30px; border: 3px solid color-mix(in srgb, #fff 80%, transparent); }
+.rs-id h3 { margin: 6px 0 0; font-size: 17px; font-weight: 800; }
+.rs-id p { margin: 0; font-size: 12px; opacity: .8; }
+.rs-kv { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12px; }
+.rs-kv span { opacity: .72; flex: none; }
+.rs-kv b { font-weight: 700; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.rs-side .rs-empty { color: color-mix(in srgb, #fff 70%, transparent); }
+
+/* مهارت‌ها (ستون اصلی) */
+.rs-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.rs-chips span { font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 11%, transparent); color: var(--brand); }
+.rs-tech { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; padding: 3px 0; }
+.rs-dots { display: inline-flex; gap: 4px; direction: ltr; }
+.rs-dots u { width: 12px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--brand) 16%, transparent); }
+.rs-dots u.on { background: var(--brand); }
+.rs-sk3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.rs-sk3 h5 { margin: 0 0 6px; font-size: 12px; color: var(--hint); font-weight: 700; }
+.rs-main .rs-kv { color: var(--text); padding: 3px 0; }
+.rs-main .rs-kv span { opacity: .7; }
+
+/* MBTI */
+.rs-mbti.is-none { grid-auto-flow: column; justify-content: space-between; font-size: 12px; }
+.rs-mbti.is-none span { opacity: .75; }
+
+/* ستون اصلی */
+.rs-main { display: grid; gap: 12px; }
+.rs-main section { background: var(--card); border: 1px solid color-mix(in srgb, var(--text) 8%, transparent); border-radius: 18px; padding: 14px 16px 12px; }
+.rs-main h4 { margin: 0 0 10px; font-size: 14px; font-weight: 800; color: var(--brand); display: flex; align-items: center; gap: 8px; }
+.rs-main h4::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--brand) 18%, transparent); }
+.rs-about { margin: 0; font-size: 13px; line-height: 1.9; }
+.rs-tl { position: relative; padding: 0 16px 10px 0; margin-inline-start: 4px; border-inline-start: 2px solid color-mix(in srgb, var(--brand) 22%, transparent); padding-inline-start: 14px; }
+.rs-tl::before { content: ""; position: absolute; inset-inline-start: -6px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent); }
+.rs-tl-t { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rs-tl-t b { font-size: 13.5px; font-weight: 800; }
+.rs-tl-t span { font-size: 11.5px; color: var(--hint); font-weight: 700; flex: none; }
+.rs-tl p { margin: 2px 0 0; font-size: 12px; color: var(--hint); }
+
+/* فرم ویرایش */
+.rs-form { display: grid; gap: 10px; }
+.rs-form h5 { margin: 8px 0 0; font-size: 13px; font-weight: 800; color: var(--brand); }
+.rs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px 10px; }
+.rs-f { display: grid; gap: 3px; font-size: 11.5px; }
+.rs-f > span { color: var(--hint); font-weight: 700; }
+.rs-f.wide { grid-column: 1 / -1; }
+.rs-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 34px; gap: 8px; align-items: end; padding: 8px; margin-bottom: 6px; border-radius: 12px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.rs-row .wide { grid-column: 1 / 5; }
+.rs-test { display: grid; gap: 10px; }
+.rs-test-hint { margin: 0; font-size: 12.5px; color: var(--hint); }
+.rs-q { border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); border-radius: 14px; padding: 8px 12px; display: grid; gap: 6px; margin: 0; }
+.rs-q legend { padding: 0 6px; font-size: 12px; color: var(--brand); }
+.rs-q label { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 10px; cursor: pointer; font-size: 13px; }
+.rs-q label:has(input:checked) { background: color-mix(in srgb, var(--brand) 12%, transparent); font-weight: 700; }
+
+@media (max-width: 900px) {
+  .rs-body { grid-template-columns: 1fr; }
+  .rs-grid { grid-template-columns: 1fr 1fr; }
+  .rs-sk3 { grid-template-columns: 1fr; }
+  .rs-row { grid-template-columns: 1fr 1fr 34px; }
+  .rs-row .wide { grid-column: 1 / 3; }
+}
+
+/* پرداخت نهایی */
+.rs-side { position: relative; overflow: hidden; isolation: isolate; box-shadow: 0 18px 34px -22px color-mix(in srgb, var(--brand) 80%, transparent); }
+.rs-side::before, .rs-side::after { content: ""; position: absolute; z-index: -1; border-radius: 50%; pointer-events: none; }
+.rs-side::before { width: 220px; height: 220px; top: -90px; inset-inline-start: -70px; background: radial-gradient(circle, color-mix(in srgb, #fff 20%, transparent), transparent 70%); }
+.rs-side::after { width: 260px; height: 260px; bottom: -120px; inset-inline-end: -90px; background: radial-gradient(circle, color-mix(in srgb, var(--accent, var(--brand)) 45%, transparent), transparent 70%); }
+.rs-id .avatar { box-shadow: 0 0 0 6px color-mix(in srgb, #fff 14%, transparent), 0 14px 24px -12px #000; }
+.rs-id h3 { font-size: 18px; }
+.rs-id p { padding: 2px 12px; border-radius: 999px; background: color-mix(in srgb, #fff 14%, transparent); opacity: 1; font-weight: 700; margin-top: 2px; }
+.rs-side h4 { display: flex; align-items: center; gap: 7px; border-bottom: 0; padding-bottom: 0; }
+.rs-side h4::before { content: ""; width: 4px; height: 14px; border-radius: 2px; background: #fff; opacity: .85; }
+.rs-kv { padding: 5px 10px; border-radius: 10px; background: color-mix(in srgb, #fff 7%, transparent); }
+
+.rs-main section { position: relative; overflow: hidden; border-radius: 20px; padding: 16px 18px 14px; box-shadow: 0 12px 26px -22px color-mix(in srgb, var(--brand) 70%, transparent); transition: box-shadow .2s ease, transform .2s ease; }
+.rs-main section::before { content: ""; position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, var(--brand), color-mix(in srgb, var(--brand) 25%, transparent)); }
+.rs-main section:hover { transform: translateY(-1px); box-shadow: 0 16px 30px -20px color-mix(in srgb, var(--brand) 80%, transparent); }
+.rs-main h4 { font-size: 14.5px; }
+.rs-main h4 > :first-child { display: none; }
+.rs-tl { padding-bottom: 12px; }
+.rs-tl-t b { font-size: 14px; }
+.rs-tl-t span { padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 9%, transparent); color: var(--brand); }
+.rs-tl:last-child { padding-bottom: 2px; border-inline-start-color: transparent; }
+.rs-about { font-size: 13.5px; line-height: 2; }
+.rs-chips span { padding: 4px 12px; border: 1px solid color-mix(in srgb, var(--brand) 16%, transparent); }
+.rs-sk3 > div { padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--brand) 4%, var(--card)); border: 1px solid color-mix(in srgb, var(--brand) 10%, transparent); }
+.rs-dots u { width: 14px; height: 6px; }
+.rs-actions .btn { border-radius: 999px; }
+@media (min-width: 901px) {
+  .rs-body { align-items: stretch; }
+  .rs-main { grid-template-rows: auto auto 1fr; }
+  .rs-skills { display: flex; flex-direction: column; }
+  .rs-sk3 { flex: 1; align-content: start; }
+}
+}
+.rs-side::after { background: radial-gradient(circle, color-mix(in srgb, var(--accent, var(--brand)) 28%, transparent), transparent 70%); }
+
+/* دو باکس جدا در تب «اطلاعات و ویرایش»: رزومه / اطلاعات پنل */
+.inf-box { display: grid; gap: 12px; padding: 16px; margin-bottom: 18px; border-radius: 24px; background: color-mix(in srgb, var(--brand) 4%, var(--card)); border: 1px solid color-mix(in srgb, var(--brand) 12%, transparent); box-shadow: 0 18px 34px -28px color-mix(in srgb, var(--brand) 70%, transparent); }
+.inf-box:last-child { margin-bottom: 0; }
+.inf-title { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800; color: var(--brand); }
+.inf-title::before { content: ""; width: 5px; height: 20px; border-radius: 3px; background: linear-gradient(180deg, var(--brand), color-mix(in srgb, var(--brand) 30%, transparent)); }
+.inf-title::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--brand) 16%, transparent); }
+.inf-box > .card { margin: 0; box-shadow: none; background: transparent; border: 0; padding: 0; }
+.inf-box > .shift-card, .inf-box > #shift-card { margin: 0; }
+.rs-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; } .rs-link:hover { text-decoration-style: solid; }
+.rs-form [aria-invalid="true"] { outline: 2px solid var(--red-solid, #d64560); outline-offset: 1px; background: color-mix(in srgb, var(--red-solid, #d64560) 8%, transparent); }
+.rs-row > .icon-btn { grid-column: 5; grid-row: 1; align-self: end; }
+
+/* ===== واکنش‌گرا بر اساس عرض خودِ رزومه (با منوی باز، ستون محتوا باریک‌تر از صفحه است) ===== */
+.rs { container-type: inline-size; }
+.rs-sk3 > div, .rs-main section, .rs-side { min-width: 0; }
+.rs-tech > span { min-width: 0; overflow-wrap: anywhere; }
+.rs-dots { flex: none; }
+@container (max-width: 760px) {
+  .rs-body { grid-template-columns: minmax(0, 1fr); }
+  .rs-grid { grid-template-columns: 1fr 1fr; }
+}
+@container (max-width: 420px) {
+  .rs-grid { grid-template-columns: minmax(0, 1fr); }
+  .rs-row { grid-template-columns: 1fr 34px; }
+  .rs-row .wide { grid-column: 1 / -1; }
+}
+
+.rs-pick { cursor: pointer; } .rs-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.rs-pick span { display: inline-block; font-size: 13px; font-weight: 800; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 11%, transparent); color: var(--brand); border: 1px solid transparent; }
+.rs-pick input:checked + span { background: var(--brand); color: var(--on-brand); }
+.rs-pick input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* ثبت دستی درصد چهار عامل */
+.rs-man { display: grid; grid-template-columns: 70px 1fr 130px; align-items: center; gap: 10px; border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); border-radius: 14px; padding: 8px 12px; }
+.rs-man-t { font-size: 13px; color: var(--brand); }
+.rs-man-sides { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 560px) { .rs-man { grid-template-columns: 1fr; } }
+
+
+/* بلوک MBTI: کارت شیشه‌ای، حرف‌های رنگی تیپ، چهار عامل با نوار دوطرفه و درصدِ درشتِ سمت غالب */
+.rs-mbti { display: grid; gap: 10px; padding: 14px 12px 12px; border-radius: 18px; margin: 4px 0 6px; background: linear-gradient(160deg, color-mix(in srgb, #fff 17%, transparent), color-mix(in srgb, #fff 7%, transparent)); border: 1px solid color-mix(in srgb, #fff 20%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent), 0 14px 28px -20px rgba(0, 0, 0, .6); backdrop-filter: blur(8px); }
+.rs-mbti-head { display: grid; justify-items: center; gap: 6px; padding-bottom: 4px; }
+.rs-mbti-letters { display: flex; gap: 6px; direction: ltr; }
+.rs-mbti-letters u { text-decoration: none; display: grid; place-items: center; width: 38px; height: 44px; border-radius: 12px; font-size: 24px; font-weight: 800; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); box-shadow: 0 8px 18px -12px var(--c); }
+.rs-mbti-title { font-size: 12px; font-weight: 700; padding: 2px 14px; border-radius: 999px; background: color-mix(in srgb, #fff 14%, transparent); }
+.rs-axw { --c: #fbbf24; display: grid; gap: 6px; padding: 8px 10px 9px; border-radius: 13px; background: color-mix(in srgb, #000 14%, transparent); border: 1px solid color-mix(in srgb, #fff 9%, transparent); }
+.rs-axw.ax1 { --c: #5eead4; } .rs-axw.ax2 { --c: #f9a8d4; } .rs-axw.ax3 { --c: #93c5fd; }
+.rs-mbti-letters u.ax0 { --c: #fbbf24; } .rs-mbti-letters u.ax1 { --c: #5eead4; } .rs-mbti-letters u.ax2 { --c: #f9a8d4; } .rs-mbti-letters u.ax3 { --c: #93c5fd; }
+.rs-axt { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; }
+.rs-axt em { font-style: normal; font-size: 10px; letter-spacing: .12em; padding: 1px 7px; border-radius: 999px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.rs-ax { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 8px; font-size: 10.5px; }
+.rs-ax span { display: grid; justify-items: center; line-height: 1.3; opacity: .72; }
+.rs-ax span b { font-size: 12px; font-weight: 700; }
+.rs-ax .is-win { opacity: 1; font-weight: 800; }
+.rs-ax .is-win b { font-size: 17px; color: var(--c); }
+.rs-axbar { position: relative; height: 8px; border-radius: 999px; display: block; background: color-mix(in srgb, #fff 16%, transparent); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35); }
+.rs-axbar::after { content: ""; position: absolute; inset-block: -3px; inset-inline-start: 50%; width: 1px; background: color-mix(in srgb, #fff 45%, transparent); }
+.rs-axbar > i { display: block; height: 100%; width: var(--pa, 50%); border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, transparent), var(--c)); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent); }
+.rs-axbar[data-win="b"] > i { width: calc(100% - var(--pa, 50%)); margin-inline-start: auto; background: linear-gradient(270deg, color-mix(in srgb, var(--c) 55%, transparent), var(--c)); }
+@media (prefers-reduced-motion: no-preference) {
+  .rs-axbar > i { animation: rs-grow .7s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes rs-grow { from { width: 0; } }
+}
+
+/* ستون اصلیِ رزومه: بدون کارت‌های خالیِ بلند؛ تحصیلات و سوابق کنار هم، مهارت‌ها در دو ستونِ متوازن */
+.rs-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.rs-duo > section { display: grid; align-content: start; }
+.rs-tl-t { flex-wrap: wrap; }
+.rs-main section:has(.rs-about) { background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 7%, var(--card)), var(--card) 60%); }
+.rs-main section:has(.rs-about)::after { content: "\201D"; position: absolute; inset-inline-end: 16px; top: -10px; font-size: 90px; line-height: 1; font-weight: 800; color: color-mix(in srgb, var(--brand) 10%, transparent); pointer-events: none; }
+.rs-sk3 { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 12px; }
+.rs-sk3 > div { display: grid; align-content: start; gap: 8px; }
+.rs-sk3 > div:nth-child(3) { grid-column: 1; grid-row: 1 / span 2; }
+.rs-sk3 > div:nth-child(1) { grid-column: 2; grid-row: 1; align-self: start; }
+.rs-sk3 > div:nth-child(2) { grid-column: 2; grid-row: 2; align-self: start; }
+.rs-sk3 h5 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 12.5px; color: var(--brand); }
+.rs-sk3 h5::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent); }
+.rs-techs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.rs-techs .rs-tech b { display: block; font-weight: 800; text-align: start; }
+.rs-sk3 .rs-tech { padding: 11px 12px; border-radius: 12px; background: color-mix(in srgb, var(--brand) 5%, var(--card)); border: 1px solid color-mix(in srgb, var(--brand) 9%, transparent); transition: transform .15s ease, border-color .15s ease; }
+.rs-sk3 .rs-tech:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--brand) 28%, transparent); }
+.rs-tech small { display: block; margin-top: 1px; font-size: 10.5px; font-weight: 600; color: var(--hint); }
+.rs-lang { align-items: center; }
+@container (max-width: 900px) {
+  .rs-duo { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 640px) {
+  .rs-sk3 { grid-template-columns: minmax(0, 1fr); }
+  .rs-sk3 > div:nth-child(n) { grid-column: 1; grid-row: auto; }
+}

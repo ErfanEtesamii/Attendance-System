@@ -12,7 +12,7 @@
 // قواعد اسکوپ (همه سمت سرور؛ همان الگوی weeklyPlanAdminService / checkin_permissions):
 //   • خواندن (remote_work.read): admin و hr همه‌ی کاربران؛ سرپرست فقط کارمندان مستقیمش (manager_id = خودش)؛ کارمند ندارد.
 //   • تصمیم (remote_work.review): admin همه‌ی کاربران (از جمله سرپرست‌ها)؛ سرپرست فقط کارمندان مستقیمش؛ hr و کارمند ندارند.
-//   • هیچ‌کس دورکاریِ «خودش» را تأیید/رد نمی‌کند (SELF_NOT_ALLOWED)، حتی admin؛ ثبت ادمین را ادمین دیگری بررسی می‌کند.
+//   • هیچ‌کس دورکاریِ «خودش» را تأیید/رد نمی‌کند (SELF_NOT_ALLOWED)، حتی admin (فقط «مالک» استثناست)؛ ثبت ادمین را ادمین دیگری بررسی می‌کند.
 //   • دورکاریِ یک سرپرست را سرپرست دیگر نمی‌تواند بررسی کند، مگر مدیر مستقیمش باشد؛ در عمل فقط admin.
 //   • کاربر غیرفعال: برای خواندن و تصمیم مجاز است (ثبت‌های معلق کسی که رفته باید قابل تعیین‌تکلیف بماند)؛ کاربر ناموجود ⇒ USER_NOT_FOUND.
 //   • ترتیب بررسی: مجوز ⇒ وجود کاربر ⇒ خود (فقط تصمیم) ⇒ اسکوپ تیم. نقش/مجوز ناشناخته ⇒ همیشه رد (default-deny).
@@ -37,7 +37,7 @@ const PERM_CREATE = 'remote_work.create';
 
 const ERROR_STATUS = {
   FORBIDDEN: 403, SELF_NOT_ALLOWED: 403, NOT_IN_SCOPE: 403,
-  USER_NOT_FOUND: 404, SESSION_NOT_FOUND: 404,
+  USER_NOT_FOUND: 404, SESSION_NOT_FOUND: 404, NOT_APPROVED: 409,
   SESSION_OPEN: 409, NOT_PENDING: 409, MONTH_CLOSED: 409, ONSITE_OVERLAP: 409, TIME_CONFLICT: 409, NO_OVERLAP: 409, ONSITE_NOT_CLOSED: 409,
 };
 const statusOf = (code) => ERROR_STATUS[code] || 400;
@@ -69,7 +69,8 @@ function readScopeFailure(actor, target) {
 function reviewScopeFailure(actor, target) {
   if (!actor || !hasPermission(actor.role, PERM_REVIEW)) return fail('FORBIDDEN', 'برای تأیید یا رد دورکاری مجوز لازم را ندارید.');
   if (!target) return fail('USER_NOT_FOUND', 'کارمند یافت نشد.');
-  if (target.id === actor.id) return fail('SELF_NOT_ALLOWED', 'دورکاریِ خودتان را نمی‌توانید تأیید یا رد کنید؛ سرپرست یا ادمین دیگری باید آن را بررسی کند.');
+  // استثنا: «مالک» بالاترین نقش است و کسی بالاتر از او نیست ⇒ دورکاریِ خودش را می‌تواند تأیید/رد کند (در audit با selfReview علامت می‌خورد)
+  if (target.id === actor.id && actor.role !== 'owner') return fail('SELF_NOT_ALLOWED', 'دورکاریِ خودتان را نمی‌توانید تأیید یا رد کنید؛ سرپرست یا ادمین دیگری باید آن را بررسی کند.');
   if (isAdmin(actor)) return null;
   if (isDirectManager(actor, target)) return null;
   return fail('NOT_IN_SCOPE', 'این کارمند در تیم شما نیست.');
@@ -130,14 +131,24 @@ function parseQueueQuery(q, ctx) {
 
 const minutesBetween = (a, b) => (Date.parse(b) - Date.parse(a)) / 60000;
 
-// مدت استراحت‌های بسته‌شده و ساعت کار خالص (بر پایه‌ی ساعت‌های ثبت‌شده‌ی کارمند، نه ساعت اصلاح‌شده). نشست باز ⇒ workedMinutes = null.
+// مدت استراحت‌های بسته‌شده و ساعت کار خالص. اگر ساعتِ نشست «اصلاح/تأیید» شده (approved_start_at/approved_end_at)، همان بازه‌ی اصلاح‌شده مبناست
+// و استراحت‌ها به همان بازه بریده می‌شوند (مثل اصلاح ساعت که استراحت‌ها را به بازه‌ی جدید برش می‌دهد)؛ وگرنه ساعت‌های ثبت‌شده‌ی کارمند. نشست باز ⇒ workedMinutes = null.
 function sessionMinutes(row, breaks) {
-  const breakMinutes = Math.round(breaks.filter((b) => b.end_at).reduce((sum, b) => sum + minutesBetween(b.start_at, b.end_at), 0));
-  const workedMinutes = row.end_at ? Math.max(0, Math.round(minutesBetween(row.start_at, row.end_at)) - breakMinutes) : null;
+  const startAt = row.approved_start_at || row.start_at;
+  const endAt = row.approved_end_at || row.end_at;
+  const t0 = Date.parse(startAt);
+  const t1 = endAt ? Date.parse(endAt) : null;
+  const clip = (b) => {
+    const s = Math.max(Date.parse(b.start_at), t0);
+    const e = t1 === null ? Date.parse(b.end_at) : Math.min(Date.parse(b.end_at), t1);
+    return Math.max(0, e - s) / 60000;
+  };
+  const breakMinutes = Math.round(breaks.filter((b) => b.end_at).reduce((sum, b) => sum + clip(b), 0));
+  const workedMinutes = endAt ? Math.max(0, Math.round(minutesBetween(startAt, endAt)) - breakMinutes) : null;
   return { breakMinutes, workedMinutes };
 }
 
-function toQueueItem(row, breaks, employee, actor) {
+function toQueueItem(row, breaks, employee, actor, tasks = []) {
   const { breakMinutes, workedMinutes } = sessionMinutes(row, breaks);
   return {
     id: row.id,
@@ -151,9 +162,14 @@ function toQueueItem(row, breaks, employee, actor) {
     isOpen: !row.end_at,
     status: row.status,
     autoClosed: !!row.auto_closed, // «بسته‌شده توسط سیستم» — برای دقت بیشتر سرپرست
+    startNote: row.start_note || null, // توضیح کارمند هنگام ورود
+    requestedEndAt: row.req_end_at || null, // درخواست اصلاح ساعت خروج (فقط پیشنهاد)
+    requestedNote: row.req_note || null,
     breaks: breaks.map((b) => ({ id: b.id, startAt: b.start_at, endAt: b.end_at })),
     breakMinutes,
     workedMinutes,
+    tasks: tasks.map((t) => ({ title: t.title, minutes: t.minutes })), // گزارش تسک‌های پایان دورکاری (خالی برای ثبت‌های قدیمی/خودکار)
+    tasksMinutes: tasks.reduce((n, t) => n + t.minutes, 0),
     approvedStartAt: row.approved_start_at,
     approvedEndAt: row.approved_end_at,
     reviewedBy: row.reviewed_by,
@@ -165,6 +181,8 @@ function toQueueItem(row, breaks, employee, actor) {
     onsiteRecord: row.onsite_record_id ? { id: row.onsite_record_id, checkInTime: row.onsite_check_in, checkOutTime: row.onsite_check_out } : null,
     // آیا «همین کاربر» می‌تواند این ثبت را تأیید/رد کند (فقط pending و در اسکوپ تصمیم؛ hr و خود ⇒ false)؛ برای فعال/غیرفعال کردن دکمه‌ها در UI
     canReview: row.status === 'pending' && !!employee && reviewScopeFailure(actor, employee) === null,
+    // آیا همین کاربر می‌تواند ساعتِ نشستِ «تأییدشده» را اصلاح کند (PATCH /admin/remote-work/:id): approved، بسته‌شده، در اسکوپ تصمیم
+    canAdjust: row.status === 'approved' && !!row.end_at && !!employee && reviewScopeFailure(actor, employee) === null,
   };
 }
 
@@ -196,12 +214,13 @@ function listQueue(actor, query = {}, { now } = {}) {
     offset: f.offset,
   });
   const breaks = remoteRepo.listBreaksForSessions(rows.map((r) => r.id));
+  const taskMap = remoteRepo.listTasksForSessions(rows.map((r) => r.id));
   const users = new Map();
   const employeeOf = (id) => {
     if (!users.has(id)) users.set(id, usersRepository.findById(id) || null);
     return users.get(id);
   };
-  const items = rows.map((r) => toQueueItem(r, breaks.get(r.id) || [], employeeOf(r.user_id), actor));
+  const items = rows.map((r) => toQueueItem(r, breaks.get(r.id) || [], employeeOf(r.user_id), actor, taskMap.get(r.id) || []));
   return { ok: true, items, total, limit: f.limit, offset: f.offset, status: f.status, window: f.window, weekStart: f.weekStart, weekEnd: f.weekEnd };
 }
 
@@ -300,6 +319,43 @@ function syncOfficialRecord(userId, workDate, ip) {
   return { ok: true, recordId };
 }
 
+// ---- ادغام در رکورد حضوری ----
+// بازه‌ی حضوریِ اصلی هنگام ادغام روی نشست ذخیره می‌شود (onsite_in_at/_out_at)؛ همه‌ی نشست‌های ادغام‌شده‌ی یک روز همان بازه را دارند.
+function knownOnsiteSpan(sessions) {
+  const s = sessions.find((o) => o.onsite_in_at && o.onsite_out_at);
+  return s ? { start: s.onsite_in_at, end: s.onsite_out_at } : null;
+}
+
+/**
+ * رکورد رسمیِ ادغام‌شده را از «بازه‌ی حضوری + همه‌ی نشست‌های تأییدشده‌ی همان روز» از نو می‌سازد:
+ * ورود = کمترین، خروج = بیشترین؛ فاصله‌های بین بازه‌ها و استراحت‌های دورکاریِ بیرون از بازه‌ی حضوری ⇒ استراحت‌های دورکاری (via_remote = 1).
+ * استراحت‌های حضوری دست نمی‌خورند. داخل تراکنشِ فراخواننده اجرا شود.
+ */
+function rebuildMergedRecord(recordId, onsite, sessions) {
+  const spans = sessions.map((x) => ({ s: x, start: effStart(x), end: effEnd(x) }));
+  let checkIn = onsite.start;
+  let checkOut = onsite.end;
+  for (const x of spans) {
+    if (x.start < checkIn) checkIn = x.start;
+    if (x.end > checkOut) checkOut = x.end;
+  }
+  const cover = [{ start: onsite.start, end: onsite.end }, ...spans.map((x) => ({ start: x.start, end: x.end }))]
+    .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+  const breaks = [];
+  let reach = cover[0].end;
+  for (let i = 1; i < cover.length; i += 1) {
+    if (cover[i].start > reach) breaks.push({ start: reach, end: cover[i].start });
+    if (cover[i].end > reach) reach = cover[i].end;
+  }
+  for (const x of spans) {
+    for (const b of clippedBreaks(x.s, x.start, x.end)) if (b.end <= onsite.start || b.start >= onsite.end) breaks.push(b);
+  }
+  remoteRepo.updateRecordTimes(recordId, { checkIn, checkOut });
+  remoteRepo.syncRecordSegments(recordId, { checkIn, checkOut }); // رکورد با بازه‌های ورود/خروج: ساعت‌ها از بازه‌ها حساب می‌شود
+  remoteRepo.replaceRemoteBreaks(recordId, breaks);
+  return { checkIn, checkOut };
+}
+
 const DECISIONS = ['merge', 'keep_onsite'];
 const KEEP_ONSITE_PREFIX = 'حضور حضوری معتبر ماند: ';
 
@@ -321,7 +377,7 @@ function applyReject(actor, row, note, { ip, nowIso, meta = {} }) {
   auditRepository.logChange({
     actor: actor.id, action: 'remote_work_reject', entityType: 'remote_work_session', entityId: row.id,
     before: auditSession(row), after: auditSession(after), reason: note, ip,
-    meta: { source: 'admin_panel', targetUserId: row.user_id, sessionId: row.id, workDate: row.work_date, ...meta },
+    meta: { source: 'admin_panel', targetUserId: row.user_id, sessionId: row.id, workDate: row.work_date, selfReview: row.user_id === actor.id, ...meta },
   });
   return { ok: true, rejected: after };
 }
@@ -387,7 +443,7 @@ function approveInner(actor, sessionId, input = {}, { ip = null, now = new Date(
     const decisionAudit = (outcome, extra = {}) => auditRepository.logChange({
       actor: actor.id, action: 'remote_work_overlap_decision', entityType: 'remote_work_session', entityId: row.id,
       before: null, after: { decision, outcome }, reason: noteR.note, ip,
-      meta: { source: 'admin_panel', targetUserId: row.user_id, sessionId: row.id, workDate: row.work_date, onsiteRecordId: existing && existing.id, ...extra },
+      meta: { source: 'admin_panel', targetUserId: row.user_id, sessionId: row.id, workDate: row.work_date, onsiteRecordId: existing && existing.id, selfReview: row.user_id === actor.id, ...extra },
     });
 
     if (overlap && decision === 'keep_onsite') {
@@ -402,15 +458,24 @@ function approveInner(actor, sessionId, input = {}, { ip = null, now = new Date(
     let recordId;
     if (overlap) { // merge
       if (!existing.check_out_time) return fail('ONSITE_NOT_CLOSED', 'خروج حضوریِ همان روز هنوز ثبت نشده؛ ادغام ممکن نیست.');
+      // بازه‌ی حضوریِ اصلی: از نشست‌های قبلاً ادغام‌شده‌ی همان روز؛ اگر هیچ‌کدام ادغام نشده‌اند همین رکوردِ دست‌نخورده؛ ادغامِ قدیمیِ بدون بازه‌ی ذخیره‌شده ⇒ نامعلوم (رفتار قبلی)
+      const sibs = remoteRepo.listApprovedForDay(row.user_id, row.work_date);
+      let onsite = knownOnsiteSpan(sibs);
+      if (!onsite && !sibs.some((o) => o.attendance_record_id === existing.id)) onsite = { start: existing.check_in_time, end: existing.check_out_time };
       const changedM = remoteRepo.markApproved(row.id, { reviewedBy: actor.id, reviewedAt: nowIso, reviewNote: noteR.note, approvedStartAt, approvedEndAt, attendanceRecordId: existing.id });
       if (changedM !== 1) return fail('NOT_PENDING', 'وضعیت این ثبت هم‌زمان تغییر کرد؛ صفحه را تازه کنید.');
-      const inT = existing.check_in_time; const outT = existing.check_out_time;
-      const breaks = [];
-      if (start > outT) breaks.push({ start: outT, end: start });
-      if (end < inT) breaks.push({ start: end, end: inT });
-      for (const b of clippedBreaks(row, start, end)) if (b.end <= inT || b.start >= outT) breaks.push(b);
-      remoteRepo.updateRecordTimes(existing.id, { checkIn: start < inT ? start : inT, checkOut: end > outT ? end : outT });
-      remoteRepo.insertRemoteBreaks(existing.id, breaks);
+      if (onsite) {
+        remoteRepo.setOnsiteSpan(row.id, onsite.start, onsite.end);
+        rebuildMergedRecord(existing.id, onsite, remoteRepo.listApprovedForDay(row.user_id, row.work_date));
+      } else {
+        const inT = existing.check_in_time; const outT = existing.check_out_time;
+        const breaks = [];
+        if (start > outT) breaks.push({ start: outT, end: start });
+        if (end < inT) breaks.push({ start: end, end: inT });
+        for (const b of clippedBreaks(row, start, end)) if (b.end <= inT || b.start >= outT) breaks.push(b);
+        remoteRepo.updateRecordTimes(existing.id, { checkIn: start < inT ? start : inT, checkOut: end > outT ? end : outT });
+        remoteRepo.insertRemoteBreaks(existing.id, breaks);
+      }
       recordId = existing.id;
     } else {
       const changed = remoteRepo.markApproved(row.id, { reviewedBy: actor.id, reviewedAt: nowIso, reviewNote: noteR.note, approvedStartAt, approvedEndAt, attendanceRecordId: null });
@@ -428,7 +493,7 @@ function approveInner(actor, sessionId, input = {}, { ip = null, now = new Date(
       before: { status: 'pending', startAt: row.start_at, endAt: row.end_at, attendanceRecordId: null },
       after: { status: 'approved', startAt: effStart(after), endAt: effEnd(after), attendanceRecordId: recordId },
       reason: noteR.note, ip,
-      meta: { source: 'admin_panel', targetUserId: row.user_id, sessionId: row.id, workDate: row.work_date, recordId, timeAdjusted: Boolean(approvedStartAt || approvedEndAt), overlapDecision: decision },
+      meta: { source: 'admin_panel', targetUserId: row.user_id, sessionId: row.id, workDate: row.work_date, recordId, timeAdjusted: Boolean(approvedStartAt || approvedEndAt), overlapDecision: decision, selfReview: row.user_id === actor.id },
     });
     if (overlap) decisionAudit('approved_merged', { recordId });
     return { ok: true, alreadyApproved: false, decision, outcome: overlap ? 'merged' : 'approved', session: presentSession(after), attendanceRecordId: recordId };
@@ -442,6 +507,7 @@ function approve(...args) {
   let r;
   try { r = approveInner(...args); } catch (err) { if (err && err.fail) return err.fail; throw err; }
   if (r && r._rejected) { notifyRejected(r._rejected, args[2] && args[2].reviewNote, args[0]); delete r._rejected; }
+  if (r && r.ok && r.outcome !== 'rejected' && r.session) require('./remoteTaskReportService').mirrorApproved(r.session.id); // idempotent؛ فقط تسک‌های هنوز ثبت‌نشده
   if (r && r.ok && !r.alreadyApproved && r.outcome !== 'rejected' && !(args[3] && args[3].notify === false)) notifyApproved(r.session.id, args[2] && args[2].reviewNote, args[0]);
   return r;
 }
@@ -558,6 +624,89 @@ function presentSession(r) {
   };
 }
 
+// ---------- اصلاح ساعت نشستِ «تأییدشده» (پنل: مودال رکورد تردد) ----------
+// فقط نشست approved و بسته‌شده. دلیل (note) الزامی است (مالک معاف). قواعد زمان مثل approve: پایان بعد از شروع، حداکثر ۲۴ ساعت، نه در آینده،
+// ماه بسته ⇒ MONTH_CLOSED، هم‌پوشانی ساعت با نشست تأییدشده‌ی دیگرِ همان روز ⇒ TIME_CONFLICT.
+//   • رکورد رسمی دورکاری (via_remote = 1): رکورد و استراحت‌ها از روی همه‌ی نشست‌های approved دوباره ساخته می‌شود (syncOfficialRecord).
+//   • نشستِ ادغام‌شده در رکورد حضوری (via_remote = 0): ساعت حضوریِ اصلی هنگام ادغام روی نشست ذخیره شده (onsite_in_at/_out_at، migration 051)،
+//     پس رکورد و استراحت‌های دورکاری از «بازه‌ی حضوری + همه‌ی نشست‌های تأییدشده‌ی روز» از نو ساخته می‌شود؛ هم تمدید و هم کوتاه‌کردن اعمال می‌شود.
+//     ادغام‌های قبل از migration 051 (بازه‌ی حضوری ذخیره نشده، legacyMerge = true): فقط گسترش؛ کوتاه‌کردن ⇒ recordUnchanged و اصلاح دستیِ رکورد.
+// ⇒ { ok, session, attendanceRecordId, recordUpdated, recordUnchanged, legacyMerge } | fail
+function adjustApproved(actor, sessionId, input = {}, { ip = null, now = new Date() } = {}) {
+  if (!actor || !hasPermission(actor.role, PERM_REVIEW)) return fail('FORBIDDEN', 'برای اصلاح دورکاری مجوز لازم را ندارید.');
+  if (!isId(sessionId) || Number(sessionId) < 1) return fail('SESSION_NOT_FOUND', 'ثبت دورکاری یافت نشد.');
+  const body = input && typeof input === 'object' ? input : {};
+  const startIn = normalizeIso(body.startAt);
+  const endIn = normalizeIso(body.endAt);
+  if (startIn === undefined || endIn === undefined || (!startIn && !endIn)) return fail('INVALID_TIME', 'ساعت شروع/پایان نامعتبر است (قالب ISO مثل 2026-10-14T08:30:00Z).');
+  const noteR = normalizeNote(body.note);
+  if (!noteR.ok) return fail('INVALID_NOTE', `دلیل باید رشته و حداکثر ${MAX_NOTE} نویسه باشد.`);
+  if (!noteR.note && !isOwnerActor(actor)) return fail('REVIEW_NOTE_REQUIRED', 'برای اصلاح ساعت دورکاری نوشتن دلیل الزامی است.');
+  const nowIso = now.toISOString();
+
+  return getDb().transaction(() => {
+    const row = remoteRepo.findSessionFull(Number(sessionId));
+    if (!row) return fail('SESSION_NOT_FOUND', 'ثبت دورکاری یافت نشد.');
+    const denied = reviewScopeFailure(actor, usersRepository.findById(row.user_id) || null);
+    if (denied) return denied;
+    if (row.status !== 'approved') return fail('NOT_APPROVED', 'فقط دورکاریِ تأییدشده با این مسیر اصلاح می‌شود؛ ثبتِ در انتظار را با «تأیید با ساعت اصلاح‌شده» تعیین‌تکلیف کنید.');
+    if (!row.end_at) return fail('SESSION_OPEN', 'این نشست هنوز بسته نشده است.');
+    if (monthClosuresRepository.findClosedOverlapping(row.work_date, row.work_date).length > 0) {
+      return fail('MONTH_CLOSED', 'روز این دورکاری در ماهِ بسته‌شده است و اصلاح آن ممکن نیست.');
+    }
+    const start = startIn || effStart(row);
+    const end = endIn || effEnd(row);
+    if (end <= start) return fail('INVALID_TIME', 'پایان باید بعد از شروع باشد.');
+    if (Date.parse(end) - Date.parse(start) > MAX_SPAN_MS) return fail('INVALID_TIME', 'بازه‌ی نشست نباید بیش از ۲۴ ساعت باشد.');
+    if (end > nowIso) return fail('INVALID_TIME', 'پایان نمی‌تواند در آینده باشد.');
+    const clash = remoteRepo.listApprovedForDay(row.user_id, row.work_date).some((o) => o.id !== row.id && start < effEnd(o) && effStart(o) < end);
+    if (clash) return fail('TIME_CONFLICT', 'ساعت این نشست با نشست تأییدشده‌ی دیگری در همان روز هم‌پوشانی دارد.');
+
+    const approvedStartAt = start !== row.start_at ? start : null;
+    const approvedEndAt = end !== row.end_at ? end : null;
+    const changed = remoteRepo.updateApprovedTimes(row.id, { approvedStartAt, approvedEndAt });
+    if (changed !== 1) return fail('NOT_APPROVED', 'وضعیت این ثبت هم‌زمان تغییر کرد؛ صفحه را تازه کنید.');
+
+    const existing = remoteRepo.findOfficialRecord(row.user_id, row.work_date);
+    let recordId = row.attendance_record_id || (existing && existing.id) || null;
+    let recordUpdated = false;
+    let recordUnchanged = false;
+    let legacyMerge = false;
+    if (existing && existing.via_remote === 0 && existing.check_in_time) { // ادغام‌شده در رکورد حضوری
+      recordId = existing.id;
+      const sibs = remoteRepo.listApprovedForDay(row.user_id, row.work_date);
+      const onsite = knownOnsiteSpan(sibs);
+      if (onsite) { // رکورد و استراحت‌های دورکاری از بازه‌ی حضوریِ اصلی + همه‌ی نشست‌ها از نو ساخته می‌شود (کوتاه‌کردن هم اعمال می‌شود)
+        rebuildMergedRecord(existing.id, onsite, sibs);
+        recordUpdated = true;
+      } else { // ادغامِ قدیمی (بازه‌ی حضوری ذخیره نشده): فقط گسترش؛ کوتاه‌کردن ⇒ recordUnchanged و اصلاح دستی رکورد
+        legacyMerge = true;
+        const inT = existing.check_in_time; const outT = existing.check_out_time;
+        const newIn = start < inT ? start : inT;
+        const newOut = outT && end > outT ? end : outT;
+        if (newIn !== inT || newOut !== outT) { remoteRepo.updateRecordTimes(existing.id, { checkIn: newIn, checkOut: newOut }); recordUpdated = true; }
+        recordUnchanged = !recordUpdated && (start > effStart(row) || end < effEnd(row));
+      }
+    } else {
+      const synced = syncOfficialRecord(row.user_id, row.work_date, ip);
+      if (!synced.ok) rollbackWith(synced);
+      recordId = synced.recordId;
+      recordUpdated = true;
+      getDb().prepare("UPDATE remote_work_sessions SET attendance_record_id = ? WHERE user_id = ? AND work_date = ? AND status = 'approved'").run(recordId, row.user_id, row.work_date);
+    }
+
+    const after = remoteRepo.findSessionFull(row.id);
+    auditRepository.logChange({
+      actor: actor.id, action: 'remote_work_adjust', entityType: 'remote_work_session', entityId: row.id,
+      before: { status: 'approved', startAt: effStart(row), endAt: effEnd(row), attendanceRecordId: row.attendance_record_id || null },
+      after: { status: 'approved', startAt: effStart(after), endAt: effEnd(after), attendanceRecordId: recordId },
+      reason: noteR.note, ip,
+      meta: { source: 'admin_panel', targetUserId: row.user_id, sessionId: row.id, workDate: row.work_date, recordId, recordUpdated, recordUnchanged, legacyMerge, selfReview: row.user_id === actor.id },
+    });
+    return { ok: true, session: presentSession(after), attendanceRecordId: recordId, recordUpdated, recordUnchanged, legacyMerge };
+  })();
+}
+
 // ---------- ثبت دستی دورکاری توسط ادمین ----------
 // فقط remote_work.create (فقط admin). ساخت نشست «بسته» + تأیید در «یک» تراکنش با همان approveInner (همان قواعد: ماه بسته، آینده/۲۴ ساعت،
 // TIME_CONFLICT، هم‌پوشانی با حضوری که فقط با overlap_decision = merge ممکن است). هر شکستی ⇒ rollback کامل (نه نشستی می‌ماند نه رکوردی).
@@ -650,4 +799,4 @@ function reminderTargets() {
   return out;
 }
 
-module.exports = { PERM_READ, PERM_REVIEW, PERM_CREATE, createManual, statusOf, readScopeFailure, reviewScopeFailure, queueScope, checkRead, checkReview, listQueue, approve, reject, approveBatch, pendingSummary, reminderTargets };
+module.exports = { sessionMinutes, PERM_READ, PERM_REVIEW, PERM_CREATE, createManual, adjustApproved, statusOf, readScopeFailure, reviewScopeFailure, queueScope, checkRead, checkReview, listQueue, approve, reject, approveBatch, pendingSummary, reminderTargets, rebuildMergedRecord, knownOnsiteSpan};

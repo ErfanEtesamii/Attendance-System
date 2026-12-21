@@ -35,6 +35,7 @@ const overtimeApprovalRepository = require('../repositories/overtimeApprovalRepo
 const dayService = require('../engine/dayService');
 const leaveBalanceService = require('./leaveBalanceService');
 const { computeDay } = require('../engine/computeDay');
+const settingsHistory = require('../utils/settingsHistory');
 const { resolveCalendarDay, pickHoliday, virtualShiftFor } = require('../engine/calendarService');
 const userDayScheduleRepository = require('../repositories/userDayScheduleRepository');
 const { leaveWindowsOnDate, requestRowToValue } = require('../utils/leaveUnits');
@@ -94,13 +95,23 @@ function computeTotals(userRecords) {
  * @returns {{ year, month, from, to, label, daysInMonth, today, overtimePolicy, users: object[], totals: object }}
  * @throws {RangeError} سال/ماه نامعتبر
  */
-function computeMonthlyReport({ users, year, month, now, context, includeDays = false, includeBalances = true } = {}) {
-  const range = jalaliMonthRangeOf(year, month); // RangeError برای ورودی نامعتبر
+// بازه‌ی دلخواه (خروجی کارتکس): { from, to } میلادی؛ حداکثر ۳۶۶ روز. فقط برای ریز روزانه/جمع‌ها؛ مانده‌ی مرخصی (سالانه) در این حالت محاسبه نمی‌شود.
+function customRange(from, to) {
+  const re = /^\d{4}-\d{2}-\d{2}$/;
+  if (!re.test(String(from)) || !re.test(String(to)) || from > to) throw new RangeError('بازه‌ی تاریخ نامعتبر است.');
+  const dates = [];
+  for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`) && dates.length < 366; t += 86400000) dates.push(new Date(t).toISOString().slice(0, 10));
+  return { from, to: dates[dates.length - 1], daysInMonth: dates.length, label: `${from} تا ${to}`, dates };
+}
+
+function computeMonthlyReport({ users, year, month, now, context, includeDays = false, includeBalances = true, rangeOverride } = {}) {
+  const custom = rangeOverride ? customRange(rangeOverride.from, rangeOverride.to) : null;
+  const range = custom || jalaliMonthRangeOf(year, month); // RangeError برای ورودی نامعتبر
   const ctx = context || dayService.loadContext();
   const { settings, timezone } = ctx;
   const nowDate = now === undefined ? new Date() : new Date(now);
   const today = todayInZone(timezone, nowDate);
-  const dates = jalaliMonthDates(year, month);
+  const dates = custom ? custom.dates : jalaliMonthDates(year, month);
   const list = Array.isArray(users) ? users.filter(Boolean) : [];
   const ids = list.map((u) => u.id);
 
@@ -123,6 +134,7 @@ function computeMonthlyReport({ users, year, month, now, context, includeDays = 
   }
   // R7: فقط نشست‌های تأییدشده؛ مدت = بازه‌ی تأییدشده (در صورت اصلاح) وگرنه بازه‌ی ثبت‌شده
   const remoteByUser = new Map(); // userId -> Map(date -> دقیقه)
+  const remoteWinByKey = new Map(); // userId|date -> [{ start, end }] میلی‌ثانیه‌ی مطلق
   for (const s of remoteWorkRepository.listApprovedInRange(ids, range.from, range.to)) {
     const a = Date.parse(s.approved_start_at || s.start_at);
     const b = Date.parse(s.approved_end_at || s.end_at);
@@ -130,6 +142,11 @@ function computeMonthlyReport({ users, year, month, now, context, includeDays = 
     if (!remoteByUser.has(s.user_id)) remoteByUser.set(s.user_id, new Map());
     const m = remoteByUser.get(s.user_id);
     m.set(s.work_date, (m.get(s.work_date) || 0) + mins);
+    if (mins > 0) {
+      const wk = `${s.user_id}|${s.work_date}`;
+      if (!remoteWinByKey.has(wk)) remoteWinByKey.set(wk, []);
+      remoteWinByKey.get(wk).push({ start: a, end: b });
+    }
   }
   const shiftOnDate = shiftsRepository.makeShiftResolver(ids); // B1: شیفتِ مؤثر هر کاربر در هر روز (یک‌بار خواندن)
   const overrideOnDate = userDayScheduleRepository.makeResolver(ids, range.from, range.to); // B2: برنامه‌ی ویژه‌ی روز
@@ -142,6 +159,8 @@ function computeMonthlyReport({ users, year, month, now, context, includeDays = 
   const allRecordIds = [];
   for (const m of recordsByUser.values()) for (const r of m.values()) allRecordIds.push(r.id);
   const decisions = requiresApproval ? overtimeApprovalRepository.mapByRecordIds(allRecordIds) : new Map();
+  // نوبت‌های ورود/خروج (ورود مجدد): بدون آن، فاصله‌ی بین دو نوبت هم «حضور» حساب می‌شد و ساعت مفید با گزارش تحلیلی/روزانه فرق می‌کرد
+  const segmentsByRecord = attendanceRepository.listSegmentsByRecordIds(allRecordIds);
 
   const out = list.map((u) => {
     const recMap = recordsByUser.get(u.id) || new Map();
@@ -173,8 +192,9 @@ function computeMonthlyReport({ users, year, month, now, context, includeDays = 
     for (const dateStr of dates) {
       const holiday = pickHoliday(holidaysByDate.get(dateStr) || [], u.department);
       const override = overrideOnDate(u.id, dateStr);
-      const shift = virtualShiftFor(shiftOnDate(u.id, dateStr), override, settings);
-      const cal = resolveCalendarDay({ dateStr, shift, settings, holiday, override });
+      const daySettings = settingsHistory.settingsAt(settings, dateStr); // تنظیمات «همان روز» (settings_history)
+      const shift = virtualShiftFor(shiftOnDate(u.id, dateStr), override, daySettings);
+      const cal = resolveCalendarDay({ dateStr, shift, settings: daySettings, holiday, override });
       const record = recMap.get(dateStr) || null;
       const hasCheckIn = !!(record && record.check_in_time);
 
@@ -203,7 +223,7 @@ function computeMonthlyReport({ users, year, month, now, context, includeDays = 
       let invalid = false;
       try {
         const breaks = hasCheckIn ? breakRepository.listByAttendanceRecord(record.id) : [];
-        day = computeDay({ record, breaks, settings, now: nowDate, timezone, shift, calendar: cal, approvedLeaves: windows.length ? windows : null });
+        day = computeDay({ record, breaks, settings: daySettings, now: nowDate, timezone, shift, calendar: cal, approvedLeaves: windows.length ? windows : null, segments: segmentsByRecord.get(record && record.id), remoteWindows: remoteWinByKey.get(`${u.id}|${dateStr}`) || null });
       } catch (err) {
         if (!(err instanceof RangeError)) throw err;
         console.error(`[monthlyReport] روز ${dateStr} کاربر ${u.id} قابل‌محاسبه نیست:`, err.message);
@@ -303,7 +323,7 @@ function computeMonthlyReport({ users, year, month, now, context, includeDays = 
     };
 
     const balances = [];
-    if (includeBalances) {
+    if (includeBalances && !custom) {
       for (const t of trackedTypes) {
         const b = leaveBalanceService.describeBalance({ userId: u.id, leaveTypeId: t.id, jalaliYear: year });
         if (!b.ok || !b.tracked) continue;

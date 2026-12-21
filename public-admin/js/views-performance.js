@@ -20,6 +20,8 @@
   const toman = (n) => (n == null ? '—' : `${fmt.num(n)} تومان`);
   const mToman = (n) => (n == null ? '—' : `${fa(Math.round((n / 1e6) * 100) / 100)} میلیون`);
   const pctText = (v) => (v == null ? '—' : `${fa(v)}٪`);
+  // مدت‌زمان به سبک کاشی‌های «یک‌نگاه» (prk-v/prk-u) برای استفاده داخل AP.glance
+  const glanceDur = (m) => AP.glanceDur(m);
   const WEEKDAYS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
   const persianWeekday = (iso) => (new Date(`${iso}T00:00:00Z`).getUTCDay() + 1) % 7;
   const q = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== '' && v != null)).toString();
@@ -172,20 +174,27 @@
       const val = m.kind === 'count' ? `${fmt.num(Math.round(total / Math.max(1, data.daily.length) * 10) / 10)} <small>در روز</small>` : mval(m, total);
       return `<button type="button" class="pf-tile pf-m-${key}${on ? ' on' : ''}" data-metric="${key}" aria-pressed="${on}"><span class="pf-tile-top"><span class="pf-ico">${AP.icon(m.icon)}</span><span class="pf-tile-name">${esc(m.label)}</span><i class="pf-dot" aria-hidden="true"></i></span><span class="pf-tile-val">${val}</span><span class="pf-tile-foot">${key === 'useful' && chg != null ? delta(m, t.useful, t.previousUseful) : ''}</span></button>`;
     }).join('');
-    const kpis = [
-      kpi('میانگین نرخ حضور', pctText(t.attendanceRate), '', 'good'),
-      kpi('میانگین وقت‌شناسی', pctText(t.punctualityRate), '', 'info'),
-      kpi('کارمندان', fmt.num(data.rows.length), esc(ui.dept || 'همه‌ی دپارتمان‌ها')),
-      kpi('روز تأخیر', fmt.num(t.lateDays), `${fmt.min(t.late)} جمع`, 'warn'),
-      kpi('روز غیبت', fmt.num(t.absentDays), '', 'bad'),
-    ].join('');
     const html = `
-      <div class="view-header"><div><h2>عملکرد کارمندان</h2><div class="sub">${esc(rangeLabel(data.range))} — روی هر کارمند بزنید تا گزارش کامل او را ببینید.</div></div>
-        <div class="pf-head-actions"><label class="field pf-pick"><span>دپارتمان</span><select id="pf-dept"><option value="">همه</option>${deps.map((x) => `<option ${x === ui.dept ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label><button type="button" class="btn ghost" id="pf-team-csv">${AP.icon('download')} CSV</button>${AP.exportBar({ path: '/api/admin/performance/export', params: { range: ui.range, from: ui.range === 'custom' ? ui.from : '', to: ui.range === 'custom' ? ui.to : '', department: ui.dept }, formats: [['xlsx', 'اکسل کامل (چندشیتی)']], print: false })}</div></div>
+      ${AP.glance({
+        hero: {
+          title: 'عملکرد کارمندان', icon: 'trend',
+          metaHtml: `${esc(rangeLabel(data.range))} — روی هر کارمند بزنید تا گزارش کامل او را ببینید.`,
+          actionsHtml: `<label class="field pf-pick u-m0"><span>دپارتمان</span><select id="pf-dept"><option value="">همه</option>${deps.map((x) => `<option ${x === ui.dept ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label><button type="button" class="btn ghost small" id="pf-team-csv">${AP.icon('download')} CSV</button>${AP.exportBar({ path: '/api/admin/performance/export', params: { range: ui.range, from: ui.range === 'custom' ? ui.from : '', to: ui.range === 'custom' ? ui.to : '', department: ui.dept }, formats: [['xlsx', 'اکسل کامل (چندشیتی)']], print: false })}`,
+        },
+        groups: [{
+          label: 'عملکرد', tone: 'green',
+          tiles: [
+            { tone: 'green', icon: 'check', label: 'نرخ حضور', valueHtml: `<span class="prk-v">${pctText(t.attendanceRate)}</span>` },
+            { tone: 'blue', icon: 'clock', label: 'وقت‌شناسی', valueHtml: `<span class="prk-v">${pctText(t.punctualityRate)}</span>` },
+            { tone: 'blue', icon: 'employees', label: 'کارمندان', valueHtml: `<span class="prk-v">${fmt.num(data.rows.length)}</span>`, hint: esc(ui.dept || 'همه‌ی دپارتمان‌ها') },
+            { tone: 'orange', icon: 'alert', label: 'روز تأخیر', valueHtml: `<span class="prk-v">${fmt.num(t.lateDays)}</span>`, hint: `${fmt.min(t.late)} جمع`, zero: !t.lateDays },
+            { tone: 'red', icon: 'out', label: 'روز غیبت', valueHtml: `<span class="prk-v">${fmt.num(t.absentDays)}</span>`, zero: !t.absentDays },
+          ],
+        }],
+      })}
       ${rangeBar(data.range)}
       <p class="pf-tiles-hint">روی هر کارت بزنید تا آن شاخص روی نمودار نمایش داده یا از آن حذف شود.</p>
       <div class="pf-tiles pf-tiles-team" role="group" aria-label="شاخص‌های تیم؛ برای نمایش روی نمودار کلیک کنید">${tiles}</div>
-      <div class="pf-kpis">${kpis}</div>
       <figure class="chart-fig pf-chartcard"><figcaption>روند روزانه‌ی تیم<span class="pf-chart-tools"><span class="pf-seg" role="group" aria-label="حالت نمودار"><button type="button" class="${ui.tmode === 'daily' ? 'on' : ''}" data-tmode="daily">روزانه</button><button type="button" class="${ui.tmode === 'cum' ? 'on' : ''}" data-tmode="cum">تجمعی</button></span></span></figcaption>
         <div class="pf-chart" id="pf-chart"></div><p class="chart-note" id="pf-note"></p></figure>
       <div class="pf-leaders" id="pf-leaders"></div>
@@ -320,8 +329,13 @@
     const options = users.filter((x) => x.isActive !== false).map((x) => `<option value="${x.id}" ${String(x.id) === String(u.id) ? 'selected' : ''}>${esc(x.fullName)}</option>`).join('');
     const t0 = totalsOf(d.series);
     const html = `
-      <div class="view-header"><div><h2>عملکرد ${esc(u.fullName)}</h2><div class="sub">${esc(u.department || 'بدون دپارتمان')} · ${esc(rangeLabel(d.range))}</div></div>
-        <div class="pf-head-actions"><label class="field pf-pick"><span>کارمند</span><select id="pf-user">${options}</select></label><button type="button" class="btn ghost" id="pf-back">همه‌ی کارمندان</button></div></div>
+      ${AP.glance({
+        hero: {
+          title: `عملکرد ${esc(u.fullName)}`, icon: 'trend',
+          metaHtml: `${esc(u.department || 'بدون دپارتمان')} · ${esc(rangeLabel(d.range))}`,
+          actionsHtml: `<label class="field pf-pick u-m0"><span>کارمند</span><select id="pf-user">${options}</select></label><button type="button" class="btn ghost small" id="pf-back">همه‌ی کارمندان</button>`,
+        },
+      })}
       <div class="card pf-hero">${AP.avatar(u.fullName, 'lg', u.id)}<div class="pf-hero-text"><h3>${esc(u.fullName)}</h3><p>${esc(AP.ROLE[u.role] || u.role || '')} · ${esc(u.department || 'بدون دپارتمان')}${u.personnelCode ? ` · کد ${esc(u.personnelCode)}` : ''}</p></div>
         <div class="pf-hero-chips"><span class="pf-chip"><b>${fmt.num(t0.present)}</b> روز حضور</span><span class="pf-chip"><b>${fmt.num(t0.lateDays)}</b> روز تأخیر</span><span class="pf-chip"><b>${fmt.num(t0.absentDays)}</b> روز غیبت</span>${t0.taskRate != null ? `<span class="pf-chip"><b>${fa(t0.taskRate)}٪</b> انجام تسک</span>` : ''}</div></div>
       <div class="pf-insights" id="pf-insights" aria-label="بینش‌ها"></div>
@@ -619,25 +633,36 @@
       const deps = [...new Set(users.map((u) => (u.department || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fa'));
       const t = data.totals; const pt = data.previous.totals;
       const mom = pt.amountToman ? Math.round(((t.amountToman - pt.amountToman) / pt.amountToman) * 100) : null;
-      const money = { good: 'up' };
-      const kpis = [
-        kpi('جمع حقوق ماه', `<span class="pf-amount">${toman(t.amountToman)}</span>`, mom == null ? '' : `${delta(money, t.amountToman, pt.amountToman)} نسبت به ${esc(data.previous.label)}`, 'good'),
-        t.projectedAmountToman != null ? kpi('پیش‌بینی پایان ماه', toman(t.projectedAmountToman), 'بر اساس روزهای کاریِ گذشته', 'info') : '',
-        kpi('میانگین هر نفر', toman(t.averageToman), `میانه ${mToman(t.medianToman)}`, 'info'),
-        kpi('جمع ساعت مفید', fmt.min(t.usefulMinutes), t.usefulMinutes && t.amountToman ? `هر ساعت ≈ ${toman(Math.round(t.amountToman / (t.usefulMinutes / 60)))}` : '', 'info'),
-        kpi('اضافه‌کاری (درون ساعت مفید)', fmt.min(t.overtimeMinutes), '', 'warn'),
-        kpi('کارمند دارای نرخ', `${fmt.num(t.employees - t.withoutRate)} از ${fmt.num(t.employees)}`, t.withoutRate ? `<span class="pf-warn">${fmt.num(t.withoutRate)} بدون نرخ</span>` : '', 'good'),
-        kpi('روز خارج‌شده از محاسبه', fmt.num(t.excludedDays), 'اعتراض باز / ورود بدون خروج', 'bad'),
-      ].join('');
       const html = `
-        <div class="view-header"><div><h2>حقوق و دستمزد</h2><div class="sub">${esc(data.label)} — حقوق = نرخ ساعتی × ساعت مفید (همان فرمول «کارکرد تخمینی» کارمند). فقط ادمین این صفحه را می‌بیند.</div></div>
-          <div class="header-actions"><button type="button" class="btn ghost" id="pay-csv">${AP.icon('download')} خروجی CSV</button>${AP.exportBar({ path: '/api/admin/payroll/export', params: { year: pay.year, month: pay.month, department: pay.department }, formats: [['xlsx', 'اکسل کامل حقوق (چندشیتی)']], print: false })}</div></div>
+        ${AP.glance({
+          hero: {
+            title: 'حقوق و دستمزد', icon: 'wallet',
+            metaHtml: `${esc(data.label)} — حقوق = نرخ ساعتی × ساعت مفید (همان فرمول «کارکرد تخمینی» کارمند). فقط ادمین این صفحه را می‌بیند.`,
+            actionsHtml: `<a class="btn primary small" id="pay-slips" target="_blank" rel="noopener" href="/admin/payslip.html?${q({ year: pay.year, month: pay.month, department: pay.department })}">${AP.icon('download')} فیش حقوقی (PDF)</a><button type="button" class="btn ghost small" id="pay-csv">${AP.icon('download')} خروجی CSV</button>${AP.exportBar({ path: '/api/admin/payroll/export', params: { year: pay.year, month: pay.month, department: pay.department }, formats: [['xlsx', 'اکسل کامل حقوق (چندشیتی)']], print: false })}`,
+          },
+          groups: [{
+            label: 'حقوق', tone: 'green',
+            tiles: [
+              { tone: 'green', icon: 'wallet', label: 'جمع ماه', valueHtml: AP.glanceMoney(t.amountToman) },
+              { tone: 'blue', icon: 'wallet', label: 'میانگین نفر', valueHtml: AP.glanceMoney(t.averageToman), hint: `میانه ${mToman(t.medianToman)}` },
+              { tone: 'blue', icon: 'clock', label: 'ساعت مفید', valueHtml: glanceDur(t.usefulMinutes) },
+              { tone: 'orange', icon: 'clock', label: 'اضافه‌کاری', valueHtml: glanceDur(t.overtimeMinutes), zero: !t.overtimeMinutes },
+              { tone: 'purple', icon: 'wallet', label: 'نرخ ساعتی', valueHtml: AP.glanceMoney(t.usefulMinutes && t.amountToman ? Math.round(t.amountToman / (t.usefulMinutes / 60)) : null), hint: 'میانگین', zero: !t.usefulMinutes },
+            ],
+          }, {
+            label: 'توجه', tone: 'orange', count: (t.withoutRate || 0) + (t.excludedDays || 0),
+            tiles: [
+              { tone: 'green', icon: 'check', label: 'دارای نرخ', valueHtml: `<span class="prk-v">${fmt.num(t.employees - t.withoutRate)}</span><span class="prk-u">از ${fmt.num(t.employees)}</span>`, hint: t.withoutRate ? `${fmt.num(t.withoutRate)} بدون نرخ` : '' },
+              { tone: 'red', icon: 'alert', label: 'خارج از محاسبه', valueHtml: `<span class="prk-v">${fmt.num(t.excludedDays)}</span><span class="prk-u">روز</span>`, hint: 'اعتراض یا ورود بدون خروج', zero: !t.excludedDays },
+              { tone: mom != null && mom < 0 ? 'orange' : 'blue', icon: 'trend', label: 'تغییر ماه', valueHtml: mom == null ? '<span class="prk-v">—</span>' : `<span class="prk-v">${fa(Math.abs(mom))}٪${mom > 0 ? '+' : mom < 0 ? '−' : ''}</span>`, hint: `نسبت به ${data.previous.label}`, zero: mom === 0 },
+            ],
+          }],
+        })}
         <form class="filters" id="pay-filters">
           <label class="field"><span>سال</span><input type="number" name="year" min="1300" max="1500" value="${esc(pay.year)}" /></label>
           <label class="field"><span>ماه</span><select name="month">${J.MONTH_NAMES.map((n, i) => `<option value="${i + 1}" ${i + 1 === Number(pay.month) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
           <label class="field"><span>دپارتمان</span><select name="department"><option value="">همه</option>${deps.map((x) => `<option ${x === pay.department ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
         </form>
-        <div class="pf-kpis">${kpis}</div>
         <figure class="chart-fig pf-chartcard"><figcaption>حقوق هر کارمند<small class="heat-sub">${esc(data.label)}</small></figcaption><div class="pf-chart" id="pay-chart"></div></figure>
         <section class="pf-block"><h3 class="pf-sec-title">${AP.icon('employees')} تفکیک دپارتمان</h3>${deptCards(data.departments, { title: 'تفکیک دپارتمان', mainLabel: 'مجموع حقوق', main: (x) => toman(x.amountToman), share: (x) => (t.amountToman ? (x.amountToman / t.amountToman) * 100 : 0), stats: (x) => [['میانگین هر نفر', x.employees ? toman(Math.round(x.amountToman / x.employees)) : '—'], ['ساعت مفید', fmt.min(x.usefulMinutes)], ['هر ساعت', x.usefulMinutes ? toman(Math.round(x.amountToman / (x.usefulMinutes / 60))) : '—']] })}</section>
         <section class="pf-block pf-team pf-team-v2 pf-paycard-v2" aria-label="ریز هر کارمند"><div class="card-head"><h3>${AP.icon('wallet')} ریز هر کارمند <small class="pf-pay-count" id="pay-count" aria-live="polite"></small></h3><label class="field pf-search"><input type="search" id="pay-search" placeholder="جستجوی نام…" value="${esc(pay.search)}" aria-label="جستجوی کارمند" /></label></div>
@@ -667,7 +692,7 @@
       };
     });
     // نمودار میله‌ایِ سهم هر نفر
-    PC.barsChart($('#pay-chart', page), rows.filter((r) => r.amount > 0).sort((a, b) => b.amount - a.amount).map((r) => ({ label: r.name, short: r.name.split(' ')[0], value: r.amount, sub: r.user.department || '' })), { unit: 'money', tone: 'green', valueLabel: 'حقوق', aria: 'حقوق هر کارمند' });
+    PC.barsChart($('#pay-chart', page), rows.filter((r) => r.amount > 0).sort((a, b) => b.amount - a.amount).map((r) => ({ label: r.name, short: r.name.trim().split(/\s+/).pop(), value: r.amount, sub: r.user.department || '' })), { unit: 'money', tone: 'green', valueLabel: 'حقوق', aria: 'حقوق هر کارمند' });
     const body = $('#pay-body', page);
     const count = $('#pay-count', page);
     const shortMin = (value) => {
@@ -716,6 +741,39 @@
       data.rows.map((r) => [r.user.fullName, r.user.personnelCode, r.user.department, r.rateKt, r.usefulMinutes, r.overtimeMinutes, r.workedDays, r.avgPerWorkedDayToman, r.amountToman, r.previousAmountToman, r.projectedAmountToman, r.excludedDays.length])));
   }
 
+  // تعدیل دستی حقوق (کسر/اضافه به ساعت؛ فقط owner ثبت/حذف می‌کند، admin فقط می‌بیند)
+  async function drawAdjust(m, r, data, id) {
+    const host = $('#pf-adj', m.el);
+    if (!host) return;
+    const canEdit = AP.can('payroll.adjust');
+    let list = [];
+    try { list = ((await AP.api(`/admin/payroll/${encodeURIComponent(id)}/adjustments?year=${data.year}&month=${data.month}`)) || {}).adjustments || []; } catch (_) { list = []; }
+    if (!list.length && !canEdit) { host.hidden = true; return; }
+    const hrs = (min) => `${min < 0 ? '−' : '+'}${fmt.min(Math.abs(min))}`;
+    const rows = list.map((x) => `<tr><td class="num ${x.minutes < 0 ? 'pf-adj-neg' : 'pf-adj-pos'}"><b>${esc(hrs(x.minutes))}</b></td><td>${esc(x.reason)}</td>${canEdit ? `<td><button class="btn ghost sm" type="button" data-adj-del="${x.id}">حذف</button></td>` : ''}</tr>`).join('');
+    const sumLine = r.adjustmentMinutes && r.adjustmentToman != null
+      ? `<p class="muted small">حقوق پایه ${esc(toman(r.baseAmountToman))} ${r.adjustmentToman < 0 ? '−' : '+'} تعدیل ${esc(toman(Math.abs(r.adjustmentToman)))} = <b>${esc(toman(r.amountToman))}</b></p>`
+      : (r.adjustmentMinutes ? '<p class="muted small">نرخ ساعتی ثبت نشده؛ مبلغ تعدیل محاسبه نمی‌شود.</p>' : '');
+    host.innerHTML = `<h4>تعدیل دستی حقوق</h4>
+      ${list.length ? `<div class="table-wrap"><table class="pf-paytable"><thead><tr><th>ساعت</th><th>دلیل</th>${canEdit ? '<th></th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted small">تعدیلی برای این ماه ثبت نشده است.</p>'}
+      ${sumLine}
+      ${canEdit ? `<form class="pf-adj-form" id="pf-adj-form" autocomplete="off"><label class="field"><span>ساعت (منفی = کسر، مثبت = اضافه)</span><input name="hours" class="ltr" inputmode="decimal" placeholder="-26" required /></label><label class="field"><span>دلیل</span><input name="reason" maxlength="300" placeholder="مثلاً توافق با شرکت" required /></label><button class="btn primary" type="submit">ثبت تعدیل</button></form>` : ''}`;
+    const reopen = () => { m.close(); AP.refresh(); openPayDetail(id, data); };
+    const toEn = (v) => String(v || '').replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[−–]/g, '-').replace(/٫/g, '.');
+    const form = $('#pf-adj-form', host);
+    if (form) form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = AP.formData(form);
+      const ok = await AP.attempt(() => AP.api(`/admin/payroll/${encodeURIComponent(id)}/adjustments`, { method: 'POST', body: { year: data.year, month: data.month, hours: toEn(f.hours), reason: f.reason } }), 'تعدیل ثبت شد.');
+      if (ok) reopen();
+    });
+    $$('[data-adj-del]', host).forEach((b) => b.addEventListener('click', async () => {
+      if (!(await AP.confirmBox({ title: 'حذف تعدیل حقوق', message: 'این تعدیل حذف شود؟ حقوق ماه به حالت قبل از آن برمی‌گردد.', confirmText: 'حذف', danger: true }))) return;
+      const ok = await AP.attempt(() => AP.api(`/admin/payroll/adjustments/${encodeURIComponent(b.dataset.adjDel)}`, { method: 'DELETE' }), 'تعدیل حذف شد.');
+      if (ok) reopen();
+    }));
+  }
+
   async function openPayDetail(id, data) {
     let r;
     try { r = await AP.api(`/admin/payroll/${encodeURIComponent(id)}?${q({ year: data.year, month: data.month })}`); } catch (err) { AP.toast(err.message, true); return; }
@@ -727,16 +785,18 @@
     const totalAmt = sum(valid.map((x) => x.amountToman));
     const body = `<div class="pf-pay-head">${AP.avatar(r.user.fullName, 'lg', r.user.id)}<div><h4>${esc(r.user.fullName)}</h4><p>${esc(r.user.department || 'بدون دپارتمان')} · ${esc(data.label)}</p></div>${r.rateKt == null ? '' : `<span class="pf-ratechip">${fmt.num(r.rateKt)} هزار تومان / ساعت</span>`}</div>
       <div class="pf-kpis pf-kpis-sm">${[kpi('حقوق ماه', `<span class="pf-amount">${toman(r.amountToman)}</span>`, r.previousAmountToman ? delta({ good: 'up' }, r.amountToman, r.previousAmountToman) : '', 'good'), kpi('ساعت مفید', fmt.min(r.usefulMinutes), `${fmt.num(valid.length)} روز کاری`, 'info'), kpi('اضافه‌کاری', fmt.min(r.overtimeMinutes), '', 'warn'), kpi('میانگین هر روز', toman(r.avgPerWorkedDayToman), '', 'info'), kpi('پیش‌بینی پایان ماه', toman(r.projectedAmountToman), '', 'info')].join('')}</div>
+      <div class="pf-adj" id="pf-adj"></div>
       <h4>درآمد روزانه و تجمعی</h4><div class="pf-chart" id="pf-pay-modal-chart"></div>
       <h4>ریز روزها</h4>
       <div class="table-wrap pf-daywrap"><table class="pf-paytable pf-daytable"><thead><tr><th>روز</th><th>وضعیت</th><th>ساعت مفید</th><th>اضافه‌کاری</th><th>مبلغ</th></tr></thead><tbody>
       ${days.map((x) => `<tr class="${x.excluded ? 'pf-excluded' : ''}"><td><b>${esc(fmt.date(x.date))}</b></td><td>${x.excluded ? AP.badge('late', `خارج از محاسبه: ${reason[x.excluded] || x.excluded}`) : AP.badge(STATUS_TONE[x.status] || 'normal', STATUS[x.status] || x.status || 'حاضر')}</td><td class="num">${x.excluded ? '—' : fmt.min(x.usefulMinutes)}</td><td class="num">${x.excluded || !x.overtimeMinutes ? '<span class="muted">—</span>' : `<span class="pf-tag good">${fmt.min(x.overtimeMinutes)}</span>`}</td><td class="num">${x.excluded ? '—' : `<div class="pf-sharecell"><span class="pf-amtcell">${toman(x.amountToman)}</span>${bar((x.amountToman / maxDay) * 100, 'green')}</div>`}</td></tr>`).join('') || `<tr><td colspan="5">${emptyBox('روز کاری ثبت نشده.')}</td></tr>`}
       </tbody><tfoot><tr><td colspan="2"><b>جمع روزهای محاسبه‌شده</b></td><td class="num"><b>${fmt.min(totalMin)}</b></td><td></td><td class="num"><b>${toman(totalAmt)}</b></td></tr></tfoot></table></div>
-      <div class="pf-modal-actions"><a class="btn primary" href="#/performance/${esc(r.user.id)}">${AP.icon('trend')} گزارش عملکرد این کارمند</a></div>`;
+      <div class="pf-modal-actions"><a class="btn primary" target="_blank" rel="noopener" href="/admin/payslip.html?${q({ year: data.year, month: data.month, userId: r.user.id })}">${AP.icon('download')} فیش حقوقی (PDF)</a> <a class="btn ghost" href="#/performance/${esc(r.user.id)}">${AP.icon('trend')} گزارش عملکرد این کارمند</a></div>`;
     const m = AP.modal({ title: `ریز حقوق — ${r.user.fullName}`, body, wide: true });
     applyProgress(m.el);
+    drawAdjust(m, r, data, id);
     PC.barsChart($('#pf-pay-modal-chart', m.el), days.filter((x) => !x.excluded && x.amountToman > 0).map((x) => ({ label: fmt.date(x.date), short: shortDate(x.date), value: x.amountToman, sub: STATUS[x.status] || '' })), { unit: 'money', tone: 'green', cumulative: true, valueLabel: 'درآمد روز', aria: 'درآمد روزانه و تجمعی' });
-    const link = $('.pf-modal-actions a', m.el);
+    const link = $('.pf-modal-actions a[href^="#/performance"]', m.el);
     if (link) link.addEventListener('click', () => m.close());
   }
 })();

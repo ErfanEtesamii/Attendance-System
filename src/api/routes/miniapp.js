@@ -11,12 +11,13 @@ const router = express.Router();
 const { telegramAuth } = require('../../middleware/telegramAuth');
 const { miniAppAuth } = require('../../middleware/miniAppAuth');
 const { baleMiniAppAuth } = require('../../middleware/baleMiniAppAuth');
-const { consumeMiniAppToken } = require('../../utils/panelLoginCodes');
+const { consumeMiniAppToken, issueLinkToken } = require('../../utils/panelLoginCodes');
 const { createSessionToken } = require('../../utils/session');
 const usersRepository = require('../../repositories/usersRepository');
 const config = require('../../config');
 const { networkRestriction, getRemoteAccess } = require('../../middleware/networkRestriction');
 const missionNowService = require('../../services/missionNowService');
+const locationService = require('../../services/locationService');
 const pendingMissionService = require('../../services/pendingMissionService');
 const planGateService = require('../../services/planGateService');
 const disputeService = require('../../services/disputeService');
@@ -28,6 +29,7 @@ const { createRateLimiter } = require('../../middleware/rateLimiter');
 
 const attendanceRepository = require('../../repositories/attendanceRepository');
 const remoteWorkService = require('../../services/remoteWorkService');
+const remoteTaskReport = require('../../services/remoteTaskReportService');
 const remoteWorkRepository = require('../../repositories/remoteWorkRepository');
 const breakRepository = require('../../repositories/breakRepository');
 const breakPolicyService = require('../../services/breakPolicyService');
@@ -48,17 +50,31 @@ const dayService = require('../../engine/dayService');
 const { extractDeviceInfo } = require('../../utils/deviceInfo');
 const fraudRunner = require('../../utils/fraudRunner');
 const notificationEvents = require('../../services/notificationEvents');
+const leaveApprovalService = require('../../services/leaveApprovalService');
 const { todayDateString } = require('../../utils/serverTime');
 const { addDays } = require('../../utils/shiftDay');
 const { earningsForUser } = require('../../services/earningsService');
 const employeeWeekService = require('../../services/employeeWeekService');
 const disputeRepository = require('../../repositories/disputeRepository');
 
-const IDEMPOTENT_WINDOW_MS = 2 * 60 * 1000;
+// مهلت تشخیص ثبت تکراری (دوبار لمس/شبکه‌ی کند): از تنظیم duplicateTapWindowSeconds (۰ = خاموش)؛ خرابی مقدار ⇒ پیش‌فرض ۱۲۰ ثانیه
+const DEFAULT_IDEMPOTENT_WINDOW_MS = 2 * 60 * 1000;
+function idempotentWindowMs() {
+  const seconds = Number(settingsRepository.getAll().duplicateTapWindowSeconds);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : DEFAULT_IDEMPOTENT_WINDOW_MS;
+}
 const justHappened = (value) => {
   const at = new Date(value || 0).getTime();
-  return Number.isFinite(at) && Date.now() - at >= 0 && Date.now() - at <= IDEMPOTENT_WINDOW_MS;
+  const windowMs = idempotentWindowMs();
+  return windowMs > 0 && Number.isFinite(at) && Date.now() - at >= 0 && Date.now() - at <= windowMs;
 };
+
+// سقف ورود مجدد در روز: «نامحدود» یا عدد؛ limit=Infinity یعنی بدون سقف. ۰ ⇒ ورود مجدد غیرفعال
+function reEntryLimit(settings) {
+  if (settings.maxReEntriesUnlimited === true) return { unlimited: true, limit: Infinity };
+  const n = Number(settings.maxReEntriesPerDay);
+  return { unlimited: false, limit: Number.isFinite(n) && n > 0 ? Math.floor(n) : 0 };
+}
 
 // همه مسیرهای زیر /miniapp ابتدا باید هویت تلگرام معتبر داشته باشند
 const baleMiniAppLoginLimiter = createRateLimiter({
@@ -80,9 +96,19 @@ router.use('/miniapp', (req, res, next) => {
   return telegramAuth(req, res, next);
 });
 
+// «گزارش‌های تیم در پنل» از مینی‌اپ بله: لینک ورود یک‌بارمصرف برای همان کاربر احرازشده (در تلگرام خود پنل از initData وارد می‌شود)
+router.post('/miniapp/panel-link', baleMiniAppLoginLimiter, (req, res) => {
+  if (!req.get('x-miniapp-session') && !req.get('x-bale-init-data')) return res.status(404).json({ error: 'این مسیر فقط برای مینی‌اپ بله است.' });
+  const date = String((req.body || {}).reviewDate || '');
+  const go = /^\d{4}-\d{2}-\d{2}$/.test(date) ? `teamreports/${date}` : 'teamreports';
+  const { token } = issueLinkToken(req.miniAppUser.id);
+  return res.json({ url: `/admin/?go=${encodeURIComponent(go)}&t=${token}` });
+});
+
 // ریست برنامه (B2): هنگام نگهداری، ثبت تردد 503 می‌گیرد (قبل از چک شبکه/rate limit)
 router.use('/miniapp/check-in', maintenanceGate);
 router.use('/miniapp/check-out', maintenanceGate);
+router.use('/miniapp/temp-check-out', maintenanceGate);
 router.use('/miniapp/re-check-in', maintenanceGate);
 router.use('/miniapp/break/start', maintenanceGate);
 router.use('/miniapp/break/end', maintenanceGate);
@@ -90,6 +116,7 @@ router.use('/miniapp/break/end', maintenanceGate);
 // عملیات‌های واقعی ثبت تردد علاوه‌بر آن باید از چک شبکه داخلی فاز ۲ هم عبور کنند
 router.use('/miniapp/check-in', networkRestriction);
 router.use('/miniapp/check-out', networkRestriction);
+router.use('/miniapp/temp-check-out', networkRestriction);
 router.use('/miniapp/re-check-in', networkRestriction);
 router.use('/miniapp/break/start', networkRestriction);
 router.use('/miniapp/break/end', networkRestriction);
@@ -122,6 +149,7 @@ const miniAppActionLimiter = createRateLimiter({
 router.use('/miniapp/check-in', miniAppActionLimiter);
 router.use('/miniapp/checkin-permission', miniAppActionLimiter);
 router.use('/miniapp/check-out', miniAppActionLimiter);
+router.use('/miniapp/temp-check-out', miniAppActionLimiter);
 router.use('/miniapp/re-check-in', miniAppActionLimiter);
 router.use('/miniapp/break/start', miniAppActionLimiter);
 router.use('/miniapp/break/end', miniAppActionLimiter);
@@ -140,6 +168,13 @@ const miniAppMyUrgentLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   max: 10,
   message: 'تعداد درخواست‌های تسک فوری بیش از حد مجاز است. لطفاً کمی صبر کنید.',
+  keyFn: miniAppRateLimitKey,
+});
+const miniAppLocationLimiter = createRateLimiter({
+  name: 'miniapp-location',
+  windowMs: 60 * 1000,
+  max: 10,
+  message: 'تعداد تلاش‌های ثبت لوکیشن بیش از حد مجاز است. لطفاً یک دقیقه صبر کنید.',
   keyFn: miniAppRateLimitKey,
 });
 router.use('/miniapp/daily-tasks', miniAppTasksLimiter);
@@ -192,8 +227,26 @@ router.get('/miniapp/me', (req, res) => {
 // فقط نتیجه‌ی تصمیم سرور از روی req.ip؛ کلاینت هیچ ورودی‌ای برای تشخیص نمی‌فرستد (query/body/header خوانده نمی‌شود).
 // فقط سه فیلد برمی‌گردد و چیزی از رنج شبکه یا ماموریت لو نمی‌رود. بدون audit (مثل /me در هر بار باز شدن برنامه صدا می‌خورد).
 router.get('/miniapp/network-state', (req, res) => {
-  const { inNetwork, viaMission, remoteAllowed } = getRemoteAccess(req);
-  res.json({ inNetwork, viaMission, remoteAllowed });
+  res.json(getRemoteAccess(req));
+});
+
+// ---------- ثبت با لوکیشن ----------
+// کلاینت فقط مختصات دستگاه را می‌فرستد؛ فاصله و مجاز بودن را سرور حساب می‌کند و مختصات محدوده‌ها هرگز برنمی‌گردد.
+router.post('/miniapp/location/verify', miniAppLocationLimiter, (req, res) => {
+  const result = locationService.verify(req.miniAppUser, req.body);
+  if (result.code !== 'LOCATION_DISABLED') {
+    auditRepository.logEvent({
+      userId: req.miniAppUser.id,
+      action: result.ok ? 'location_verified' : 'location_rejected',
+      ipAddress: req.ip,
+      details: {
+        source: 'miniapp', code: result.code || null, latitude: result.latitude, longitude: result.longitude, accuracyMeters: result.accuracy,
+        distanceMeters: result.distance, locationId: result.ok ? result.location.id : result.nearestLocationId,
+      },
+    });
+  }
+  if (!result.ok) return res.status(result.status).json({ error: result.error, code: result.code });
+  return res.json({ ok: true, locationName: result.location.name, expiresAt: result.expiresAt });
 });
 
 // ---------- وضعیت امروز ----------
@@ -210,8 +263,16 @@ router.get('/miniapp/today', (req, res) => {
   const earnings = earningsForUser(req.miniAppUser, settings, { today: todayDateString() });
   const segments = record ? attendanceRepository.listSegments(record.id) : [];
   const reEntriesUsed = Math.max(0, segments.length - 1);
-  const canReEnter = Boolean(record && record.check_out_time && settings.maxReEntriesPerDay > reEntriesUsed);
-  res.json({ record: record || null, openBreak: openBreak || null, breaks, summary, breakPolicy, openBreakPaid, earnings, segments, reEntriesUsed, reEntriesMax: settings.maxReEntriesPerDay, canReEnter });
+  const reEntry = reEntryLimit(settings);
+  const tempExit = Boolean(record && record.temp_exit);
+  const canReEnter = Boolean(record && record.check_out_time && tempExit && reEntry.limit > reEntriesUsed); // ورود مجدد فقط پس از «خروج موقت»؛ خروج اصلی یک‌بار و نهایی است
+  const canTempExit = Boolean(record && !record.check_out_time && !openBreak && reEntry.limit > reEntriesUsed);
+  const breakMax = Number(settings.breakMaxPerDay) > 0 ? Math.floor(Number(settings.breakMaxPerDay)) : 0;
+  res.json({
+    record: record || null, openBreak: openBreak || null, breaks, summary, breakPolicy, breakButtonsEnabled: settings.breakButtonsEnabled !== false, openBreakPaid, earnings, segments,
+    reEntriesUsed, reEntriesMax: reEntry.unlimited ? null : reEntry.limit, reEntriesUnlimited: reEntry.unlimited, canReEnter, tempExit, canTempExit,
+    breakMaxPerDay: breakMax, breakCanStart: !breakMax || breaks.length < breakMax, dailyTargetMinutes: Number(settings.dailyTargetMinutes) > 0 ? Number(settings.dailyTargetMinutes) : 480,
+  });
 });
 
 router.get('/miniapp/week-strip', (req, res) => {
@@ -228,10 +289,11 @@ router.post('/miniapp/re-check-in', (req, res) => {
   const lastSegment = currentSegments[currentSegments.length - 1];
   if (lastSegment && !lastSegment.check_out_time && justHappened(lastSegment.check_in_time)) return res.json({ ok: true, alreadyDone: true, ...record, segments: currentSegments });
   if (record && monthClosuresRepository.findClosedOverlapping(record.record_date, record.record_date).length) return res.status(409).json({ code: 'MONTH_CLOSED', error: 'این روز در ماه بسته‌شده است و قابل تغییر نیست.' });
-  if (!record || !record.check_out_time) return res.status(409).json({ code: 'REENTRY_NOT_AVAILABLE', error: 'ورود مجدد فقط پس از ثبت خروج ممکن است.' });
-  if (!settings.maxReEntriesPerDay || used >= settings.maxReEntriesPerDay) return res.status(409).json({ code: 'REENTRY_LIMIT', error: 'سقف ورود مجدد امروز تکمیل شده است.' });
+  if (!record || !record.check_out_time || !record.temp_exit) return res.status(409).json({ code: 'REENTRY_NOT_AVAILABLE', error: 'ورود مجدد فقط پس از «خروج موقت» ممکن است؛ خروج اصلی یک‌بار و نهایی است.' });
+  const reEntry = reEntryLimit(settings);
+  if (!reEntry.limit || used >= reEntry.limit) return res.status(409).json({ code: 'REENTRY_LIMIT', error: 'سقف ورود مجدد امروز تکمیل شده است.' });
   if (rejectIfSharedDeviceBlocked(req, res, 're_check_in')) return;
-  const updated = attendanceRepository.startReEntry(record.id, req.ip, settings.maxReEntriesPerDay);
+  const updated = attendanceRepository.startReEntry(record.id, req.ip, reEntry.unlimited ? null : reEntry.limit);
   if (!updated) return res.status(409).json({ code: 'REENTRY_LIMIT', error: 'سقف ورود مجدد امروز تکمیل شده است.' });
   auditRepository.logEvent({ userId: req.miniAppUser.id, action: 're_check_in', ipAddress: req.ip, details: { source: 'miniapp' } });
   res.status(201).json({ ...updated, segments: attendanceRepository.listSegments(record.id) });
@@ -327,6 +389,61 @@ router.get('/miniapp/checkout-readiness', (req, res) => {
   res.json(items);
 });
 
+// تنظیمات پرسش «تایم پرت» هنگام خروج (UI قبل از ثبت خروج می‌خواند)
+router.get('/miniapp/idle-config', (req, res) => {
+  const s = settingsRepository.getAll();
+  const cap = Number(s.idleMaxMinutes);
+  // سقف ۰ = بدون سقف: در UI حداکثر انتخاب = مدت حضور امروز (از اولین ورود تا الان؛ حداقل یک ساعت، حداکثر ۲۴ ساعت)
+  let max = cap;
+  if (!(cap > 0)) {
+    const rec = attendanceRepository.findTodayRecord(req.miniAppUser.id);
+    const since = rec && rec.check_in_time ? Math.round((Date.now() - new Date(rec.check_in_time).getTime()) / 60000) : 0;
+    max = Math.min(1440, Math.max(60, since));
+  }
+  res.json({ enabled: s.idleAskEnabled === true, max, step: Number(s.idleStepMinutes), unlimited: !(cap > 0) });
+});
+
+// ---------- خروج موقت ----------
+// کارمند برای کار بیرون/وقفه‌ی طولانی «خروج موقت» می‌زند: گزارش تسک‌ها و برنامه‌ی هفته را نمی‌خواهد، ولی باید برگردد (ورود مجدد)،
+// «خروج اصلی» را یک‌بار بزند و تسک‌هایش را کامل کند؛ وگرنه (temp_exit=1 تا آخر روز) رکوردش «ناقص» می‌شود و ساعت مفید صفر است.
+const TEMP_EXIT_FA_TIME = (iso, tz) => { try { return new Date(iso).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz || 'Asia/Tehran' }); } catch (_) { return ''; } };
+function tempExitMessage(timeText) {
+  return [
+    `🚪 خروج موقت ثبت شد${timeText ? ` · ساعت ${timeText}` : ''}`,
+    '',
+    '🌿 به سلامتی! هر وقت کارت تموم شد برگرد، ما منتظریم.',
+    '',
+    '📌 یادت نره:',
+    '① برگردی و «ورود مجدد» رو بزنی',
+    '② آخر روز «خروج اصلی» رو ثبت کنی',
+    '③ تسک‌های امروزت رو کامل کنی و گزارش بدی',
+    '',
+    '⚠️ اگه خروج اصلی ثبت نشه، رکورد امروزت ثبت نمی‌شه و ساعتت حساب نمی‌شه. 🙏',
+  ].join('\n');
+}
+
+router.post('/miniapp/temp-check-out', (req, res) => {
+  const record = attendanceRepository.findTodayRecord(req.miniAppUser.id);
+  if (!record) return res.status(400).json({ error: 'ابتدا باید ورود ثبت شود.' });
+  if (record.check_out_time) {
+    if (record.temp_exit && justHappened(record.check_out_time)) return res.json({ ok: true, alreadyDone: true, ...record });
+    return res.status(400).json({ error: record.temp_exit ? 'خروج موقت شما قبلاً ثبت شده است؛ برای ادامه «ورود مجدد» بزنید.' : 'خروج اصلی امروز ثبت شده است.', code: 'ALREADY_EXITED' });
+  }
+  if (monthClosuresRepository.findClosedOverlapping(record.record_date, record.record_date).length) return res.status(409).json({ code: 'MONTH_CLOSED', error: 'این روز در ماه بسته‌شده است و قابل تغییر نیست.' });
+  if (breakRepository.findOpenBreak(record.id)) return res.status(400).json({ error: 'ابتدا باید استراحت باز فعلی را پایان دهید.' });
+  const settings = settingsRepository.getAll();
+  const reEntry = reEntryLimit(settings);
+  const used = Math.max(0, attendanceRepository.listSegments(record.id).length - 1);
+  if (!reEntry.limit || used >= reEntry.limit) return res.status(409).json({ code: 'TEMP_EXIT_LIMIT', error: 'سقف خروج موقت امروز تکمیل شده است؛ برای رفتن «خروج اصلی» را بزنید.' });
+  if (rejectIfSharedDeviceBlocked(req, res, 'temp_check_out')) return;
+  const updated = attendanceRepository.closeLastSegment(record.id, req.ip, extractDeviceInfo(req), { viaPendingMission: Boolean(req.viaPendingMission), temp: true });
+  auditRepository.logEvent({ userId: req.miniAppUser.id, action: 'temp_check_out', ipAddress: req.ip, details: { source: 'miniapp' } });
+  const message = tempExitMessage(TEMP_EXIT_FA_TIME(updated.check_out_time, settings.timezone));
+  try { require('../../bot/notifier').notifyUser(req.miniAppUser.telegram_user_id, message); } catch (_) { /* پیام تلگرام اختیاری است؛ ثبت خروج موقت مانعی ندارد */ }
+  res.json({ ...updated, tempExit: true, tempExitMessage: message });
+  fraudRunner.runFraudChecksSafe({ date: updated.record_date });
+});
+
 router.post('/miniapp/check-out', (req, res) => {
   const record = attendanceRepository.findTodayRecord(req.miniAppUser.id);
   if (!record) {
@@ -342,9 +459,8 @@ router.post('/miniapp/check-out', (req, res) => {
   }
   // گیت D7: گزارش روزانه‌ی تسک‌ها. ترتیب گیت‌ها: گزارش امروز ← برنامه‌ی هفته‌ی بعد ← ثبت خروج.
   // (بعد از بررسی «خروج قبلاً ثبت شده»، تا دبل‌کلیکِ موفق 409 نگیرد؛ تا همه‌ی گیت‌ها رد نشوند چیزی نوشته نمی‌شود.)
-  // خروج نوبت دوم همان تعهد روز را دوباره مطالبه نمی‌کند؛ گزارش و برنامه در خروج اول بررسی شده‌اند.
-  const isReEntryCheckout = attendanceRepository.listSegments(record.id).length > 1;
-  const reportGate = isReEntryCheckout ? { action: 'allow', report: null } : taskReportService.checkoutGate(req.miniAppUser, record.record_date, req.body);
+  // «خروج موقت» گیت ندارد (مسیر جدا: /temp-check-out)؛ پس هر «خروج اصلی» ــ حتی بعد از چند خروج موقت ــ همه‌ی گیت‌ها را می‌گذراند.
+  const reportGate = taskReportService.checkoutGate(req.miniAppUser, record.record_date, req.body);
   if (reportGate.action === 'invalid') {
     return res.status(['MONTH_CLOSED', 'FULL_DAY_OFF', 'ALREADY_ANSWERED'].includes(reportGate.code) ? 409 : 400).json({ error: reportGate.error, code: reportGate.code });
   }
@@ -361,7 +477,7 @@ router.post('/miniapp/check-out', (req, res) => {
     });
   }
   // گیت D5: برنامه‌ی هفته‌ی بعد
-  const planGate = isReEntryCheckout ? { action: 'allow', info: {} } : planGateService.check(req.miniAppUser, record.record_date);
+  const planGate = planGateService.check(req.miniAppUser, record.record_date);
   if (planGate.action === 'block') {
     auditRepository.logEvent({ userId: req.miniAppUser.id, action: 'check_out_blocked', ipAddress: req.ip, details: { source: 'miniapp', reason: 'weekly_plan_required', weekStart: planGate.info.weekStart } });
     return res.status(409).json({
@@ -381,19 +497,30 @@ router.post('/miniapp/check-out', (req, res) => {
     });
   }
   if (rejectIfSharedDeviceBlocked(req, res, 'check_out')) return;
+  // تایم پرت (اختیاری؛ نبودن/۰ = بدون کسر): عدد صحیح ۰ تا سقف تنظیمات؛ فقط وقتی پرسش روشن است
+  let idleMinutes = 0;
+  const idleSettings = settingsRepository.getAll();
+  if (idleSettings.idleAskEnabled === true && req.body && req.body.idleMinutes !== undefined && req.body.idleMinutes !== null) {
+    const v = Number(req.body.idleMinutes);
+    const idleCap = Number(idleSettings.idleMaxMinutes) > 0 ? Number(idleSettings.idleMaxMinutes) : 1440; // سقف ۰ = بدون سقف (حداکثر منطقی: یک شبانه‌روز)
+    if (!Number.isInteger(v) || v < 0 || v > idleCap) {
+      return res.status(400).json({ error: `تایم پرت باید عددی بین ۰ تا ${idleCap} دقیقه باشد.`, code: 'INVALID_IDLE_MINUTES' });
+    }
+    idleMinutes = v;
+  }
   // ذخیره‌ی گزارش (اگر در همین درخواست آمده) و ثبت خروج: اتمیک، در یک تراکنش
-  const updated = taskReportService.commitAtomic(req.miniAppUser, reportGate, () => attendanceRepository.closeLastSegment(record.id, req.ip, extractDeviceInfo(req), { viaPendingMission: Boolean(req.viaPendingMission) }));
+  const updated = taskReportService.commitAtomic(req.miniAppUser, reportGate, () => { const closed = attendanceRepository.closeLastSegment(record.id, req.ip, extractDeviceInfo(req), { viaPendingMission: Boolean(req.viaPendingMission) }); if (idleMinutes > 0) { attendanceRepository.addIdleMinutes(record.id, idleMinutes); return attendanceRepository.findById(record.id); } return closed; });
   if (req.viaPendingMission) pendingMissionService.flagPendingMissionOutside({ userId: req.miniAppUser.id, record: updated, requestId: req.viaPendingMission, action: 'check_out' });
   auditRepository.logEvent({
     userId: req.miniAppUser.id,
     action: 'check_out',
     ipAddress: req.ip,
-    details: { source: 'miniapp' },
+    details: idleMinutes > 0 ? { source: 'miniapp', idleMinutes } : { source: 'miniapp' },
   });
   if (reportGate.report) {
     auditRepository.logEvent({ userId: req.miniAppUser.id, action: 'daily_report_submitted', ipAddress: req.ip, details: { source: 'miniapp_check_out', date: reportGate.date, answers: reportGate.report.answers.length, extra: reportGate.report.extras.length } });
   }
-  if (!isReEntryCheckout) planGateService.consumeExemption(req.miniAppUser, planGate, updated, req.ip);
+  planGateService.consumeExemption(req.miniAppUser, planGate, updated, req.ip);
   const payload = { ...updated };
   if (planGate.action === 'remind' || planGate.action === 'confirm') payload.planReminder = { weekStart: planGate.info.weekStart };
   if (reportGate.report) payload.reportSaved = { date: reportGate.date, answers: reportGate.report.answers.length, extra: reportGate.report.extras.length };
@@ -409,6 +536,10 @@ router.get('/miniapp/plan-gate', (req, res) => {
 });
 
 router.post('/miniapp/break/start', (req, res) => {
+  const breakSettings = settingsRepository.getAll();
+  if (breakSettings.breakButtonsEnabled === false) {
+    return res.status(403).json({ error: 'ثبت دستی استراحت غیرفعال است؛ استراحت و ناهار طبق ساعت ثابت شرکت است.' });
+  }
   const record = attendanceRepository.findTodayRecord(req.miniAppUser.id);
   if (!record) {
     return res.status(400).json({ error: 'ابتدا باید ورود ثبت شود.' });
@@ -420,6 +551,10 @@ router.post('/miniapp/break/start', (req, res) => {
   if (activeBreak) {
     if (justHappened(activeBreak.start_time)) return res.json({ ok: true, alreadyDone: true, ...activeBreak });
     return res.status(400).json({ error: 'یک استراحت باز از قبل فعال است.' });
+  }
+  const breakMax = Number(breakSettings.breakMaxPerDay);
+  if (breakMax > 0 && breakRepository.listByAttendanceRecord(record.id).length >= breakMax) {
+    return res.status(409).json({ code: 'BREAK_LIMIT', error: `سقف استراحت امروز (${breakMax} بار) تکمیل شده است.` });
   }
   const breakType = req.body?.breakType === 'short_break' ? 'short_break' : 'lunch';
   const breakRecord = breakRepository.startBreak(record.id, breakType);
@@ -453,9 +588,22 @@ router.get('/miniapp/remote/history', (req, res) => {
   res.json(remoteWorkService.getHistory(req.miniAppUser.id, { days: req.query.days }));
 });
 router.post('/miniapp/remote/start', (req, res) => {
-  sendRemote(res, remoteWorkService.start(req.miniAppUser, { ip: req.ip }), 201, (r) => r.session);
+  sendRemote(res, remoteWorkService.start(req.miniAppUser, { ip: req.ip, note: req.body && req.body.note }), 201, (r) => r.session);
+});
+router.post('/miniapp/remote/correction', (req, res) => {
+  const b = req.body || {};
+  sendRemote(res, remoteWorkService.requestCorrection(req.miniAppUser, b.sessionId, { time: b.time, note: b.note }), 200, (r) => r.session);
 });
 router.post('/miniapp/remote/end', (req, res) => {
+  // با تنظیم remoteEndTasksRequired: پایان فقط با گزارش تسک‌ها (body.tasks = [{title, minutes}]) ثبت می‌شود؛ فرم آن در بات است
+  if (remoteTaskReport.requirements().required) {
+    const tasks = req.body && req.body.tasks;
+    if (!Array.isArray(tasks) || !tasks.length) {
+      if (!remoteWorkRepository.findOpenSession(req.miniAppUser.id)) return sendRemote(res, remoteWorkService.end(req.miniAppUser, { ip: req.ip }), 200, () => ({}));
+      return res.status(400).json({ code: 'REMOTE_TASKS_REQUIRED', error: 'برای پایان دورکاری باید تسک‌های انجام‌شده را با مدتشان ثبت کنید؛ از بات تلگرام «🏠 دورکاری ← 🔴 پایان دورکاری» را بزنید.' });
+    }
+    return sendRemote(res, remoteTaskReport.endWithTasks(req.miniAppUser, tasks, { ip: req.ip }), 200, (r) => ({ ...r.session, autoClosedBreak: r.autoClosedBreak, tasks: r.tasks, planSynced: r.planSynced }));
+  }
   sendRemote(res, remoteWorkService.end(req.miniAppUser, { ip: req.ip }), 200, (r) => ({ ...r.session, autoClosedBreak: r.autoClosedBreak }));
 });
 router.post('/miniapp/remote/break/start', (req, res) => {
@@ -561,7 +709,8 @@ router.get('/miniapp/leave/:id/attachment', (req, res) => {
 });
 
 router.get('/miniapp/leave', (req, res) => {
-  res.json(leaveRepository.listByUser(req.miniAppUser.id));
+  // هر ردیف + decidedBy { id, fullName, role, roleLabel, decidedAt, note } برای درخواست‌های تصمیم‌گرفته‌شده (کارمند ببیند چه کسی تأیید/رد کرد)
+  res.json(leaveRepository.listByUser(req.miniAppUser.id).map((r) => ({ ...r, decidedBy: leaveApprovalService.decisionInfo(r) })));
 });
 
 // ---------- ماموریت (C1) ----------
@@ -747,6 +896,14 @@ router.patch('/miniapp/daily-report/note', (req, res) => {
   auditRepository.logEvent({ userId: req.miniAppUser.id, action: 'task_done_note_edited', ipAddress: req.ip, details: { source: 'miniapp', taskId: r.taskId, date: r.date, cleared: r.cleared } });
   return res.json(r);
 });
+// ساعتِ انجام (اختیاری) برای تسکِ done — { taskId, date?, startTime?, endTime? }؛ هر دو خالی ⇒ پاک‌شدن
+router.patch('/miniapp/daily-report/time', (req, res) => {
+  const body = req.body || {};
+  const r = taskReportService.updateTimes(req.miniAppUser, { taskId: body.taskId, date: body.date, startTime: body.startTime, endTime: body.endTime });
+  if (!r.ok) return sendReportError(res, r);
+  auditRepository.logEvent({ userId: req.miniAppUser.id, action: 'task_done_time_set', ipAddress: req.ip, details: { source: 'miniapp', taskId: r.taskId, date: r.date, cleared: r.cleared } });
+  return res.json(r);
+});
 // روزهایی که هنوز گزارشِ دیرهنگام می‌پذیرند (بنر Mini App)
 router.get('/miniapp/report-backfill', (req, res) => {
   res.json(taskReportService.getBackfillStatus(req.miniAppUser));
@@ -809,7 +966,7 @@ const disputeMessageLimiter = createRateLimiter({
 
 const lastDisputeMessage = (r) => r.messages[r.messages.length - 1]; // پیامی که همین الان ثبت شد (آخرین پیام thread)
 
-const sendDisputeError = (res, r) => res.status(disputeService.statusOf(r.code)).json({ error: r.error, code: r.code, ...(r.maxReopens !== undefined ? { maxReopens: r.maxReopens } : {}) });
+const sendDisputeError = (res, r) => res.status(disputeService.statusOf(r.code)).json({ error: r.error, code: r.code, ...(r.maxReopens !== undefined ? { maxReopens: r.maxReopens } : {}), ...(r.maxPerMonth !== undefined ? { maxPerMonth: r.maxPerMonth } : {}) });
 
 // اصلاح خروجِ ثبت‌نشده: فقط هفت روز اخیر، فقط رکورد خودِ کارمند و فقط وقتی ماه باز است.
 // پیامِ ساخت‌یافته عمداً در همان مسیر اعتراض نگه داشته می‌شود تا چرخهٔ اعلان/بازگشایی موجود حفظ شود.

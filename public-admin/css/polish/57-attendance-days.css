@@ -1,0 +1,167 @@
+/* تردد روزانه‌ی کارمند: ردیف‌های فشرده‌تر و ظریف‌تر (بازنویسی اندازه‌ها و رنگ‌های 16d) */
+.atd-filters { gap: 6px; margin-bottom: 10px; }
+.atd-chip { padding: 5px 7px 5px 13px; gap: 7px; font-size: 12.5px; }
+.atd-chip b { min-width: 20px; padding: 1px 6px; font-size: 11px; }
+.atd-list { gap: 7px; }
+
+.atd-day {
+  grid-template-columns: 60px 210px minmax(0, 1fr) auto; gap: 8px 16px; padding: 7px 14px 7px 12px;
+  border-radius: 16px; border-color: color-mix(in srgb, var(--tone) 16%, var(--border)); border-inline-start-width: 3px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 5%, var(--card)), var(--card) 55%);
+}
+.atd-day:hover { transform: translateY(-1px); box-shadow: 0 10px 20px -16px color-mix(in srgb, var(--tone) 75%, transparent); }
+
+.atd-date { padding: 4px 4px 5px; border-radius: 12px; }
+.atd-date em { font-size: 10.5px; }
+.atd-date b { font-size: 19px; line-height: 1.15; }
+.atd-date small { font-size: 10px; }
+
+.atd-times { gap: 4px 10px; flex-wrap: nowrap; }
+.atd-t { gap: 0; }
+.atd-t em { font-size: 10px; font-weight: 600; }
+.atd-t b { font-size: 15px; }
+.atd-t.is-missing b { font-size: 11px; padding: 2px 9px; }
+.atd-arrow { font-size: 13px; opacity: .7; }
+.atd-seg { padding: 1px 8px; font-size: 10.5px; margin-inline-start: 2px; }
+
+.atd-metrics { gap: 6px 22px; }
+.atd-m { min-width: 100px; gap: 1px; }
+.atd-m em { font-size: 10px; font-weight: 600; }
+.atd-m b { font-size: 12.5px; }
+.atd-bar { height: 4px; margin-top: 3px; }
+
+.atd-state { gap: 5px; }
+.atd-state .badge { font-size: 11px; padding: 2px 10px; }
+.atd-ip { padding: 1px 7px; font-size: 9.5px; }
+
+@media (max-width: 1000px) {
+  .atd-day { grid-template-columns: 56px minmax(0, 1fr) auto; }
+  .atd-metrics { padding-top: 7px; }
+}
+@media (max-width: 560px) {
+  .atd-day { grid-template-columns: 52px minmax(0, 1fr); padding: 8px 10px; }
+  .atd-date b { font-size: 17px; }
+  .atd-t b { font-size: 14px; }
+  .atd-m { min-width: 88px; }
+}
+
+/* ===== نسخه‌ی دوم: ظریف‌تر و پرکارتر؛ بازه‌ی حضور در یک قرص، مفید با نوار بلند، بقیه چیپ ===== */
+.atd-day { grid-template-columns: 62px auto minmax(0, 1fr) auto; gap: 8px 18px; padding: 8px 14px 8px 12px; }
+.atd-date { background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 24%, var(--card)), color-mix(in srgb, var(--tone) 7%, var(--card))); border-color: color-mix(in srgb, var(--tone) 30%, transparent); box-shadow: 0 8px 14px -12px var(--tone); }
+.atd-date b { font-size: 20px; color: var(--tone-num); }
+
+.atd-times { gap: 12px; padding: 6px 16px; border-radius: 14px; background: color-mix(in srgb, var(--tone) 7%, var(--card)); border: 1px solid color-mix(in srgb, var(--tone) 15%, transparent); }
+.atd-t b { font-size: 16px; font-weight: 800; letter-spacing: .2px; }
+.atd-arrow { width: 22px; text-align: center; color: var(--tone); opacity: .85; }
+
+.atd-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px; }
+.atd-m:first-child { flex: 1 1 200px; min-width: 170px; max-width: 360px; margin-inline-end: 10px; gap: 2px; }
+.atd-m:first-child b { font-size: 14px; font-weight: 800; color: var(--tone-num); }
+.atd-m:first-child .atd-bar { height: 6px; margin-top: 4px; background: color-mix(in srgb, var(--tone) 12%, transparent); }
+.atd-m:not(:first-child) { flex: none; flex-direction: row; align-items: center; gap: 6px; min-width: 0; padding: 5px 11px; border-radius: 999px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.atd-m:not(:first-child) em { font-size: 10.5px; font-weight: 600; }
+.atd-m:not(:first-child) b { font-size: 12px; font-weight: 800; }
+.atd-m.is-late, .atd-m.is-idle { background: color-mix(in srgb, var(--orange) 12%, transparent); }
+.atd-state .badge { box-shadow: 0 6px 12px -10px currentColor; }
+
+@media (max-width: 1000px) {
+  .atd-day { grid-template-columns: 56px minmax(0, 1fr) auto; }
+  .atd-times { justify-self: start; }
+  .atd-m:first-child { max-width: none; flex-basis: 100%; margin-inline-end: 0; }
+}
+@media (max-width: 560px) {
+  .atd-day { grid-template-columns: 52px minmax(0, 1fr); }
+  .atd-times { padding: 5px 12px; gap: 9px; }
+}
+
+/* چیپ‌های استراحت / تایم پرت / تأخیر زیر هم (ستون کنار «ساعت مفید») */
+.atd-metrics { display: grid; grid-template-columns: minmax(170px, 360px) auto; align-items: center; justify-content: start; column-gap: 22px; row-gap: 0; }
+.atd-m:first-child { grid-column: 1; grid-row: 1 / span 12; max-width: none; margin-inline-end: 0; }
+.atd-m:not(:first-child) { grid-column: 2; justify-self: start; }
+.atd-m:not(:first-child) ~ .atd-m:not(:first-child) { margin-top: 5px; }
+@media (max-width: 1000px) {
+  .atd-metrics { grid-template-columns: minmax(0, 1fr) auto; }
+  .atd-m:first-child { flex-basis: auto; }
+}
+
+.atd-brk { direction: rtl; }
+.atd-brk b { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1000px) {
+  .atd-metrics { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 5px; }
+  .atd-m:first-child { align-self: stretch; }
+  .atd-m:not(:first-child) { align-self: flex-start; margin-top: 0; }
+}
+
+/* ستون‌های ثابت: استراحت‌ها در همه‌ی ردیف‌ها از یک نقطه شروع می‌شوند */
+@media (min-width: 1001px) {
+  .atd-day { grid-template-columns: 62px 262px minmax(0, 1fr) auto; }
+  .atd-times { justify-self: stretch; justify-content: center; }
+  .atd-metrics { grid-template-columns: 340px minmax(0, 1fr); }
+  .atd-m:not(:first-child) { justify-self: start; }
+}
+
+/* ستون‌های ثابتِ وضعیت: «عادی» و «دورکاری» هر کدام در همه‌ی ردیف‌ها از یک نقطه شروع می‌شوند */
+@media (min-width: 1001px) {
+  .atd-state { display: grid; grid-template-columns: 30px 70px 76px; column-gap: 6px; direction: ltr; align-items: center; justify-items: start; }
+  .atd-state > .atd-ip { grid-column: 1; grid-row: 1; justify-self: end; }
+  .atd-state > .badge:first-of-type { grid-column: 2; grid-row: 1; }
+  .atd-state > .badge ~ .badge { grid-column: 3; grid-row: 1; }
+  .atd-state > .badge { direction: rtl; white-space: nowrap; }
+}
+
+/* پرداخت نهایی */
+.atd-day { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.atd-day:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--tone) 38%, transparent); box-shadow: 0 10px 22px -16px color-mix(in srgb, var(--tone) 70%, transparent); }
+.atd-date { background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 16%, var(--card)), color-mix(in srgb, var(--tone) 6%, var(--card))); }
+.atd-m:first-child b { letter-spacing: -.01em; }
+.atd-m:first-child .atd-bar { border-radius: 999px; overflow: hidden; }
+.atd-m:first-child .atd-bar > i { border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 55%, transparent), var(--tone)); }
+.atd-m:not(:first-child) { border: 1px solid color-mix(in srgb, var(--text) 7%, transparent); }
+.atd-m.is-idle, .atd-m.is-late { border-color: color-mix(in srgb, var(--orange) 28%, transparent); }
+.atd-brk { position: relative; padding-inline-start: 22px; }
+.atd-brk::before { content: ""; position: absolute; inset-inline-start: 10px; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); transform: translateY(-50%); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent); }
+.atd-state .badge { padding: 3px 12px; font-weight: 800; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+
+.atd-m.atd-brk:not(:first-child) { padding: 5px 24px 5px 12px; }
+.atd-m.atd-brk:not(:first-child)::before { inset-inline-start: auto; right: 11px; left: auto; }
+
+/* ===== چیدمان بر اساس عرضِ «خودِ لیست»: با منوی باز، ستون محتوا باریک است و کارت روز بیرون می‌زد ===== */
+.atd-list { container-type: inline-size; }
+@container (max-width: 940px) {
+  .atd-day { grid-template-columns: 56px minmax(0, 1fr) auto; }
+  .atd-times { justify-self: start; min-width: 0; flex-wrap: wrap; }
+  .atd-metrics { grid-column: 1 / -1; order: 4; padding-top: 7px; border-top: 1px dashed color-mix(in srgb, var(--hint) 28%, transparent); grid-template-columns: minmax(0, 1fr) auto; }
+}
+@container (max-width: 560px) {
+  .atd-day { grid-template-columns: 52px minmax(0, 1fr); }
+  .atd-state { grid-column: 1 / -1; order: 3; justify-content: flex-start; }
+  .atd-metrics { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
+  .atd-m:first-child { grid-row: auto; min-width: 0; }
+  .atd-m:not(:first-child) { grid-column: 1; }
+}
+
+/* ===== فقط گوشی (≤۵۶۰px): کارت روزِ فشرده؛ ردیف اول تاریخ + ورود/خروج، ردیف دوم «ساعت مفید + وضعیت + IP + استراحت» کنار هم =====
+   .atd-metrics و .atd-state با display:contents باز می‌شوند تا فرزندانشان هم‌ردیف شوند. دسکتاپ و تبلت دست‌نخورده می‌مانند. */
+@media (max-width: 560px) {
+  .atd-list { gap: 6px; }
+  .atd-day { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 10px; border-radius: 14px; }
+  .atd-date { flex: none; width: 52px; padding: 3px 4px 4px; }
+  .atd-date b { font-size: 18px; }
+  .atd-times { flex: 1 1 calc(100% - 64px); min-width: 0; flex-wrap: nowrap; justify-content: center; gap: 10px; padding: 4px 10px; }
+  .atd-t b { font-size: 15px; }
+  .atd-metrics, .atd-state { display: contents; }
+
+  .atd-day .atd-m:first-child { order: 1; flex: 0 0 auto; min-width: 104px; max-width: none; margin: 0; }
+  .atd-day .atd-m:first-child b { font-size: 13px; }
+  .atd-day .atd-m:first-child .atd-bar { height: 4px; margin-top: 2px; }
+  .atd-state > .badge, .atd-state > .atd-ip { order: 2; }
+  .atd-day .atd-state .badge { padding: 2px 9px; font-size: 11px; }
+  .atd-day .atd-ip { padding: 1px 6px; }
+  .atd-day .atd-m:not(:first-child) { order: 3; padding: 3px 9px; gap: 4px; }
+  .atd-day .atd-m:not(:first-child) em { font-size: 10px; }
+  .atd-day .atd-m:not(:first-child) b { font-size: 11px; }
+  .atd-day .atd-m.atd-brk:not(:first-child) { padding: 3px 18px 3px 8px; }
+  .atd-day .atd-m.atd-brk:not(:first-child)::before { right: 7px; }
+  .atd-nobrk em { display: none; }
+}

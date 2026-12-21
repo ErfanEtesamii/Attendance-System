@@ -69,6 +69,7 @@
     audit: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>',
     system: '<rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
     in: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
     out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
     coffee: '<path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3"/>',
@@ -174,6 +175,9 @@
   AP.STATUS_LABEL = { normal: 'عادی', late: 'تأخیر', incomplete: 'ناقص', leave: 'مرخصی', holiday: 'تعطیل' };
   AP.LEAVE_STATUS = { pending: 'در انتظار', approved: 'تأییدشده', rejected: 'ردشده' };
   AP.LEAVE_TYPE = { leave: 'مرخصی', mission: 'مأموریت' };
+  // برچسب نوع تسک: «دورکاری» (آبی) برای تسک‌های ثبت‌شده از گزارش پایان دورکاری، وگرنه «فوری» (قرمز)
+  AP.isRemoteTask = (t) => !!t && t.systemKey === 'remote_work';
+  AP.urgentBadge = (t, urgentText = '⚡ فوری') => (AP.isRemoteTask(t) ? AP.badge('blue', '🏠 دورکاری', true) : AP.badge('red', urgentText, true));
   AP.badge = (cls, text, dot) => `<span class="badge ${esc(cls)}${dot ? ' dot' : ''}">${esc(text)}</span>`;
   AP.stateBadge = (s) => AP.badge(s, AP.STATE_LABEL[s] || s, true);
   AP.statusBadge = (s) => AP.badge(s, AP.STATUS_LABEL[s] || s);
@@ -565,7 +569,7 @@
     const token = ++routeToken;
 
     // وضعیت فعال ناوبری
-    const navKey = id === 'profile' && (AP.selfOnly() || (AP.isOwnerMe() && String(param) === String(AP.state.me.id))) ? 'profile' : (def.navId || id);
+    const navKey = id === 'profile' && (AP.selfOnly() || String(param) === String(AP.state.me.id)) ? 'profile' : (def.navId || id);
     AP.setActiveNav(navKey);
     closeSidebar();
 
@@ -669,7 +673,7 @@
     const items = AP.nav.filter((n) => AP.viewAllowed(AP.views[n.id]));
     if (AP.selfOnly() && AP.viewAllowed(AP.views.profile)) {
       items.unshift({ id: 'profile', icon: 'employees', label: 'پروفایل من', group: 'پنل من', param: AP.state.me.id });
-    } else if (AP.isOwnerMe() && AP.viewAllowed(AP.views.profile)) {
+    } else if (AP.state.me && AP.viewAllowed(AP.views.profile)) {
       // مالک در فهرست کارمندان نیست؛ «پروفایل من» فقط برای خودِ مالک در گروه «پنل من» (بقیه‌ی نقش‌ها ندارند)
       items.push({ id: 'profile', icon: 'employees', label: 'پروفایل من', group: 'پنل من', param: AP.state.me.id });
     }
@@ -679,12 +683,16 @@
       const mine = { id: 'mystatus', icon: 'attendance', label: 'وضعیت من', group: 'پنل من', counter: true };
       if (AP.selfOnly()) items.unshift(mine); else items.push(mine);
     }
+    // پورسانت فروش: «پورسانت من» برای کارمندِ دارای ایمیل دیدار؛ «وضعیت تیمی» برای او و نیز ادمین/مالک/سرپرست فروش (AP.probeSales بعد از ورود تعیین می‌کند)
+    [['commission', 'wallet', 'پورسانت من', AP.state.sales || AP.state.salesDemo], ['salesteam', 'trend', 'وضعیت تیمی فروش', AP.state.sales || AP.state.salesTeam]].forEach(([id, ic, label, on]) => { if (on && AP.viewAllowed(AP.views[id])) items.push({ id, icon: ic, label, group: 'پنل من' }); });
     items.forEach((n) => { (groups[n.group] = groups[n.group] || []).push(n); });
     $('#side-nav').innerHTML = Object.keys(groups)
       .map((g) => `<div class="nav-group">${esc(g)}</div>${groups[g].map(AP.navItemHtml).join('')}`)
       .join('');
     $$('.nav-item').forEach((b) => b.addEventListener('click', () => AP.go(b.dataset.view, b.dataset.param)));
   }
+
+  AP.rebuildNav = buildNav;
 
   // T3: هر آیتم ریل aria-label و title (برچسب فارسی) دارد؛ در حالت آیکنی متنِ .nav-label فقط برای صفحه‌خوان است
   AP.navItemHtml = function navItemHtml(n) {
@@ -872,6 +880,7 @@
     $('.me-box').setAttribute('title', me.fullName);
     AP.rail.apply(AP.rail.read(), false);
     buildNav();
+    if (AP.probeSales) AP.probeSales();
     if (AP.initAiAssistant) AP.initAiAssistant(); // تحلیلگر هوشمند (فقط با مجوز ai.assistant)
     setupSearch();
     setupDensity();

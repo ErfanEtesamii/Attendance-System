@@ -43,6 +43,7 @@
   }
 
   function actions(it) {
+    if (it.canAdjust) return `<button type="button" class="btn ghost small" data-act="edit" data-id="${it.id}">اصلاح ساعت</button>`;
     if (!it.canReview) return '';
     if (!it.endAt) return '<span class="muted">پس از ثبت خروج قابل بررسی است</span>';
     if (it.overlapsOnsite) {
@@ -60,8 +61,14 @@
     const brk = it.breaks.length ? `${fmt.num(it.breakMinutes)} دقیقه استراحت` : 'بدون استراحت';
     const worked = it.workedMinutes == null ? '—' : fmt.min(it.workedMinutes);
     const note = it.reviewNote ? `<div class="muted">💬 ${esc(it.reviewNote)}</div>` : '';
-    return `<tr><td>${name}</td><td>${esc(fmt.date(it.workDate))}</td><td dir="auto">${timeRange(it)}</td>
-      <td>${esc(worked)}<div class="muted">${esc(brk)}</div></td><td>${badges(it)}${note}</td><td class="row-actions">${actions(it)}</td></tr>`;
+    const tasks = it.tasks && it.tasks.length
+      ? `<details class="rw-tasks"><summary>📋 ${fmt.num(it.tasks.length)} تسک · ${esc(fmt.min(it.tasksMinutes))}</summary><ol>${it.tasks.map((t) => `<li>${esc(t.title)} <b>${esc(fmt.min(t.minutes))}</b></li>`).join('')}</ol></details>`
+      : (it.autoClosed ? '' : '<div class="muted">بدون گزارش تسک</div>');
+    const startNote = it.startNote ? `<div class="muted">📝 ${esc(it.startNote)}</div>` : '';
+    const req = it.requestedEndAt && it.status === 'pending'
+      ? `<div class="rw-req">⏰ درخواست کارمند: خروج ${esc(fmt.clock(it.requestedEndAt))}<div class="muted">${esc(it.requestedNote || '')}</div></div>` : '';
+    return `<tr><td>${name}</td><td>${esc(fmt.date(it.workDate))}</td><td dir="auto">${timeRange(it)}${startNote}${req}</td>
+      <td>${esc(worked)}<div class="muted">${esc(brk)}</div>${tasks}</td><td>${badges(it)}${note}</td><td class="row-actions">${actions(it)}</td></tr>`;
   }
 
   // ---------- عملیات ----------
@@ -108,6 +115,43 @@
           const r = await AP.attempt(() => AP.api(`/admin/remote-work/${it.id}/approve`, { method: 'POST', body: { approved_start_at: start, approved_end_at: end, ...(f.note ? { review_note: f.note } : {}) } }), 'دورکاری با ساعت اصلاح‌شده تأیید شد.', $('button[type=submit]', form));
           if (!r) return;
           m.close();
+          after();
+        });
+      },
+    });
+  }
+
+  // اصلاح ساعتِ دورکاریِ «تأییدشده» (PATCH /admin/remote-work/:id): رکورد و استراحت‌های آن روز دوباره محاسبه می‌شود؛ دلیل الزامی (مالک معاف)
+  function edit(it) {
+    const eff = { s: it.approvedStartAt || it.startAt, e: it.approvedEndAt || it.endAt };
+    AP.modal({
+      title: 'اصلاح ساعت دورکاری',
+      body: `<form class="form" id="rw-edit">
+        <p class="muted">${esc(it.employee ? it.employee.fullName : 'کارمند')} — ${esc(fmt.date(it.workDate))}. ساعت ثبت‌شده‌ی کارمند: ${esc(fmt.clock(it.startAt))} تا ${esc(fmt.clock(it.endAt))}. با ذخیره، رکورد و استراحت‌های این روز دوباره محاسبه می‌شود.${it.overlapsOnsite ? ' <b>این روز حضور حضوری هم دارد؛ ساعت رکورد حضوری فقط گسترش می‌یابد و کوتاه‌کردن بازه باید از «رکوردهای تردد» دستی اصلاح شود.</b>' : ''}</p>
+        <div class="form-grid">
+          <label class="field"><span>شروع</span><input type="datetime-local" name="start" required value="${esc(fmt.toLocalInput(eff.s))}" /></label>
+          <label class="field"><span>پایان</span><input type="datetime-local" name="end" required value="${esc(fmt.toLocalInput(eff.e))}" /></label>
+          <label class="field full"><span>${AP.reasonOptional() ? 'دلیل اصلاح (اختیاری)' : 'دلیل اصلاح (الزامی)'}</span><textarea name="note" rows="2" maxlength="500" ${AP.reasonOptional() ? '' : 'required'}></textarea></label>
+        </div>
+        <div class="form-msg"></div>
+        <div class="modal-actions"><button class="btn primary" type="submit">ذخیره اصلاح</button><button class="btn ghost" type="button" data-cancel>انصراف</button></div>
+      </form>`,
+      onMount(body, m) {
+        AP.dates.mount(body);
+        const form = $('#rw-edit', body);
+        const msg = (t) => { const e = $('.form-msg', form); e.className = 'form-msg err'; e.textContent = t; };
+        $('[data-cancel]', form).addEventListener('click', () => m.close());
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const f = AP.formData(form);
+          const start = fmt.fromLocalInput(f.start);
+          const end = fmt.fromLocalInput(f.end);
+          if (!start || !end) return msg('ساعت شروع و پایان را کامل وارد کنید.');
+          if (!AP.reasonOptional() && !String(f.note || '').trim()) return msg('دلیل اصلاح را بنویسید.');
+          const r = await AP.attempt(() => AP.api(`/admin/remote-work/${it.id}`, { method: 'PATCH', body: { start_at: start, end_at: end, review_note: String(f.note || '').trim() } }), 'ساعت دورکاری اصلاح شد.', $('button[type=submit]', form));
+          if (!r) return;
+          m.close();
+          if (r.recordUnchanged) AP.toast('ساعت رکورد حضوری تغییر نکرد؛ در صورت نیاز از «رکوردهای تردد» دستی اصلاحش کنید.');
           after();
         });
       },
@@ -185,7 +229,7 @@
       box.innerHTML = `${readOnly}<div class="card flush"><div class="table-wrap"><table>
         <thead><tr><th>کارمند</th><th>روز</th><th>ساعت ثبت‌شده</th><th>کار خالص</th><th>وضعیت</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>${pager}`;
       const byId = new Map(r.items.map((i) => [String(i.id), i]));
-      const handlers = { approve, reject, adjust, overlap };
+      const handlers = { approve, reject, adjust, overlap, edit };
       $$('[data-act]', box).forEach((b) => b.addEventListener('click', () => handlers[b.dataset.act](byId.get(b.dataset.id))));
       $$('[data-page]', box).forEach((b) => b.addEventListener('click', () => {
         ui.offset = Math.max(0, ui.offset + (b.dataset.page === 'next' ? PAGE_SIZE : -PAGE_SIZE));
@@ -238,6 +282,19 @@
     });
   }
 
+  // دورکاری‌های ردشده با دلیل ادمین (فقط‌خواندنی). اصلاح/ارسال مجدد از دکمه‌های همان پیام در ربات تلگرام است.
+  function rejectedMineCard(items) {
+    if (!items || !items.length) return '';
+    const mins = (n) => { const h = Math.floor(n / 60); const m = n % 60; return `${h ? `${fmt.num(h)} ساعت` : ''}${h && m ? ' و ' : ''}${m || !h ? `${fmt.num(m)} دقیقه` : ''}`; };
+    const row = (it) => `<li class="ms-rr-item">
+      <div class="ms-rr-top"><strong>${esc(fmt.date(it.workDate))}</strong><span class="muted" dir="ltr">${esc(fmt.clock(it.startAt))} – ${esc(fmt.clock(it.endAt))}</span>${it.accepted ? AP.badge('', 'پذیرفته‌شده') : AP.badge('red', 'ردشده', true)}</div>
+      <div class="ms-rr-reason"><span class="muted">دلیل ${esc(it.reviewerName || 'ادمین')}:</span> ${it.reviewNote ? esc(it.reviewNote) : '<span class="muted">بدون توضیح</span>'}</div>
+      ${it.tasks.length ? `<details class="rw-tasks"><summary>${fmt.num(it.tasks.length)} تسک گزارش‌شده · ${esc(mins(it.tasksMinutes))}</summary><ol>${it.tasks.map((t) => `<li>${esc(t.title)} — ${esc(mins(t.minutes))}</li>`).join('')}</ol></details>` : ''}
+      ${it.canRevise ? '<div class="muted text-xs">برای اصلاح و ارسال مجدد، در ربات تلگرام از دکمه‌های پیام «دورکاری شما رد شد» استفاده کن.</div>' : ''}
+    </li>`;
+    return `<section class="card ms-rr" aria-label="دورکاری‌های ردشده"><button type="button" class="ms-rr-toggle" id="rw-rr-toggle" aria-expanded="false" aria-controls="rw-rr-body"><span>❌ دورکاری‌های ردشده</span><span class="badge red">${fmt.num(items.length)}</span><span class="ms-rr-act"><span id="rw-rr-label">نمایش</span><span class="ms-rr-caret" aria-hidden="true">▾</span></span></button><div id="rw-rr-body" hidden><div class="muted text-xs">${fmt.num(items.length)} مورد در ۶۰ روز اخیر</div><ul class="plain ms-rr-list">${items.map(row).join('')}</ul></div></section>`;
+  }
+
   AP.view('remote', {
     skeleton: 'table',
     perm: 'remote_work.read',
@@ -247,9 +304,14 @@
       const canReview = AP.can('remote_work.review');
       const canCreate = AP.can('remote_work.create');
       const html = `
-        <div class="view-header"><div><h2>دورکاری</h2>
-          <div class="sub">ساعت‌هایی که کارمندان بیرون از شبکه ثبت کرده‌اند؛ تا تأیید شما در حضور و غیاب، گزارش‌ها و حقوق حساب نمی‌شوند.${canReview ? '' : ' (فقط‌خواندنی)'}</div></div>
-          <div class="header-actions">${canCreate ? '<button type="button" class="btn ghost" id="rw-add">ثبت دستی دورکاری</button>' : ''}${canReview ? '<button type="button" class="btn primary" id="rw-batch">تأیید دسته‌ای</button>' : ''}</div></div>
+        ${AP.glance({
+          hero: {
+            title: 'دورکاری', icon: 'clock',
+            metaHtml: `ساعت‌هایی که کارمندان بیرون از شبکه ثبت کرده‌اند؛ تا تأیید شما در حضور و غیاب، گزارش‌ها و حقوق حساب نمی‌شوند.${canReview ? '' : ' (فقط‌خواندنی)'}`,
+            actionsHtml: `${canCreate ? '<button type="button" class="btn ghost small" id="rw-add">ثبت دستی دورکاری</button>' : ''}${canReview ? '<button type="button" class="btn primary small" id="rw-batch">تأیید دسته‌ای</button>' : ''}`,
+          },
+        })}
+        <div id="rw-mine-rejected"></div>
         <div class="chips" id="rw-chips">${STATUSES.map(([k, l]) => `<button type="button" class="chip ${k === ui.status ? 'active' : ''}" data-s="${k}">${l}</button>`).join('')}</div>
         <form class="filters" id="rw-filters">
           <label class="field"><span>بازه</span><select name="weekMode">${WEEK_MODES.map(([k, l]) => `<option value="${k}" ${k === ui.weekMode ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -261,6 +323,7 @@
         html,
         mount(page) {
           AP.dates.mount(page);
+          AP.api('/admin/me/remote/rejected').then((r) => { const box = $('#rw-mine-rejected', page); if (!box || !r || !Array.isArray(r.items)) return; box.innerHTML = rejectedMineCard(r.items); const tg = $('#rw-rr-toggle', box); const body = $('#rw-rr-body', box); if (tg && body) tg.addEventListener('click', () => { const open = tg.getAttribute('aria-expanded') !== 'true'; tg.setAttribute('aria-expanded', String(open)); body.hidden = !open; const lb = $('#rw-rr-label', box); if (lb) lb.textContent = open ? 'بستن' : 'نمایش'; }); }).catch(() => {}); // غیرحیاتی: دورکاری‌های ردشده‌ی خودِ کاربر + دلیل ادمین
           $('#rw-chips', page).addEventListener('click', (e) => {
             const c = e.target.closest('[data-s]');
             if (c) { ui.status = c.dataset.s; ui.offset = 0; AP.refresh(); }

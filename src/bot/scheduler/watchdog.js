@@ -82,6 +82,19 @@ function listFiringKeys() {
   return [...keys];
 }
 
+// هشدارهای «فقط مالک»: قطع‌شدن polling بات (برای ادمین‌ها بی‌فایده و مزاحم است)
+const OWNER_ONLY_KEYS = new Set(['bot_polling']);
+let cachedOwnerRecipients = [];
+function ownerRecipients() {
+  try {
+    cachedOwnerRecipients = usersRepository
+      .listUsers({ onlyActive: true, includeOwner: true })
+      .filter((u) => u.role === 'owner' && u.telegram_user_id)
+      .map((u) => u.telegram_user_id);
+  } catch (_) { /* آخرین فهرست موفق */ }
+  return cachedOwnerRecipients;
+}
+
 function adminRecipients() {
   try {
     cachedRecipients = usersRepository
@@ -151,9 +164,9 @@ function titleForRecovered(key) {
   return key;
 }
 
-async function broadcast(bot, text) {
+async function broadcast(bot, text, { ownerOnly = false } = {}) {
   let delivered = 0;
-  for (const chatId of adminRecipients()) {
+  for (const chatId of (ownerOnly ? ownerRecipients() : adminRecipients())) {
     try {
       // eslint-disable-next-line no-await-in-loop
       await bot.sendMessage(chatId, text);
@@ -187,7 +200,7 @@ async function runWatchdog({ bot, now = Date.now(), collect = systemHealth.colle
     // اعلان پنل فقط در «شروع» هر دوره‌ی هشدار (یادآوری‌های دوره‌ای فقط تلگرام‌اند)؛ dedupe با first_seen_at همین دوره (S4-6b)
     if (!wasFiring) {
       const row = loadAlert(key);
-      notificationEvents.systemAlert({ key, title: info.title, detail: info.detail, firstSeenAt: (row && row.first_seen_at) || nowIso });
+      notificationEvents.systemAlert({ key, title: info.title, detail: info.detail, firstSeenAt: (row && row.first_seen_at) || nowIso, ownerOnly: OWNER_ONLY_KEYS.has(key) });
     }
 
     const lastSentMs = wasFiring && existing.last_sent_at ? Date.parse(existing.last_sent_at) : null;
@@ -196,7 +209,7 @@ async function runWatchdog({ bot, now = Date.now(), collect = systemHealth.colle
     if (!due || !bot) continue;
 
     const text = `🔴 هشدار سیستم حضور و غیاب\n${info.title}\n${info.detail}\nزمان: ${nowIso}`;
-    if ((await broadcast(bot, text)) > 0) {
+    if ((await broadcast(bot, text, { ownerOnly: OWNER_ONLY_KEYS.has(key) })) > 0) {
       saveSent(key, nowIso);
       alertsSent.push(key);
     }
@@ -209,7 +222,7 @@ async function runWatchdog({ bot, now = Date.now(), collect = systemHealth.colle
     recovered.push(key);
     if (bot) {
       // eslint-disable-next-line no-await-in-loop
-      await broadcast(bot, `✅ رفع شد: ${titleForRecovered(key)}\nزمان: ${nowIso}`);
+      await broadcast(bot, `✅ رفع شد: ${titleForRecovered(key)}\nزمان: ${nowIso}`, { ownerOnly: OWNER_ONLY_KEYS.has(key) });
     }
   }
 

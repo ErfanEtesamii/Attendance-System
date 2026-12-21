@@ -26,10 +26,12 @@ const { addDays, dayNumber } = require('../utils/shiftDay');
 const { getDb } = require('../db/connection');
 
 const { isAdmin } = require('../utils/roles');
+const { hasPermission } = require('../middleware/permissions');
 const TITLE_MAX = 120;
 const DESC_MAX = 500;
 const NOTE_MAX = 500;
-const MAX_AHEAD_DAYS = 60;
+const MAX_AHEAD_DAYS = 60; // پیش‌فرض؛ مقدار مؤثر = تنظیم urgentTaskMaxAheadDays (maxAheadDays)
+const maxAheadDays = (settings) => (settings && Number.isInteger(settings.urgentTaskMaxAheadDays) ? settings.urgentTaskMaxAheadDays : MAX_AHEAD_DAYS);
 const HHMM_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
 const ERROR_STATUS = { FORBIDDEN: 403, SELF_NOT_ALLOWED: 403, NOT_IN_SCOPE: 403, USER_NOT_FOUND: 404, TASK_NOT_FOUND: 404, MONTH_CLOSED: 409, HAS_ANSWERS: 409 };
@@ -38,14 +40,14 @@ const statusOf = (code) => ERROR_STATUS[code] || 400;
 const fail = (code, error, extra = {}) => ({ ok: false, code, error, status: statusOf(code), ...extra });
 const clean = (v, max) => sanitizeText(v == null ? '' : String(v), max + 1).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
 
-const isAssigner = (actor) => !!actor && (isAdmin(actor) || actor.role === 'manager');
+const isAssigner = (actor) => !!actor && (isAdmin(actor) || hasPermission(actor.role, 'tasks.assign_urgent'));
 
 /** آیا actor مجاز است برای target تسک فوری بگذارد/حذف کند؟ → null (مجاز) یا fail(...) */
 function scopeFailure(actor, target) {
   if (!isAssigner(actor)) return fail('FORBIDDEN', 'برای تعیین تسک فوری مجوز لازم را ندارید.');
   if (!target) return fail('USER_NOT_FOUND', 'کارمند یافت نشد.');
   if (target.id === actor.id) return fail('SELF_NOT_ALLOWED', 'برای خودتان نمی‌توانید تسک فوری تعیین کنید.');
-  if (actor.role === 'manager' && target.manager_id !== actor.id) return fail('NOT_IN_SCOPE', 'این کارمند در تیم شما نیست.');
+  if (actor.role === 'manager' && target.manager_id !== actor.id && !require('./supervisorDeputyService').actsFor(actor, target.manager_id)) return fail('NOT_IN_SCOPE', 'این کارمند در تیم شما نیست.');
   return null;
 }
 
@@ -86,7 +88,8 @@ function checkDate(target, date, { settings, now = new Date(), deadline = null }
   const today = todayInZone(settings.timezone, now);
   if (typeof date !== 'string' || dayNumber(date) === null) return fail('INVALID_DATE', 'تاریخ تسک فوری نامعتبر است (YYYY-MM-DD).');
   if (date < today) return fail('DATE_IN_PAST', 'تاریخ تسک فوری نمی‌تواند گذشته باشد.');
-  if (date > addDays(today, MAX_AHEAD_DAYS)) return fail('DATE_TOO_FAR', `تاریخ تسک فوری حداکثر ${MAX_AHEAD_DAYS} روز آینده می‌تواند باشد.`);
+  const ahead = maxAheadDays(settings);
+  if (date > addDays(today, ahead)) return fail('DATE_TOO_FAR', `تاریخ تسک فوری حداکثر ${ahead} روز آینده می‌تواند باشد.`);
   if (deadline && date === today && minutesSinceMidnight(now, settings.timezone) >= Number(deadline.slice(0, 2)) * 60 + Number(deadline.slice(3))) {
     return fail('DEADLINE_PASSED', 'ساعت مهلت امروز گذشته است.');
   }
@@ -217,4 +220,4 @@ function list({ userIds = null, userId = null, from = null, to = null, now = new
   });
 }
 
-module.exports = { assign, remove, list, statusOf, scopeFailure, createUrgent, checkDate, validateContent, presentTask, fail, clean, ERROR_STATUS, TITLE_MAX, DESC_MAX, NOTE_MAX, MAX_AHEAD_DAYS };
+module.exports = { assign, remove, list, statusOf, scopeFailure, createUrgent, checkDate, validateContent, presentTask, fail, clean, ERROR_STATUS, TITLE_MAX, DESC_MAX, NOTE_MAX, MAX_AHEAD_DAYS, maxAheadDays };

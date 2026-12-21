@@ -6,12 +6,18 @@ function findByTaskDate(taskId, logDate) {
 }
 
 // note (A1، فاز ۱۵): توضیحِ انجام؛ فقط برای done معنا دارد و پیش‌فرضش null است (پاسخ دوباره = جایگزینیِ کاملِ ردیف، note هم).
-function upsert({ taskId, userId, logDate, status, reasonCode = null, reasonText = null, rescheduleTo = null, encouragementText = null, answeredLate = false, note = null }) {
-  getDb().prepare(`INSERT INTO task_daily_logs (task_id, user_id, log_date, status, reason_code, reason_text, reschedule_to, encouragement_text, answered_late, note)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+function upsert({ taskId, userId, logDate, status, reasonCode = null, reasonText = null, rescheduleTo = null, encouragementText = null, answeredLate = false, note = null, startTime = null, endTime = null }) {
+  getDb().prepare(`INSERT INTO task_daily_logs (task_id, user_id, log_date, status, reason_code, reason_text, reschedule_to, encouragement_text, answered_late, note, start_time, end_time)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (task_id, log_date) DO UPDATE SET status = excluded.status, reason_code = excluded.reason_code, reason_text = excluded.reason_text,
-      reschedule_to = excluded.reschedule_to, encouragement_text = excluded.encouragement_text, answered_late = excluded.answered_late, note = excluded.note,
-      answered_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`).run(taskId, userId, logDate, status, reasonCode, reasonText, rescheduleTo, encouragementText, answeredLate ? 1 : 0, note);
+      reschedule_to = excluded.reschedule_to, encouragement_text = excluded.encouragement_text, answered_late = excluded.answered_late, note = excluded.note, start_time = excluded.start_time, end_time = excluded.end_time,
+      answered_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`).run(taskId, userId, logDate, status, reasonCode, reasonText, rescheduleTo, encouragementText, answeredLate ? 1 : 0, note, startTime, endTime);
+  return findByTaskDate(taskId, logDate);
+}
+
+// ساعت انجام (هر دو یا هیچ‌کدام؛ null ⇒ پاک‌کردن)
+function setTimes(taskId, logDate, startTime, endTime) {
+  getDb().prepare('UPDATE task_daily_logs SET start_time = ?, end_time = ? WHERE task_id = ? AND log_date = ?').run(startTime, endTime, taskId, logDate);
   return findByTaskDate(taskId, logDate);
 }
 
@@ -113,4 +119,4 @@ function listLastLogsBefore(userId, beforeDate) {
     AND l.log_date = (SELECT MAX(x.log_date) FROM task_daily_logs x WHERE x.task_id = l.task_id AND x.log_date < ?)`).all(userId, beforeDate, beforeDate);
 }
 
-module.exports = { listRangeWithTaskDetails, countCarriesByTask, setNote, listRangeDetailed, listRescheduledIntoRange, listLastLogsBefore, findByTaskDate, upsert, listByUserDate, listByUserRange, listUserIdsWithLogsOnDate, listByTask, listRescheduledTo, listRecentEncouragements, remove, listRangeWithTasks, listAnsweredSince };
+module.exports = { listRangeWithTaskDetails, countCarriesByTask, setNote, setTimes, listRangeDetailed, listRescheduledIntoRange, listLastLogsBefore, findByTaskDate, upsert, listByUserDate, listByUserRange, listUserIdsWithLogsOnDate, listByTask, listRescheduledTo, listRecentEncouragements, remove, listRangeWithTasks, listAnsweredSince };

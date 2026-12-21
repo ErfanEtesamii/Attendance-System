@@ -13,17 +13,21 @@ const breakRepository = require('../../../repositories/breakRepository');
 const disputeRepository = require('../../../repositories/disputeRepository');
 const auditRepository = require('../../../repositories/auditRepository');
 const { notifyUser } = require('../../../bot/notifier');
-const { sendTable, exportAuditFields } = require('../../../utils/xlsx'); // S5-1a: پیش‌فرض CSV؛ ?format=xlsx ⇒ xlsx (بدون exceljs ⇒ CSV + اعلام fallback)
-const { isoDateToJalaliString } = require('../../../utils/jalali');
+const { buildRangeCardSheets } = require('../../../services/employeeCardService');
+const { sendSheets, exportAuditFields } = require('../../../utils/xlsx'); // S5-1a: پیش‌فرض CSV؛ ?format=xlsx ⇒ xlsx (بدون exceljs ⇒ CSV + اعلام fallback)
+const { isoDateToJalaliString, jalaliRangeLabel } = require('../../../utils/jalali');
 const { DATE_RE, STATUSES, scopedUserIds, visibleUsers, canAccessUser, parseRange, isoOrNull, enrichRecord, requireReason, audit, auditChange } = require('./common');
 const { attendanceRecordView, breakView } = require('../../../utils/auditViews');
+const quotaGuard = require('./recordEditQuota'); // مرحله ۲: سقف ماهانه‌ی اصلاح رکورد سرپرست
+const recordEditQuotaService = require('../../../services/recordEditQuotaService');
 const monthLock = require('./monthLock'); // S5-3c: قفل ماه بسته
 const remoteRepo = require('../../../repositories/remoteWorkRepository');
+const { reviewScopeFailure } = require('../../../services/remoteWorkAdminService');
 
 const { isAdmin, isOwner } = require('../../../utils/roles');
 // ---------- اصلاح دستی رکورد تردد (فقط ادمین کل) ----------
 
-router.patch('/admin/attendance-records/:id', requirePermission('records.edit'), (req, res) => {
+router.patch('/admin/attendance-records/:id', requirePermission('records.edit'), quotaGuard.forRecord, (req, res) => {
   const id = parseInt(req.params.id, 10);
   const record = attendanceRepository.findById(id);
   if (!record) return res.status(404).json({ error: 'رکورد یافت نشد.' });
@@ -76,6 +80,11 @@ router.patch('/admin/attendance-records/:id', requirePermission('records.edit'),
   }
 
   res.json(updated);
+});
+
+// سهمیه‌ی باقی‌مانده‌ی اصلاح رکورد در ماه شمسی جاری (برای نوار مودال رکورد). ادمین/مالک: exempt=true.
+router.get('/admin/me/record-edit-quota', requirePermission('records.edit'), (req, res) => {
+  res.json({ ok: true, ...recordEditQuotaService.getUsage(req.adminUser) });
 });
 
 // ---------- جستجو و مرور همه‌ی رکوردهای تردد ----------
@@ -142,7 +151,7 @@ router.get('/admin/attendance', requirePermission('attendance.read'), (req, res)
         id: null, remoteOnly: true, user_id: Number(uid), record_date: date,
         check_in_time: null, check_out_time: null, check_in_ip: null, status: null, via_remote: 0,
         user: u ? { id: u.id, fullName: u.full_name, department: u.department || '', personnelCode: u.personnel_code || '' } : null,
-        breaks: [], segments: [], segmentCount: 0, breakMinutes: 0, summary: { effectiveMinutes: null, lateMinutes: 0 },
+        breaks: [], segments: [], segmentCount: 0, breakMinutes: 0, idleMinutes: 0, summary: { effectiveMinutes: null, lateMinutes: 0 },
         remoteSessions: sessions,
       });
     }
@@ -165,21 +174,27 @@ router.get('/admin/attendance/export', requirePermission('attendance.read'), (re
       r.check_out_ip || '', e.breakMinutes, e.summary.effectiveMinutes ?? '', e.summary.lateMinutes,
       e.summary.earlyLeaveMinutes, e.summary.overtimeMinutes, r.status,
       ...(() => { const s = e.summary.effectiveMinutes === null ? null : dayService.breakSplit(r); return [s ? s.paid : '', s ? s.unpaid : '']; })(), // C1
-      EXPORT_WEEKDAYS[(new Date(`${r.record_date}T00:00:00Z`).getUTCDay() + 1) % 7], EXPORT_STATUS[r.status] || r.status || '', e.user?.role || '', r.created_at || '', r.updated_at || '',
+      EXPORT_WEEKDAYS[(new Date(`${r.record_date}T00:00:00Z`).getUTCDay() + 1) % 7], EXPORT_STATUS[r.status] || r.status || '', e.user?.role || '', r.created_at || '', r.updated_at || '', e.idleMinutes,
     ];
   });
-  // S5-1c: audit درست قبل از ارسال بدنه و با قالب واقعاً تحویل‌شده (csv/xlsx/fallback/streamed)
-  return sendTable(
-    req,
-    res,
-    `attendance-records_${from}_${to}.csv`,
-    ['نام', 'کد پرسنلی', 'دپارتمان', 'تاریخ', 'تاریخ شمسی', 'ورود', 'IP ورود', 'خروج', 'IP خروج',
+  // CSV: همان جدول تخت قبلی (بدون تغییر). xlsx: کارتکس — برای هر کارمند یک شیت (مشخصات بالا + همه‌ی روزهای بازه + جمع کل)
+  // کارمندان شیت: همان‌هایی که فیلتر اسکوپ/دپارتمان/کارمند انتخاب کرده (حتی بدون رکورد در بازه ⇒ همه‌ی روزها «غیبت»).
+  const csv = {
+    headers: ['نام', 'کد پرسنلی', 'دپارتمان', 'تاریخ', 'تاریخ شمسی', 'ورود', 'IP ورود', 'خروج', 'IP خروج',
       'دقیقه استراحت', 'دقیقه مفید', 'دقیقه تأخیر', 'دقیقه خروج زودهنگام', 'دقیقه اضافه‌کاری', 'وضعیت',
       'استراحت با حقوق (دقیقه)', 'استراحت بدون حقوق (دقیقه)',
-      'روز هفته', 'وضعیت (فارسی)', 'نقش', 'زمان ایجاد رکورد', 'آخرین ویرایش'],
+      'روز هفته', 'وضعیت (فارسی)', 'نقش', 'زمان ایجاد رکورد', 'آخرین ویرایش', 'تایم پرت (دقیقه)'],
     rows,
-    { onExport: (info) => audit(req, 'attendance_exported', { from, to, count: rows.length, ...exportAuditFields(info) }) }
-  );
+  };
+  const sheets = () => buildRangeCardSheets({ users: [...userMap.values()], from, to });
+  // S5-1c: audit درست قبل از ارسال بدنه و با قالب واقعاً تحویل‌شده (csv/xlsx/fallback/streamed)
+  // نام فایل: «نام کارمند - ماه/بازه» (مثلاً «افرا آقاداود - آبان 1405»)؛ برای چند کارمند «رکوردهای تردد - بازه»
+  const exportPeople = [...userMap.values()];
+  const exportWho = exportPeople.length === 1 ? (exportPeople[0].full_name || 'کارمند') : 'رکوردهای تردد';
+  return sendSheets(req, res, `${exportWho} - ${jalaliRangeLabel(from, to)}.csv`, sheets, {
+    csv,
+    onExport: (info) => audit(req, 'attendance_exported', { from, to, count: rows.length, ...exportAuditFields(info) }),
+  });
 });
 
 // ---------- جزئیات یک رکورد (استراحت‌ها، IPها، تاریخچه‌ی تغییرات) ----------
@@ -200,10 +215,21 @@ router.get('/admin/attendance-records/:id', requirePermission('attendance.read')
     .listByUser(record.user_id)
     .filter((d) => d.attendance_record_id === record.id);
   const segments = attendanceRepository.listSegments(record.id);
-  res.json({ ...enrichRecord(record), history, disputes, segments, segmentCount: segments.length });
+  // دورکاری همان روز (همه‌ی وضعیت‌ها) برای اصلاح ساعت در مودال رکورد؛ بدون IP. canReview = مجوز و اسکوپ تأیید/اصلاح (سرور دوباره بررسی می‌کند)
+  const target = usersRepository.findById(record.user_id) || null;
+  const canReview = !reviewScopeFailure(req.adminUser, target);
+  const onsiteOverlap = record.via_remote === 0 && Boolean(record.check_in_time);
+  const remoteSessions = remoteRepo.listForUserDate(record.user_id, record.record_date)
+    .filter((x) => x.work_date === record.record_date)
+    .map((x) => ({
+      id: x.id, status: x.status, autoClosed: x.auto_closed === 1, open: !x.end_at,
+      startAt: x.start_at, endAt: x.end_at, approvedStartAt: x.approved_start_at, approvedEndAt: x.approved_end_at,
+      reviewNote: x.review_note || null, overlapsOnsite: onsiteOverlap, canReview,
+    }));
+  res.json({ ...enrichRecord(record), history, disputes, segments, segmentCount: segments.length, remoteSessions });
 });
 
-router.delete('/admin/attendance-records/:id/segments/:seq', requirePermission('records.edit'), (req, res) => {
+router.delete('/admin/attendance-records/:id/segments/:seq', requirePermission('records.edit'), quotaGuard.forRecord, (req, res) => {
   const reason = requireReason(req, res);
   if (reason === null) return undefined;
   const record = attendanceRepository.findById(parseInt(req.params.id, 10));
@@ -224,7 +250,74 @@ router.delete('/admin/attendance-records/:id/segments/:seq', requirePermission('
   return res.json({ ok: true, segments: attendanceRepository.listSegments(record.id) });
 });
 
-router.post('/admin/attendance-records', requirePermission('records.edit'), (req, res) => {
+// ---------- اصلاح دستی نوبت‌ها: افزودن نوبت دوم/بعدی و ویرایش ساعت‌های هر نوبت ----------
+
+function segmentErrorStatus(code) { return code === 'NOT_FOUND' ? 404 : 409; }
+
+function notifySegmentChange(req, record, reason, what) {
+  const employee = usersRepository.findById(record.user_id);
+  if (employee?.telegram_user_id) {
+    notifyUser(employee.telegram_user_id, `${what} در رکورد تردد شما (${record.record_date}) توسط ${isAdmin(req.adminUser) ? 'ادمین' : 'سرپرست'} ثبت/اصلاح شد.${reason ? `\nدلیل: ${reason}` : ''}`);
+  }
+}
+
+router.post('/admin/attendance-records/:id/segments', requirePermission('records.edit'), quotaGuard.forRecord, (req, res) => {
+  const reason = requireReason(req, res);
+  if (reason === null) return undefined;
+  const record = attendanceRepository.findById(parseInt(req.params.id, 10));
+  if (!record) return res.status(404).json({ error: 'رکورد یافت نشد.' });
+  if (!canAccessUser(req.adminUser, record.user_id)) return res.status(403).json({ error: 'به این کارمند دسترسی ندارید.' });
+  const ci = isoOrNull((req.body || {}).checkInTime);
+  const co = isoOrNull((req.body || {}).checkOutTime);
+  if (!ci || ci === 'INVALID' || co === 'INVALID') return res.status(400).json({ error: 'ساعت ورود (و در صورت وجود خروج) باید معتبر باشد.' });
+  if (co && new Date(co) < new Date(ci)) return res.status(400).json({ error: 'ساعت خروج نمی‌تواند قبل از ورود باشد.' });
+  const lock = monthLock.guard(req, res, { from: record.record_date, reason });
+  if (lock === false) return undefined;
+  const result = attendanceRepository.addManualSegment(record.id, { checkInTime: ci, checkOutTime: co || null });
+  if (result.error) return res.status(segmentErrorStatus(result.error)).json({ code: result.error, error: result.message });
+  const seg = result.segment;
+  monthLock.adjust(req, lock, { action: 'attendance_segment_manually_created', entityType: 'attendance_segment', entityId: seg.id, userId: record.user_id, date: record.record_date });
+  auditChange(req, {
+    action: 'attendance_segment_manually_created', entityType: 'attendance_segment', entityId: seg.id,
+    before: null, after: { seq: seg.seq, check_in_time: seg.check_in_time, check_out_time: seg.check_out_time }, reason,
+    meta: { recordId: record.id, segmentId: seg.id, segmentSeq: seg.seq, targetUserId: record.user_id },
+  });
+  notifySegmentChange(req, record, reason, `نوبت ${seg.seq}`);
+  return res.status(201).json({ ok: true, segment: seg, segments: attendanceRepository.listSegments(record.id), record: enrichRecord(attendanceRepository.findById(record.id)) });
+});
+
+router.patch('/admin/attendance-records/:id/segments/:seq', requirePermission('records.edit'), quotaGuard.forRecord, (req, res) => {
+  const reason = requireReason(req, res);
+  if (reason === null) return undefined;
+  const record = attendanceRepository.findById(parseInt(req.params.id, 10));
+  const seq = parseInt(req.params.seq, 10);
+  if (!record) return res.status(404).json({ error: 'رکورد یافت نشد.' });
+  if (!canAccessUser(req.adminUser, record.user_id)) return res.status(403).json({ error: 'به این کارمند دسترسی ندارید.' });
+  if (!Number.isInteger(seq) || seq < 1) return res.status(400).json({ error: 'شماره نوبت نامعتبر است.' });
+  const ci = isoOrNull((req.body || {}).checkInTime);
+  const co = isoOrNull((req.body || {}).checkOutTime);
+  if (ci === 'INVALID' || co === 'INVALID') return res.status(400).json({ error: 'ساعت نامعتبر است.' });
+  if (ci === null) return res.status(400).json({ error: 'ساعت ورود نوبت نمی‌تواند خالی باشد.' });
+  if (ci === undefined && co === undefined) return res.status(400).json({ error: 'ساعتی برای اصلاح ارسال نشده است.' });
+  const before = attendanceRepository.listSegments(record.id).find((s) => s.seq === seq);
+  if (!before) return res.status(404).json({ error: 'نوبت یافت نشد.' });
+  const lock = monthLock.guard(req, res, { from: record.record_date, reason });
+  if (lock === false) return undefined;
+  const result = attendanceRepository.updateSegmentManual(record.id, seq, { checkInTime: ci, checkOutTime: co });
+  if (result.error) return res.status(segmentErrorStatus(result.error)).json({ code: result.error, error: result.message });
+  const seg = result.segment;
+  monthLock.adjust(req, lock, { action: 'attendance_segment_manually_edited', entityType: 'attendance_segment', entityId: seg.id ?? null, userId: record.user_id, date: record.record_date, details: { seq } });
+  auditChange(req, {
+    action: 'attendance_segment_manually_edited', entityType: 'attendance_segment', entityId: seg.id ?? record.id,
+    before: { seq, check_in_time: before.check_in_time, check_out_time: before.check_out_time },
+    after: { seq, check_in_time: seg.check_in_time, check_out_time: seg.check_out_time }, reason,
+    meta: { recordId: record.id, segmentId: seg.id ?? null, segmentSeq: seq, targetUserId: record.user_id },
+  });
+  notifySegmentChange(req, record, reason, `نوبت ${seq}`);
+  return res.json({ ok: true, segment: seg, segments: attendanceRepository.listSegments(record.id), record: enrichRecord(attendanceRepository.findById(record.id)) });
+});
+
+router.post('/admin/attendance-records', requirePermission('records.edit'), quotaGuard.forNewRecord, (req, res) => {
   const reason = requireReason(req, res);
   if (reason === null) return undefined;
   const { userId, date, checkInTime, checkOutTime, status } = req.body || {};
@@ -263,7 +356,7 @@ router.post('/admin/attendance-records', requirePermission('records.edit'), (req
   res.status(201).json(enrichRecord(created));
 });
 
-router.delete('/admin/attendance-records/:id', requirePermission('records.edit'), (req, res) => {
+router.delete('/admin/attendance-records/:id', requirePermission('records.edit'), quotaGuard.forRecord, (req, res) => {
   const reason = requireReason(req, res);
   if (reason === null) return undefined;
   const record = attendanceRepository.findById(parseInt(req.params.id, 10));
@@ -287,7 +380,7 @@ router.delete('/admin/attendance-records/:id', requirePermission('records.edit')
 
 // ---------- استراحت‌ها ----------
 
-router.post('/admin/attendance-records/:id/breaks', requirePermission('records.edit'), (req, res) => {
+router.post('/admin/attendance-records/:id/breaks', requirePermission('records.edit'), quotaGuard.forRecord, (req, res) => {
   const reason = requireReason(req, res);
   if (reason === null) return undefined;
   const record = attendanceRepository.findById(parseInt(req.params.id, 10));
@@ -319,7 +412,7 @@ router.post('/admin/attendance-records/:id/breaks', requirePermission('records.e
   res.status(201).json(created);
 });
 
-router.patch('/admin/break-records/:id', requirePermission('records.edit'), (req, res) => {
+router.patch('/admin/break-records/:id', requirePermission('records.edit'), quotaGuard.forBreak, (req, res) => {
   const reason = requireReason(req, res);
   if (reason === null) return undefined;
   const br = breakRepository.findById(parseInt(req.params.id, 10));
@@ -356,7 +449,7 @@ router.patch('/admin/break-records/:id', requirePermission('records.edit'), (req
   res.json(updated);
 });
 
-router.delete('/admin/break-records/:id', requirePermission('records.edit'), (req, res) => {
+router.delete('/admin/break-records/:id', requirePermission('records.edit'), quotaGuard.forBreak, (req, res) => {
   const reason = requireReason(req, res);
   if (reason === null) return undefined;
   const br = breakRepository.findById(parseInt(req.params.id, 10));

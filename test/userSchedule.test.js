@@ -170,13 +170,13 @@ describe('برنامه‌ی روزبه‌روز کارمند (B2)', () => {
   test('گزارش ماهانه (دسته‌ای) override را می‌بیند: آف روی روز کاری، کار روی جمعه', () => {
     const { computeMonthlyReport } = require('../src/services/monthlyReportService');
     const u = makeUser({ managerId: mgr.id });
-    svc.setDay(admin, u.id, '2026-12-01', { kind: 'off' }); // سه‌شنبه: روز کاریِ سراسری ⇒ آف
-    svc.setDay(admin, u.id, '2026-12-04', { kind: 'work', startTime: '09:00', endTime: '12:00' }); // جمعه: آخر هفته ⇒ کار
-    const rep = computeMonthlyReport({ users: [usersRepoRow(u)], year: 1405, month: 9, now: '2026-12-31T12:00:00Z', includeDays: true, includeBalances: false });
+    svc.setDay(admin, u.id, '2027-01-05', { kind: 'off' }); // سه‌شنبه (تاریخ در آینده‌ی ثبت کاربر تا تست با گذر زمان نشکند): روز کاریِ سراسری ⇒ آف
+    svc.setDay(admin, u.id, '2027-01-08', { kind: 'work', startTime: '09:00', endTime: '12:00' }); // جمعه: آخر هفته ⇒ کار
+    const rep = computeMonthlyReport({ users: [usersRepoRow(u)], year: 1405, month: 10, now: '2027-01-31T12:00:00Z', includeDays: true, includeBalances: false });
     const days = Object.fromEntries(rep.users[0].days.map((d) => [d.date, d]));
-    assert.deepEqual([days['2026-12-01'].expected, days['2026-12-01'].status], [0, 'weekend']);
-    assert.deepEqual([days['2026-12-04'].expected, days['2026-12-04'].status], [180, 'absent']);
-    assert.equal(days['2026-12-02'].expected, 510, 'روز بدون override مثل قبل');
+    assert.deepEqual([days['2027-01-05'].expected, days['2027-01-05'].status], [0, 'weekend']);
+    assert.deepEqual([days['2027-01-08'].expected, days['2027-01-08'].status], [180, 'absent']);
+    assert.equal(days['2027-01-06'].expected, 510, 'روز بدون override مثل قبل');
   });
 
   test('migration ۰۲۹ idempotent و CHECK: work بدون ساعت / off با ساعت رد می‌شود', () => {

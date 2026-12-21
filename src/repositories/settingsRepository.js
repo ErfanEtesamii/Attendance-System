@@ -5,6 +5,8 @@
 
 const { getDb } = require('../db/connection');
 const registry = require('../utils/settingsRegistry');
+const settingsHistory = require('../utils/settingsHistory');
+const settingsHistoryRepository = require('./settingsHistoryRepository');
 
 // S3-1a: کلیدها، نوع، پیش‌فرض و اعتبارسنجی همه از src/utils/settingsRegistry.js می‌آیند (تنها منبع حقیقت).
 // این فایل فقط SQL خواندن/نوشتن را نگه می‌دارد. رفتار قبلی حفظ شده: مقدار نامعتبر هنگام ذخیره نادیده گرفته می‌شود
@@ -12,6 +14,14 @@ const registry = require('../utils/settingsRegistry');
 
 const UPSERT_SQL = `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`;
+
+// فاز B: مجوزهای سرپرست از تنظیم supervisorEnabledCapabilities محاسبه و کوتاه‌مدت کش می‌شوند (middleware/permissions.js).
+// هر نوشتنِ این کلید (setValue/resetValue/update) کش را همان لحظه باطل می‌کند. require تنبل: چرخه‌ی وابستگی نسازد.
+const CAPABILITIES_KEY = 'supervisorEnabledCapabilities';
+function invalidatePermissionsCache(camelKey) {
+  if (camelKey !== CAPABILITIES_KEY) return;
+  try { require('../middleware/permissions').invalidateManagerPermissionsCache(); } catch (_) { /* کش اختیاری است */ }
+}
 
 function dbKeyOf(camelKey) {
   return registry.getDef(camelKey).dbKey;
@@ -33,17 +43,32 @@ function getAll() {
   registry.keys().forEach((camelKey) => {
     result[camelKey] = registry.deserialize(camelKey, stored[dbKeyOf(camelKey)]);
   });
+  // تاریخچه‌ی تنظیمات محاسباتی (غیرقابل‌شمارش تا در JSON/spread/API نشت نکند؛ فقط settingsHistory.settingsAt آن را می‌خواند)
+  Object.defineProperty(result, '__history', { value: settingsHistoryRepository.mapAll(), enumerable: false });
   return result;
 }
 
-function update(fields) {
+// تغییر یک کلید محاسباتی از تاریخ effectiveFrom به بعد اعمال می‌شود (مسیرهای API پیش‌فرض را «امروز» می‌گذارند) و روزهای قبل با مقدار قبلی می‌مانند.
+// از update/setValue فراخوانی می‌شود، قبل از نوشتن مقدار جدید. بدون تغییرِ مقدار ⇒ کاری نمی‌کند.
+function trackChange(camelKey, newValue, effectiveFrom) {
+  if (!effectiveFrom || !settingsHistory.isTracked(camelKey)) return; // بدون تاریخ صریح ⇒ رفتار قبلی (اثر روی همه‌ی روزها)
+  const raw = readRaw(camelKey);
+  const oldSer = registry.serialize(camelKey, registry.deserialize(camelKey, raw));
+  const newSer = registry.serialize(camelKey, newValue);
+  if (oldSer === newSer) return;
+  settingsHistoryRepository.recordChange(camelKey, effectiveFrom, oldSer, newSer);
+}
+
+function update(fields, opts = {}) {
   const db = getDb();
   const upsert = db.prepare(UPSERT_SQL);
   Object.keys(fields).forEach((camelKey) => {
     if (!registry.getDef(camelKey)) return; // کلید ناشناخته نادیده گرفته می‌شود
     const result = registry.validate(camelKey, fields[camelKey]);
     if (!result.ok) return; // نامعتبر/خالی نادیده گرفته می‌شود
+    trackChange(camelKey, result.value, opts.effectiveFrom);
     upsert.run(dbKeyOf(camelKey), registry.serialize(camelKey, result.value));
+    invalidatePermissionsCache(camelKey);
   });
   return getAll();
 }
@@ -69,13 +94,23 @@ function buildItem(def, stored) {
   if (def.min !== undefined) item.min = def.min;
   if (def.max !== undefined) item.max = def.max;
   if (def.values !== undefined) item.values = def.values;
+  if (def.related) item.related = def.related;
+  if (def.section) item.section = def.section;
+  if (def.dependsOn) item.dependsOn = def.dependsOn;
+  if (def.advanced) item.advanced = true;
   return item;
 }
 
 function getItems() {
   const rows = getDb().prepare('SELECT key, value, updated_at FROM settings').all();
   const byDbKey = new Map(rows.map((r) => [r.key, r]));
-  return registry.REGISTRY.map((def) => buildItem(def, byDbKey.get(def.dbKey)));
+  const items = registry.REGISTRY.map((def) => buildItem(def, byDbKey.get(def.dbKey)));
+  // زیربخش‌های هر گروه کنار هم بیایند (فقط ترتیب نمایش؛ ترتیب تعریف در هر زیربخش حفظ می‌شود)
+  const rank = (it) => { const o = (registry.SECTION_ORDER || {})[it.group]; const i = o && it.section ? o.indexOf(it.section) : -1; return i < 0 ? 999 : i; };
+  const order = new Map(items.map((it, i) => [it.key, i]));
+  const groupAt = new Map();
+  items.forEach((it) => { if (!groupAt.has(it.group)) groupAt.set(it.group, groupAt.size); });
+  return items.sort((a, b) => groupAt.get(a.group) - groupAt.get(b.group) || rank(a) - rank(b) || order.get(a.key) - order.get(b.key));
 }
 
 function getItem(camelKey) {
@@ -86,17 +121,25 @@ function getItem(camelKey) {
 }
 
 // ذخیره‌ی یک مقدار «از قبل معتبر» (خروجی registry.validate). نامعتبر ⇒ خطا (مسیر API پیش‌تر ۴۰۰ می‌دهد)
-function setValue(camelKey, value) {
+function setValue(camelKey, value, opts = {}) {
   const result = registry.validate(camelKey, value);
   if (!result.ok) throw new Error(`مقدار نامعتبر برای ${camelKey}: ${result.error}`);
+  trackChange(camelKey, result.value, opts.effectiveFrom);
   getDb().prepare(UPSERT_SQL).run(dbKeyOf(camelKey), registry.serialize(camelKey, result.value));
+  invalidatePermissionsCache(camelKey);
   return getItem(camelKey);
 }
 
 // بازگشت به پیش‌فرض = حذف ردیف ذخیره‌شده (تا اگر پیش‌فرضِ .env عوض شد، همان دنبال شود). خروجی: آیا ردیفی حذف شد
 function resetValue(camelKey) {
   const info = getDb().prepare('DELETE FROM settings WHERE key = ?').run(dbKeyOf(camelKey));
+  invalidatePermissionsCache(camelKey);
   return info.changes > 0;
+}
+
+// قابلیت‌های روشنِ سرپرست‌ها (فاز B): آرایه‌ی مرتب؛ نبودن/خرابی مقدار ⇒ همه‌ی قابلیت‌ها (پیش‌فرض = رفتار فعلی)
+function getSupervisorEnabledCapabilities() {
+  return registry.deserialize(CAPABILITIES_KEY, readRaw(CAPABILITIES_KEY));
 }
 
 // منطقه‌ی زمانی مؤثر شرکت (S3-2a). نبودن/خرابی مقدار ⇒ پیش‌فرض (config.timezone یا Asia/Tehran)، هرگز پرتاب خطا
@@ -180,5 +223,5 @@ function bumpResetEpoch() {
 
 module.exports = {
   getResetEpoch, bumpResetEpoch,
-  getAll, update, getTimezone, getCronExpressions, getItems, getItem, setValue, resetValue, isBlockOnSharedDeviceEnabled, isAuditArchiveEnabled, getAuditRetentionMonths, getCleanupRetention, getGlobalSessionEpoch, bumpGlobalSessionEpoch,
+  getAll, update, getTimezone, getCronExpressions, getItems, getItem, setValue, resetValue, isBlockOnSharedDeviceEnabled, isAuditArchiveEnabled, getSupervisorEnabledCapabilities, getAuditRetentionMonths, getCleanupRetention, getGlobalSessionEpoch, bumpGlobalSessionEpoch,
 };

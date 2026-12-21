@@ -15,6 +15,9 @@
 <link rel="stylesheet" href="/css/reveal.css" />
 <link rel="stylesheet" href="/css/collapse.css" />
 <link rel="stylesheet" href="/css/polish.css" />
+<link rel="stylesheet" href="/css/checkout.css" />
+<link rel="stylesheet" href="/css/plannerlux.css" />
+<link rel="stylesheet" href="/css/remote.css" />
 <script src="/js/telegram-web-app.js"></script>
 <script src="/js/telegramIntegration.js"></script>
 <script src="/js/celebrate.js"></script>
@@ -168,23 +171,30 @@
       <section id="view-leave" class="view hidden">
         <h3 class="view-title">درخواست مرخصی / مأموریت</h3>
         <form id="leave-form" class="card form">
-          <label>نوع
+          <label>نوع درخواست
             <select name="leaveType">
               <option value="leave">مرخصی</option>
               <option value="mission">مأموریت</option>
             </select>
+            <div class="lv-chips" id="leave-type-chips" role="group" aria-label="نوع درخواست"></div>
           </label>
           <div class="form-msg" id="leave-balance"></div>
           <label id="leave-unit-row" hidden>واحد
             <select name="unit">
               <option value="day">روزانه</option>
-              <option value="half_day">نیم‌روز</option>
               <option value="hour">ساعتی</option>
             </select>
+            <div class="lv-seg" id="leave-unit-seg" role="group" aria-label="واحد درخواست">
+              <button type="button" data-unit="day">📅 روزانه</button>
+              <button type="button" data-unit="hour">⏱ ساعتی</button>
+            </div>
           </label>
           <label id="leave-start-row">از تاریخ
             <input type="date" name="startDate" required />
           </label>
+          <div class="lv-quick" id="leave-date-quick" role="group" aria-label="انتخاب سریع تاریخ">
+            <button type="button" data-add="0">امروز</button><button type="button" data-add="1">فردا</button><button type="button" data-add="2">پس‌فردا</button>
+          </div>
           <label id="leave-end-row">تا تاریخ
             <input type="date" name="endDate" required />
           </label>
@@ -193,6 +203,7 @@
               <option value="morning">صبح</option>
               <option value="afternoon">عصر</option>
             </select>
+            <div class="lv-chips" id="leave-part-chips" role="group" aria-label="بخش روز"></div>
           </label>
           <label id="leave-starttime-row" hidden>از ساعت
             <input type="time" name="startTime" />
@@ -200,6 +211,11 @@
           <label id="leave-endtime-row" hidden>تا ساعت
             <input type="time" name="endTime" />
           </label>
+          <div class="lv-quick" id="leave-hour-quick" role="group" aria-label="مدت سریع" hidden>
+            <span class="lv-quick-label">مدت سریع:</span>
+            <button type="button" data-h="1">۱ ساعت</button><button type="button" data-h="2">۲ ساعت</button><button type="button" data-h="3">۳ ساعت</button>
+          </div>
+          <div class="lv-hour-sum" id="leave-hour-sum" hidden></div>
           <label>توضیح
             <textarea name="reason" rows="2" placeholder="اختیاری"></textarea>
           </label>
@@ -323,12 +339,27 @@
       <!-- دورکاری (R4، فاز ۱۴): فقط وقتی سرور remoteAllowed بدهد و کاربر دیالوگ را «تأیید» کند باز می‌شود -->
       <section id="view-remote" class="view hidden" aria-labelledby="remote-title">
         <h3 class="view-title" id="remote-title" tabindex="-1">ثبت دورکاری</h3>
-        <div class="card status-card" id="remote-status-card">
+        <div class="card status-card remote-hero" id="remote-status-card">
           <div class="status-pill" id="remote-status-pill"><i class="dot"></i><span id="remote-status-label">در حال بارگذاری…</span></div>
-          <div class="timer" id="remote-timer">--:--:--</div>
-          <div class="today-summary" id="remote-summary"></div>
+          <div class="progress-ring remote-ring" id="remote-progress" aria-hidden="true">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="progress-ring-track" cx="60" cy="60" r="52" pathLength="100"></circle>
+              <circle class="progress-bar" id="remote-progress-bar" cx="60" cy="60" r="52" pathLength="100"></circle>
+            </svg>
+            <div class="progress-ring-content">
+              <div class="timer" id="remote-timer">--:--:--</div>
+              <div class="today-summary" id="remote-summary"></div>
+            </div>
+          </div>
+          <div class="remote-chips" id="remote-chips"></div>
         </div>
+        <label class="remote-note-box hidden" id="remote-note-box" for="remote-start-note"><span>امروز روی چه کاری یا کجا هستید؟ (اختیاری)</span>
+          <input type="text" id="remote-start-note" maxlength="200" autocomplete="off" placeholder="مثلاً: پیگیری سفارش‌ها از خانه" /></label>
         <div class="actions" id="remote-actions"></div>
+
+        <div class="remote-sec-head"><h3 class="view-title" id="remote-tasks-title">تسک‌های امروز</h3></div>
+        <div id="remote-tasks" class="plan-body remote-tasks" aria-labelledby="remote-tasks-title"></div>
+
         <h3 class="view-title" id="remote-list-title">ثبت‌های امروز</h3>
         <div id="remote-list" class="list" role="group" aria-labelledby="remote-list-title"></div>
       </section>

@@ -53,6 +53,7 @@
     const statusOpts = Object.entries(AP.STATUS_LABEL)
       .map(([k, v]) => `<option value="${k}" ${r.status === k ? 'selected' : ''}>${v}</option>`).join('');
 
+    const SAVE_NOTE = (what) => `<p class="rec-save-note">${icon('info')}<span>${what} فقط با زدن دکمه‌ی <b>ذخیره</b> در همین باکس ثبت می‌شود.</span></p>`;
     const breakRow = (b) => {
       const isLunch = b.break_type === 'lunch';
       const typeLabel = isLunch ? 'ناهار' : 'نماز / استراحت کوتاه';
@@ -64,14 +65,74 @@
           <label class="rec-f"><span>شروع</span>${admin ? `<input type="datetime-local" data-f="start" aria-label="شروع استراحت" value="${fmt.toLocalInput(b.start_time)}" />` : `<b class="num">${fmt.clock(b.start_time)}</b>`}</label>
           <label class="rec-f"><span>پایان</span>${admin ? `<input type="datetime-local" data-f="end" aria-label="پایان استراحت" value="${fmt.toLocalInput(b.end_time)}" />` : (b.end_time ? `<b class="num">${fmt.clock(b.end_time)}</b>` : AP.badge('on_break', 'در جریان'))}</label>
         </div>
-        ${admin ? `<div class="row-actions rec-break-actions"><button type="button" class="btn ghost small" data-save-break>${icon('check')} ذخیره</button><button type="button" class="btn danger small" data-del-break aria-label="حذف استراحت">${icon('trash')}</button></div>` : ''}
+        ${admin ? `<div class="row-actions rec-break-actions"><button type="button" class="btn ghost small" data-save-break>${icon('check')} ذخیره</button><button type="button" class="btn danger small" data-del-break aria-label="حذف استراحت">${icon('trash')}</button></div>
+        ${SAVE_NOTE('تغییر این استراحت')}` : ''}
       </div>`;
     };
 
-    const segmentRow = (s) => `<tr data-segment="${s.seq}">
-      <td>نوبت ${fmt.num(s.seq)}</td><td>${fmt.clock(s.check_in_time)}</td><td>${s.check_out_time ? fmt.clock(s.check_out_time) : AP.badge('present', 'باز')}</td>
-      <td class="ltr">${esc(s.check_in_ip || '—')} / ${esc(s.check_out_ip || '—')}</td>
-      ${admin ? `<td>${s.seq > 1 ? `<button type="button" class="btn danger small" data-del-segment>${icon('trash')} حذف نوبت</button>` : ''}</td>` : ''}</tr>`;
+    const segMinutes = (s) => {
+      if (!s.check_in_time || !s.check_out_time) return null;
+      const d = (Date.parse(s.check_out_time) - Date.parse(s.check_in_time)) / 60000;
+      return Number.isFinite(d) && d >= 0 ? Math.round(d) : null;
+    };
+    const segmentRow = (s) => {
+      const open = !s.check_out_time;
+      const dur = segMinutes(s);
+      return `
+      <div class="rec-seg ${open ? 'is-open' : 'is-closed'}" data-segment="${s.seq}">
+        <div class="rec-seg-head">
+          <span class="rec-seg-num">${fmt.num(s.seq)}</span>
+          <b class="rec-seg-title">نوبت ${fmt.num(s.seq)}</b>
+          ${open ? AP.badge('present', 'باز') : (dur != null ? `<span class="rec-seg-dur">${icon('clock')}${fmt.min(dur)}</span>` : '')}
+          <span class="rec-seg-ip ltr" title="IP ورود / خروج">${esc(String(s.check_in_ip || '—').replace(/^::ffff:/i, ''))} / ${esc(String(s.check_out_ip || '—').replace(/^::ffff:/i, ''))}</span>
+        </div>
+        <div class="rec-seg-fields">
+          <label class="rec-f rec-f-in"><span>${icon('in')} ورود</span>${admin ? `<input type="datetime-local" data-f="seg-in" aria-label="ورود نوبت ${s.seq}" value="${fmt.toLocalInput(s.check_in_time)}" />` : `<b class="num">${fmt.clock(s.check_in_time)}</b>`}</label>
+          <label class="rec-f rec-f-out"><span>${icon('out')} خروج</span>${admin ? `<input type="datetime-local" data-f="seg-out" aria-label="خروج نوبت ${s.seq}" value="${fmt.toLocalInput(s.check_out_time)}" />` : (s.check_out_time ? `<b class="num">${fmt.clock(s.check_out_time)}</b>` : AP.badge('present', 'باز'))}</label>
+        </div>
+        ${admin ? `<div class="rec-seg-foot">
+          ${SAVE_NOTE('تغییر ساعت‌های این نوبت')}
+          <div class="row-actions"><button type="button" class="btn ghost small" data-save-segment>${icon('check')} ذخیره</button>${s.seq > 1 ? `<button type="button" class="btn danger small" data-del-segment aria-label="حذف نوبت">${icon('trash')} حذف نوبت</button>` : ''}</div>
+        </div>` : ''}
+      </div>`;
+    };
+
+    // افزودن نوبت دوم/بعدی: فقط وقتی رکورد ورود دارد و آخرین نوبت بسته است (خروج خورده)
+    const segList = r.segments || [];
+    const lastSeg = segList[segList.length - 1];
+    const canAddSegment = admin && Boolean(r.check_in_time) && Boolean(lastSeg && lastSeg.check_out_time);
+
+    // دورکاریِ همان روز: ساعت مؤثر (اصلاح‌شده یا اصلی) قابل ویرایش؛ نشستِ در انتظار با «تأیید/رد» (و تصمیم هم‌پوشانی با حضوری)، نشستِ تأییدشده با «ذخیره»
+    const remoteList = r.remoteSessions || [];
+    const REMOTE_ST_LABEL = { pending: ['pending', 'در انتظار'], approved: ['approved', 'تأییدشده'], rejected: ['rejected', 'ردشده'] };
+    const remoteRow = (x) => {
+      const st = REMOTE_ST_LABEL[x.status] || [x.status, x.status];
+      const effS = x.approvedStartAt || x.startAt;
+      const effE = x.approvedEndAt || x.endAt;
+      const editable = x.canReview && !x.open && x.status !== 'rejected';
+      const mins = !x.open && effE ? Math.round((Date.parse(effE) - Date.parse(effS)) / 60000) : null;
+      return `
+      <div class="rec-seg ${x.open ? 'is-open' : 'is-closed'}" data-remote="${x.id}" data-rstatus="${esc(x.status)}">
+        <div class="rec-seg-head">
+          <span class="rec-seg-num">${icon('clock')}</span>
+          <b class="rec-seg-title">دورکاری</b>
+          ${AP.badge(st[0], st[1])}${x.overlapsOnsite ? AP.badge('orange', 'هم‌پوشانی با حضور حضوری') : ''}${x.autoClosed ? AP.badge('gray', 'بسته‌شده‌ی خودکار') : ''}
+          ${mins != null && mins >= 0 ? `<span class="rec-seg-dur">${icon('clock')}${fmt.min(mins)}</span>` : ''}
+        </div>
+        <div class="rec-seg-fields">
+          <label class="rec-f rec-f-in"><span>${icon('in')} شروع</span>${editable ? `<input type="datetime-local" data-f="rem-in" aria-label="شروع دورکاری" value="${fmt.toLocalInput(effS)}" />` : `<b class="num">${fmt.clock(effS)}</b>`}</label>
+          <label class="rec-f rec-f-out"><span>${icon('out')} پایان</span>${editable ? `<input type="datetime-local" data-f="rem-out" aria-label="پایان دورکاری" value="${fmt.toLocalInput(effE)}" />` : (x.open ? AP.badge('present', 'در جریان') : `<b class="num">${fmt.clock(effE)}</b>`)}</label>
+          ${editable && x.status === 'pending' && x.overlapsOnsite ? `<label class="rec-f"><span>تصمیم هم‌پوشانی</span><select data-f="rem-decision" aria-label="تصمیم هم‌پوشانی"><option value="merge">ادغام با حضوری (جمع ساعت‌ها)</option><option value="keep_onsite">حضوری بماند (دورکاری رد شود)</option></select></label>` : ''}
+        </div>
+        ${x.reviewNote ? `<p class="muted small">${esc(x.reviewNote)}</p>` : ''}
+        ${editable ? `<div class="rec-seg-foot">
+          ${x.status === 'approved' ? SAVE_NOTE('تغییر ساعت‌های این دورکاری') : `<p class="rec-save-note">${icon('info')}<span>برای ثبت در رکورد، این دورکاری را <b>تأیید</b> کنید (ساعت‌ها در صورت تغییر اعمال می‌شود).</span></p>`}
+          <div class="row-actions">${x.status === 'approved'
+    ? `<button type="button" class="btn ghost small" data-save-remote>${icon('check')} ذخیره</button>`
+    : `<button type="button" class="btn ghost small" data-approve-remote>${icon('check')} تأیید</button><button type="button" class="btn danger small" data-reject-remote>${icon('x')} رد</button>`}</div>
+        </div>` : ''}
+      </div>`;
+    };
 
     const tile = (tone, ic, label, value, sub) => `
       <div class="rec-tile" data-tone="${tone}">
@@ -82,8 +143,18 @@
     const late = r.summary.lateMinutes;
     const eff = r.summary.effectiveMinutes;
 
+    // مرحله ۲: سهمیه‌ی ماهانه‌ی اصلاح (فقط سرپرست؛ ادمین/مالک exempt). خطا ⇒ بدون نوار (سرور همچنان سقف را اعمال می‌کند).
+    let quota = null;
+    if (admin) { try { quota = await AP.api('/admin/me/record-edit-quota'); } catch (_) { quota = null; } }
+    const quotaShown = !!quota && !quota.exempt && !quota.unlimited && quota.limit != null;
+    const quotaOut = quotaShown && quota.remaining === 0;
+    const quotaBar = quotaShown
+      ? `<div class="rec-quota${quotaOut ? ' is-out' : ''}" role="status" id="rec-quota">${icon('info')}<span>اصلاح باقی‌مانده این ماه: <b>${fmt.num(quota.remaining)}</b> از ${fmt.num(quota.limit)}${quotaOut ? ' — سقف اصلاح این ماه تمام شده است؛ برای اصلاح بیشتر با ادمین هماهنگ کنید.' : ''}</span></div>`
+      : '';
+
     const body = `
       <div class="record-modal" data-status="${esc(r.status)}">
+        ${quotaBar}
         <header class="rec-hero">
           ${AP.avatar(u.fullName, '', u.id)}
           <div class="rec-hero-text">
@@ -98,16 +169,24 @@
           ${tile('blue', 'out', 'خروج', `<span class="num">${fmt.clock(r.check_out_time)}</span>`)}
           ${tile('purple', 'clock', 'ساعت مفید', eff != null ? fmt.min(eff) : '—')}
           ${tile(late ? 'red' : 'gray', 'alert', 'تأخیر', late ? fmt.min(late) : '—')}
+          ${r.idleMinutes ? tile('orange', 'alert', 'تایم پرت (اعلام‌شده)', fmt.min(r.idleMinutes), 'از ساعت مفید کم شده') : ''}
         </div>
         <div class="rec-ips">
-          <span class="rec-ip"><em>IP ورود</em><b class="ltr">${esc(r.check_in_ip || '—')}</b></span>
-          <span class="rec-ip"><em>IP خروج</em><b class="ltr">${esc(r.check_out_ip || '—')}</b></span>
+          <span class="rec-ip"><em>IP ورود</em><b class="ltr">${esc(String(r.check_in_ip || '—').replace(/^::ffff:/i, ''))}</b></span>
+          <span class="rec-ip"><em>IP خروج</em><b class="ltr">${esc(String(r.check_out_ip || '—').replace(/^::ffff:/i, ''))}</b></span>
         </div>
 
         <section class="rec-section">
           <h4 class="rec-title"><span class="rec-title-icon">${icon('attendance')}</span>نوبت‌های حضور<span class="rec-count">${fmt.num((r.segments || []).length)}</span></h4>
-          <div class="rec-card"><div class="table-wrap"><table><thead><tr><th>نوبت</th><th>ورود</th><th>خروج</th><th>IP ورود / خروج</th>${admin ? '<th></th>' : ''}</tr></thead>
-            <tbody>${(r.segments || []).map(segmentRow).join('')}</tbody></table></div></div>
+          <div class="rec-segs">${(r.segments || []).map(segmentRow).join('')}</div>
+          ${canAddSegment ? `<form class="rec-card rec-add add-segment-form" id="add-segment">
+            <div class="rec-card-title">${icon('plus')} افزودن نوبت ${fmt.num(segList.length + 1)}</div>
+            <div class="rec-add-grid">
+              <label class="field"><span>ورود</span><input type="datetime-local" name="checkInTime" required /></label>
+              <label class="field"><span>خروج (اختیاری)</span><input type="datetime-local" name="checkOutTime" /></label>
+            </div>
+            <p class="rec-save-note">${icon('info')}<span>نوبت جدید فقط با زدن دکمه‌ی <b>افزودن نوبت</b> در همین باکس ثبت می‌شود.</span></p>
+            <button class="btn ghost small" type="submit">${icon('plus')} افزودن نوبت</button></form>` : ''}
         </section>
 
         <section class="rec-section">
@@ -120,8 +199,14 @@
               <label class="field"><span>شروع</span><input type="datetime-local" name="startTime" required /></label>
               <label class="field"><span>پایان</span><input type="datetime-local" name="endTime" /></label>
             </div>
+            <p class="rec-save-note">${icon('info')}<span>استراحت جدید فقط با زدن دکمه‌ی <b>افزودن استراحت</b> در همین باکس ثبت می‌شود.</span></p>
             <button class="btn ghost small add-break-submit" type="submit">${icon('plus')} افزودن استراحت</button></form>` : ''}
         </section>
+
+        ${remoteList.length ? `<section class="rec-section" id="rec-remote">
+          <h4 class="rec-title"><span class="rec-title-icon">${icon('clock')}</span>دورکاری این روز<span class="rec-count">${fmt.num(remoteList.length)}</span></h4>
+          <div class="rec-segs">${remoteList.map(remoteRow).join('')}</div>
+        </section>` : ''}
 
         ${admin ? `<section class="rec-section">
           <h4 class="rec-title"><span class="rec-title-icon">${icon('edit')}</span>اصلاح رکورد</h4>
@@ -133,6 +218,7 @@
               <label class="field full"><span>${AP.reasonOptional() ? 'دلیل اصلاح (اختیاری — در صورت نوشتن، به کارمند در تلگرام اطلاع داده می‌شود)' : 'دلیل اصلاح (اجباری — به کارمند در تلگرام اطلاع داده می‌شود)'}</span><textarea name="reason" rows="2" ${AP.reasonOptional() ? '' : 'required'}></textarea></label>
             </div>
             <div class="form-msg"></div>
+            <p class="rec-save-note">${icon('info')}<span>تغییرات این باکس فقط با زدن دکمه‌ی <b>ذخیره اصلاح</b> ثبت می‌شود.</span></p>
             <div class="modal-actions"><button class="btn primary" type="submit">${icon('check')} ذخیره اصلاح</button>
               <button class="btn danger" type="button" id="del-rec">${icon('trash')} حذف رکورد</button></div>
           </form>
@@ -150,6 +236,11 @@
         const reopen = () => { h.close(); AP.openRecord(id); AP.refresh(); };
         const link = $('[data-close-link]', b); if (link) link.addEventListener('click', () => h.close());
         if (!admin) return;
+        if (quotaOut) { // سقف تمام شده: عملیات اصلاح غیرفعال (سرور هم ۴۰۹ می‌دهد)
+          $$('#fix-form button, #del-rec, #add-segment button, #add-break button, [data-save-break], [data-del-break], [data-save-segment], [data-del-segment], [data-save-remote]', b).forEach((el) => {
+            el.disabled = true; el.setAttribute('aria-disabled', 'true'); el.title = 'سقف اصلاح رکورد در این ماه تمام شده است.';
+          });
+        }
         AP.dates.mount(b); // قبل از listenerها: datetime-localها ⇒ تاریخ شمسی + ساعت (S3-11a)
 
         $('#fix-form', b).addEventListener('submit', async (e) => {
@@ -181,7 +272,26 @@
           if (ok) reopen();
         });
 
-        $$('tr[data-segment]', b).forEach((tr) => {
+        const addSeg = $('#add-segment', b);
+        if (addSeg) addSeg.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const f = AP.formData(e.target);
+          const reason = await AP.askReason({ title: 'افزودن نوبت حضور', message: 'نوبت جدید به همین رکورد اضافه می‌شود و در ساعت مفید حساب می‌شود.', confirmText: 'افزودن' });
+          if (reason === null) return;
+          const ok = await AP.attempt(() => AP.api(`/admin/attendance-records/${id}/segments`, { method: 'POST', body: {
+            checkInTime: fmt.fromLocalInput(f.checkInTime), checkOutTime: fmt.fromLocalInput(f.checkOutTime), reason } }), 'نوبت اضافه شد.');
+          if (ok) reopen();
+        });
+
+        $$('.rec-seg[data-segment]', b).forEach((tr) => {
+          const saveBtn = $('[data-save-segment]', tr);
+          if (saveBtn) saveBtn.addEventListener('click', async () => {
+            const reason = await AP.askReason({ title: 'ویرایش نوبت', confirmText: 'ذخیره' });
+            if (reason === null) return;
+            const ok = await AP.attempt(() => AP.api(`/admin/attendance-records/${id}/segments/${tr.dataset.segment}`, { method: 'PATCH', body: {
+              checkInTime: fmt.fromLocalInput($('[data-f="seg-in"]', tr).value), checkOutTime: fmt.fromLocalInput($('[data-f="seg-out"]', tr).value), reason } }), 'نوبت اصلاح شد.');
+            if (ok) reopen();
+          });
           const button = $('[data-del-segment]', tr);
           if (!button) return;
           button.addEventListener('click', async () => {
@@ -189,6 +299,36 @@
             if (reason === null) return;
             const ok = await AP.attempt(() => AP.api(`/admin/attendance-records/${id}/segments/${tr.dataset.segment}`, { method: 'DELETE', body: { reason } }), 'نوبت ورود مجدد حذف شد.');
             if (ok) reopen();
+          });
+        });
+
+        // ---- دورکاری همان روز (اصلاح ساعت / تأیید / رد) ----
+        const remoteCall = async (fn, okMsg) => {
+          try { const res = await fn(); AP.toast(res && res.recordUnchanged ? `${okMsg} ساعت رکورد حضوری تغییر نکرد؛ در صورت نیاز از «اصلاح رکورد» دستی اصلاحش کنید.` : okMsg); reopen(); } catch (err) { AP.toast(err.message, true); }
+        };
+        $$('.rec-seg[data-remote]', b).forEach((tr) => {
+          const sid = tr.dataset.remote;
+          const times = () => ({ s: fmt.fromLocalInput(($('[data-f="rem-in"]', tr) || {}).value), e: fmt.fromLocalInput(($('[data-f="rem-out"]', tr) || {}).value) });
+          const save = $('[data-save-remote]', tr);
+          if (save) save.addEventListener('click', async () => {
+            const reason = await AP.askReason({ title: 'اصلاح ساعت دورکاری', message: 'رکورد و استراحت‌های دورکاری این روز دوباره محاسبه می‌شود.', confirmText: 'ذخیره' });
+            if (reason === null) return;
+            const t = times();
+            await remoteCall(() => AP.api(`/admin/remote-work/${sid}`, { method: 'PATCH', body: { start_at: t.s, end_at: t.e, review_note: reason } }), 'ساعت دورکاری اصلاح شد.');
+          });
+          const approveBtn = $('[data-approve-remote]', tr);
+          if (approveBtn) approveBtn.addEventListener('click', async () => {
+            const dec = $('[data-f="rem-decision"]', tr);
+            const reason = await AP.askReason({ title: 'تأیید دورکاری', message: dec ? 'این روز حضور حضوری هم دارد؛ تصمیم انتخاب‌شده اعمال می‌شود.' : undefined, confirmText: 'تأیید' });
+            if (reason === null) return;
+            const t = times();
+            await remoteCall(() => AP.api(`/admin/remote-work/${sid}/approve`, { method: 'POST', body: { approved_start_at: t.s, approved_end_at: t.e, review_note: reason, overlap_decision: dec ? dec.value : undefined } }), 'دورکاری تأیید شد.');
+          });
+          const rejectBtn = $('[data-reject-remote]', tr);
+          if (rejectBtn) rejectBtn.addEventListener('click', async () => {
+            const reason = await AP.askReason({ title: 'رد دورکاری', confirmText: 'رد', danger: true });
+            if (reason === null) return;
+            await remoteCall(() => AP.api(`/admin/remote-work/${sid}/reject`, { method: 'POST', body: { review_note: reason } }), 'دورکاری رد شد.');
           });
         });
 
@@ -280,15 +420,30 @@
       const depts = [...new Set(users.map((u) => u.department).filter(Boolean))];
       const qs = () => new URLSearchParams(Object.entries(attUi).filter(([, v]) => v)).toString();
       const data = await AP.api(`/admin/attendance?${qs()}`);
+      // شمارش وضعیت رکوردهای همین بازه/فیلتر: یک‌نگاه قبل از رفتن سراغ جدول (محاسبه از همان data.records)
+      const groupOf = (st) => (st === 'normal' ? 'normal' : st === 'late' ? 'late' : st === 'incomplete' ? 'incomplete' : 'other');
+      const cnt = { normal: 0, late: 0, incomplete: 0, other: 0 };
+      data.records.forEach((r) => { cnt[groupOf(r.status)] += 1; });
+      const glance = AP.glance({
+        hero: {
+          title: 'رکوردهای تردد', icon: 'attendance',
+          metaHtml: `${fmt.num(data.count)} رکورد · از ${esc(fmt.dateLong(data.from))} تا ${esc(fmt.dateLong(data.to))}`,
+          actionsHtml: `${AP.exportBar({ path: '/api/admin/attendance/export', params: attUi })}${AP.can('records.edit') ? `<button class="btn primary small" id="att-new">${icon('plus')} ثبت دستی</button>` : ''}`,
+        },
+        groups: [{
+          label: 'وضعیت رکوردها', tone: 'blue',
+          tiles: [
+            { tone: 'blue', icon: 'attendance', label: 'کل رکوردها', valueHtml: `<span class="prk-v">${fmt.num(data.count)}</span>` },
+            { tone: 'green', icon: 'check', label: 'عادی', valueHtml: `<span class="prk-v">${fmt.num(cnt.normal)}</span>`, zero: !cnt.normal },
+            { tone: 'orange', icon: 'clock', label: 'با تأخیر', valueHtml: `<span class="prk-v">${fmt.num(cnt.late)}</span>`, zero: !cnt.late },
+            { tone: 'red', icon: 'alert', label: 'ناقص', valueHtml: `<span class="prk-v">${fmt.num(cnt.incomplete)}</span>`, zero: !cnt.incomplete },
+            { tone: 'purple', icon: 'leave', label: 'مرخصی / تعطیل', valueHtml: `<span class="prk-v">${fmt.num(cnt.other)}</span>`, zero: !cnt.other },
+          ],
+        }],
+      });
 
       const html = `
-        <div class="view-header">
-          <div><h2>رکوردهای تردد</h2><div class="sub">${fmt.num(data.count)} رکورد · از ${esc(fmt.dateLong(data.from))} تا ${esc(fmt.dateLong(data.to))}</div></div>
-          <div class="header-actions">
-            ${AP.exportBar({ path: '/api/admin/attendance/export', params: attUi })}
-            ${AP.can('records.edit') ? `<button class="btn primary" id="att-new">${icon('plus')} ثبت دستی</button>` : ''}
-          </div>
-        </div>
+        ${glance}
         <form class="filters" id="att-filters">
           ${AP.rangeBar.html({ from: attUi.from, to: attUi.to, presets: ['today', 'week', '7', '30', 'month', 'lastMonth'] })}
           <label class="field"><span>کارمند</span><select name="userId"><option value="">همه</option>${userOptions(users, attUi.userId)}</select></label>
@@ -296,15 +451,16 @@
           <label class="field"><span>وضعیت</span><select name="status"><option value="">همه</option>${Object.entries(AP.STATUS_LABEL).map(([k, v]) => `<option value="${k}" ${k === attUi.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         </form>
         <div class="card flush"><div class="table-wrap"><table>
-          <thead><tr><th>کارمند</th><th>تاریخ</th><th>ورود</th><th>خروج</th><th>استراحت</th><th>ساعت مفید</th><th>تأخیر</th><th>IP ورود</th><th>وضعیت</th></tr></thead><tbody>
+          <thead><tr><th>کارمند</th><th>تاریخ</th><th>ورود</th><th>خروج</th><th>استراحت</th><th>تایم پرت</th><th>ساعت مفید</th><th>تأخیر</th><th>IP ورود</th><th>وضعیت</th></tr></thead><tbody>
           ${data.records.length ? data.records.map((r) => `<tr class="${r.id ? 'clickable' : ''}" ${r.id ? `data-rec="${r.id}"` : ''}>
             <td><div class="cell-user">${AP.avatar(r.user ? r.user.fullName : '?', 'sm', r.user ? r.user.id : undefined)}<span><b>${esc(r.user ? r.user.fullName : '—')}</b><small>${esc(r.user ? r.user.department || '' : '')}</small></span></div></td>
             <td>${esc(fmt.date(r.record_date))}</td><td class="num">${r.remoteOnly ? '—' : fmt.clock(r.check_in_time)}${remoteCell(r.remoteSessions)}</td><td class="num">${r.remoteOnly ? '—' : fmt.clock(r.check_out_time)}</td>
             <td class="num">${r.breakMinutes ? fmt.min(r.breakMinutes) : '—'}</td>
+            <td class="num${r.idleMinutes ? ' att-idle' : ''}">${r.idleMinutes ? fmt.min(r.idleMinutes) : '—'}</td>
             <td class="num${r.summary.effectiveMinutes != null ? ' att-eff' : ''}">${r.summary.effectiveMinutes != null ? fmt.min(r.summary.effectiveMinutes) : '—'}</td>
             <td class="num${r.summary.lateMinutes ? ' att-late' : ''}">${r.summary.lateMinutes ? fmt.min(r.summary.lateMinutes) : '—'}</td>
             <td><span class="ltr muted">${esc(String(r.check_in_ip || '—').replace(/^::ffff:/i, ''))}</span></td><td>${r.remoteOnly ? AP.badge('purple', 'فقط دورکاری') : AP.statusBadge(r.status)}${r.via_remote ? ` ${AP.badge('purple', 'دورکاری')}` : ''}</td></tr>`).join('')
-            : `<tr><td colspan="9">${emptyBox('رکوردی با این فیلتر پیدا نشد.')}</td></tr>`}
+            : `<tr><td colspan="10">${emptyBox('رکوردی با این فیلتر پیدا نشد.')}</td></tr>`}
           </tbody></table></div></div>`;
       return {
         html,
@@ -368,18 +524,34 @@
         <label class="field full"><span>کارمند</span><select name="userId" required>${userOptions(users, userId)}</select></label>
         <label class="field"><span>نوع</span><select name="leaveType"><option value="leave">مرخصی</option><option value="mission">مأموریت</option></select></label>
         <label class="field"><span>وضعیت</span><select name="status"><option value="approved">تأییدشده</option><option value="pending">در انتظار</option></select></label>
+        <label class="field"><span>مدت</span><select name="unit"><option value="day">چند روز / تمام‌روز</option><option value="hour">ساعتی (از ساعت … تا …)</option></select></label>
         <label class="field"><span>از تاریخ</span><input type="date" name="startDate" required value="${fmt.today()}" /></label>
-        <label class="field"><span>تا تاریخ</span><input type="date" name="endDate" required value="${fmt.today()}" /></label>
+        <label class="field" data-lv-row="day"><span>تا تاریخ</span><input type="date" name="endDate" required value="${fmt.today()}" /></label>
+        <label class="field" data-lv-row="hour" hidden><span>از ساعت</span><input type="time" name="startTime" /></label>
+        <label class="field" data-lv-row="hour" hidden><span>تا ساعت</span><input type="time" name="endTime" /></label>
         <label class="field full"><span>توضیح</span><textarea name="reason" rows="2"></textarea></label></div>
         <div class="form-msg"></div>
         <div class="modal-actions"><button class="btn primary" type="submit">ثبت</button></div></form>`,
       onMount(b, h) {
         AP.dates.mount(b); // از/تا تاریخ شمسی (S3-11b)
+        const unitSel = $('select[name="unit"]', b);
+        const syncUnit = () => {
+          $$('[data-lv-row]', b).forEach((row) => { row.hidden = row.dataset.lvRow !== unitSel.value; });
+          const end = $('[name="endDate"]', b); if (end) end.required = unitSel.value === 'day';
+        };
+        unitSel.addEventListener('change', syncUnit); syncUnit();
         $('form', b).addEventListener('submit', async (e) => {
           e.preventDefault();
           const f = AP.formData(e.target);
+          const body = { ...f, userId: Number(f.userId) };
+          if (f.unit === 'day') { delete body.unit; delete body.halfDayPart; delete body.startTime; delete body.endTime; }
+          else if (f.unit === 'half_day') { delete body.endDate; delete body.startTime; delete body.endTime; }
+          else {
+            delete body.endDate; delete body.halfDayPart;
+            if (!f.startTime || !f.endTime || f.endTime <= f.startTime) { const m = $('.form-msg', b); m.className = 'form-msg err'; m.textContent = 'ساعت شروع و پایان را درست وارد کنید (پایان بعد از شروع).'; return; }
+          }
           try {
-            await AP.api('/admin/leave-requests', { method: 'POST', body: { ...f, userId: Number(f.userId) } });
+            await AP.api('/admin/leave-requests', { method: 'POST', body });
             h.close(); AP.toast('ثبت شد.'); AP.refresh(); AP.refreshCounts();
           } catch (err) { const m = $('.form-msg', b); m.className = 'form-msg err'; m.textContent = err.message; }
         });
@@ -404,10 +576,13 @@
   async function renderLeaveSimple() {
     const items = await AP.api(`/admin/leave-requests?status=${leaveUi.status}`);
     const html = `
-      <div class="view-header">
-        <div><h2>مرخصی و مأموریت</h2><div class="sub">${fmt.num(items.length)} درخواست</div></div>
-        <div class="header-actions">${AP.can('leave.edit') ? `<button class="btn primary" id="lv-new">${icon('plus')} ثبت برای کارمند</button>` : ''}</div>
-      </div>
+      ${AP.glance({
+        hero: {
+          title: 'مرخصی و مأموریت', icon: 'leave',
+          metaHtml: `${fmt.num(items.length)} درخواست`,
+          actionsHtml: AP.can('leave.edit') ? `<button class="btn primary small" id="lv-new">${icon('plus')} ثبت برای کارمند</button>` : '',
+        },
+      })}
       <div class="chips" id="lv-chips">${[['pending', 'در انتظار'], ['approved', 'تأییدشده'], ['rejected', 'ردشده'], ['all', 'همه']]
         .map(([k, l]) => `<button class="chip ${k === leaveUi.status ? 'active' : ''}" data-s="${k}">${l}</button>`).join('')}</div>
       <div class="list">${items.length ? items.map((l) => `
@@ -417,6 +592,7 @@
             <div class="title"><a class="u-link-inherit" href="#/profile/${l.employee ? l.employee.id : ''}">${esc(l.employee ? l.employee.fullName : '—')}</a>
               ${AP.badge(l.leaveType === 'mission' ? 'mission' : 'leave', AP.LEAVE_TYPE[l.leaveType])} ${AP.badge(l.status, AP.LEAVE_STATUS[l.status])}</div>
             <div class="meta">${esc(fmt.dateLong(l.startDate))} تا ${esc(fmt.dateLong(l.endDate))} · ثبت: ${esc(fmt.dateTime(l.createdAt))}</div>
+            ${l.decidedBy ? `<div class="meta">${l.status === 'approved' ? 'تأییدکننده' : 'ردکننده'}: ${esc(l.decidedBy.roleLabel)} ${esc(l.decidedBy.fullName)}</div>` : ''}
             ${l.reason ? `<p class="text">${esc(l.reason)}</p>` : ''}
           </div>
           <div class="row-actions">
@@ -452,7 +628,6 @@
   const queueUi = { status: 'pending', kind: '', leaveTypeId: '', team: '', from: '', to: '', decidable: false, offset: 0 };
   const queueSel = new Set(); // شناسه‌ی درخواست‌های انتخاب‌شده (فقط قابل‌تصمیم‌های همین صفحه)
   const ROLE_STEP = { manager: 'سرپرست', admin: 'ادمین', hr: 'منابع انسانی' };
-  const STEP_STATUS = { pending: 'در انتظار', approved: 'تأیید', rejected: 'رد' };
   const BULK_ERR = { NOT_FOUND: 'یافت نشد', ALREADY_DECIDED: 'قبلاً بررسی شده', FORBIDDEN: 'مجاز به تصمیم نیستید', INTERNAL: 'خطای داخلی' };
 
   const queueQs = () => {
@@ -472,16 +647,20 @@
     return `<div class="meta">مانده‌ی سال ${esc(String(b.jalaliYear))}: ${esc(b.display && b.display.remaining ? b.display.remaining.text : '—')}${afterTxt}${warn}</div>`;
   };
 
+  // چه کسی (سرپرست/ادمین) تأیید یا رد کرد
   const queueChainHtml = (it) => {
-    if (!it.chain || it.chain.length < 2) return '';
-    return `<div class="meta">زنجیره‌ی تأیید: ${it.chain.map((s) => `${esc(ROLE_STEP[s.approverRole] || s.approverRole)} (${esc(STEP_STATUS[s.status] || s.status)})`).join(' ← ')}</div>`;
+    const d = it.decidedBy;
+    if (!d || !d.fullName || it.status === 'pending') return '';
+    return `<div class="meta">${it.status === 'approved' ? 'تأییدکننده' : 'ردکننده'}: ${esc(d.roleLabel || ROLE_STEP[d.role] || '')} ${esc(d.fullName)}${d.note ? ` — ${esc(d.note)}` : ''}</div>`;
   };
 
   const queueItemHtml = (it) => {
     const emp = it.employee;
     const type = it.leaveType && it.leaveType.title ? it.leaveType.title : (AP.LEAVE_TYPE[it.kind] || '—');
     const dur = it.durationMinutes != null ? ` · مدت: ${esc(fmt.min(it.durationMinutes))}` : '';
-    const span = it.startDate === it.endDate ? esc(fmt.dateLong(it.startDate)) : `${esc(fmt.dateLong(it.startDate))} تا ${esc(fmt.dateLong(it.endDate))}`;
+    let span = it.startDate === it.endDate ? esc(fmt.dateLong(it.startDate)) : `${esc(fmt.dateLong(it.startDate))} تا ${esc(fmt.dateLong(it.endDate))}`;
+    if (it.unit === 'hour' && it.startTime) span += ` · ساعت ${esc(it.startTime)} تا ${esc(it.endTime)}`;
+    else if (it.unit === 'half_day') span += ` · نیم‌روز ${it.halfDayPart === 'afternoon' ? 'عصر' : 'صبح'}`;
     const att = it.attachment
       ? `<div class="meta">پیوست: <a class="u-link-accent" href="${esc(it.attachment.url)}" target="_blank" rel="noopener">${esc(it.attachment.name || 'دانلود')}</a></div>` : '';
     const waiting = it.status === 'pending' && it.awaitingRole ? ` ${AP.badge('purple', `منتظر ${ROLE_STEP[it.awaitingRole] || it.awaitingRole}`)}` : '';
@@ -540,9 +719,13 @@
     const to = queueUi.offset + data.items.length;
 
     const html = `
-      <div class="view-header"><div><h2>مرخصی و مأموریت</h2>
-        <div class="sub">${fmt.num(data.total)} درخواست${data.items.length ? ` · نمایش ${fmt.num(from)} تا ${fmt.num(to)}` : ''}</div></div>
-        <div class="header-actions">${AP.can('leave.edit') ? `<button class="btn primary" id="lv-new">${icon('plus')} ثبت برای کارمند</button>` : ''}</div></div>
+      ${AP.glance({
+        hero: {
+          title: 'مرخصی و مأموریت', icon: 'leave',
+          metaHtml: `${fmt.num(data.total)} درخواست${data.items.length ? ` · نمایش ${fmt.num(from)} تا ${fmt.num(to)}` : ''}`,
+          actionsHtml: AP.can('leave.edit') ? `<button class="btn primary small" id="lv-new">${icon('plus')} ثبت برای کارمند</button>` : '',
+        },
+      })}
       <div class="chips" id="q-chips">${[['pending', 'در انتظار'], ['approved', 'تأییدشده'], ['rejected', 'ردشده'], ['all', 'همه']]
         .map(([k, l]) => `<button class="chip ${k === queueUi.status ? 'active' : ''}" data-s="${k}">${l}</button>`).join('')}</div>
       <form class="filters" id="q-filters">
@@ -676,8 +859,12 @@
       const data = await AP.api(`/admin/checkin-permissions?status=${encodeURIComponent(cpUi.status)}`);
       const items = data.items || [];
       const html = `
-        <div class="view-header"><div><h2>درخواست‌های اجازه‌ی ورود</h2>
-          <div class="sub">${fmt.num(items.length)} درخواست · کارمندی که در یک ماه شمسی به سقف تأخیر برسد، برای ثبت ورودِ دیر به اجازه‌ی سرپرست نیاز دارد.</div></div></div>
+        ${AP.glance({
+          hero: {
+            title: 'درخواست‌های اجازه‌ی ورود', icon: 'clock',
+            metaHtml: `${fmt.num(items.length)} درخواست · کارمندی که در یک ماه شمسی به سقف تأخیر برسد، برای ثبت ورودِ دیر به اجازه‌ی سرپرست نیاز دارد.`,
+          },
+        })}
         <div class="chips" id="cp-chips">${CP_FILTERS.map(([k, l]) => `<button class="chip ${k === cpUi.status ? 'active' : ''}" data-s="${k}">${l}</button>`).join('')}</div>
         <div class="list">${items.length ? items.map(cpItemHtml).join('') : `<div class="card">${emptyBox('درخواستی با این فیلتر وجود ندارد.')}</div>`}</div>`;
       return {
@@ -837,8 +1024,23 @@
             ${!canWrite ? '' : d.status === 'open' ? `<button class="btn success small" data-resolve="${d.id}">${icon('check')} بستن و پاسخ</button>` : `<button class="btn ghost small" data-reopen="${d.id}">بازگشایی</button>`}
             ${d.employee && AP.can('records.edit') ? `<button class="btn ghost small" data-new="${d.employee.id}">ثبت/اصلاح تردد</button>` : ''}
           </div></div>`).join('');
+      const c = counts || {};
       const html = `
-        <div class="view-header"><div><h2>${AP.selfOnly() ? 'اعتراض‌های من' : 'اعتراض‌های کارمندان'}</h2><div class="sub">${fmt.num(items.length)} مورد</div></div></div>
+        ${AP.glance({
+          hero: {
+            title: AP.selfOnly() ? 'اعتراض‌های من' : 'اعتراض‌های کارمندان', icon: 'disputes',
+            metaHtml: `${fmt.num(items.length)} مورد`,
+          },
+          groups: counts ? [{
+            label: 'وضعیت', tone: c.open ? 'orange' : 'gray',
+            tiles: [
+              { tone: 'blue', icon: 'disputes', label: 'کل', valueHtml: `<span class="prk-v">${fmt.num(c.total || 0)}</span>` },
+              { tone: 'orange', icon: 'alert', label: 'باز', valueHtml: `<span class="prk-v">${fmt.num(c.open || 0)}</span>`, zero: !c.open },
+              { tone: 'orange', icon: 'clock', label: 'منتظر پاسخ', valueHtml: `<span class="prk-v">${fmt.num(c.awaitingAdmin || 0)}</span>`, zero: !c.awaitingAdmin },
+              { tone: 'green', icon: 'check', label: 'حل‌شده', valueHtml: `<span class="prk-v">${fmt.num(c.resolvedByAdmin || 0)}</span>`, zero: !c.resolvedByAdmin },
+            ],
+          }] : [],
+        })}
         <div class="chips" id="d-chips">${chips}</div>
         <div class="list">${items.length ? rows : `<div class="card">${emptyBox('اعتراضی وجود ندارد.')}</div>`}</div>`;
       return {
@@ -880,6 +1082,20 @@
     return out;
   }
 
+  // عملیات گروهی: برای هر نوعِ نشانه که چند مورد بررسی‌نشده دارد یک دکمه («بی‌اهمیت کردن همه‌ی این نوع»)
+  const suspBulkGroups = (items) => {
+    if (suspUi.status !== 'open' || !AP.can('suspicious.review')) return [];
+    const by = {};
+    (items || []).forEach((e) => { if (e.status === 'open') (by[e.eventType] = by[e.eventType] || []).push(e.id); });
+    return Object.keys(by).filter((t) => by[t].length >= 2).map((t) => ({ type: t, ids: by[t] }));
+  };
+  const suspBulkHtml = (items) => {
+    const groups = suspBulkGroups(items);
+    if (!groups.length) return '';
+    return `<div class="card u-mb-12 susp-bulk"><div class="muted">اگر یک نوع نشانه فقط به‌خاطر ساختار شبکه تکرار می‌شود (مثلاً چند نفر پشت یک IP مشترک)، می‌توانید همه‌ی آن‌ها را یک‌جا و با یک دلیل بی‌اهمیت کنید.</div>
+      <div class="row-actions">${groups.map((g, i) => `<button class="btn ghost small" type="button" data-bulk="${i}">بی‌اهمیت کردن همه‌ی «${esc(SUSP_TYPE[g.type] || g.type)}» (${fmt.num(g.ids.length)})</button>`).join('')}</div></div>`;
+  };
+
   AP.view('suspicious', {
     skeleton: 'list', // شکل skeleton هنگام بارگذاری (S5-9c)
     perm: 'suspicious.read',
@@ -888,12 +1104,13 @@
       const qs = suspUi.status === 'all' ? '' : `?status=${suspUi.status}`;
       const items = await AP.api(`/admin/suspicious${qs}`);
       const html = `
-        <div class="view-header"><div><h2>موارد مشکوک</h2><div class="sub">${fmt.num(items.length)} نشانه</div></div></div>
+        ${AP.glance({ hero: { title: 'موارد مشکوک', icon: 'alert', metaHtml: `${fmt.num(items.length)} نشانه` } })}
         <div class="card u-mb-12"><p class="muted import-help">
           اینجا فقط «نشانه» می‌بینید، نه اتهام یا مدرک. شناسه‌ی دستگاه توسط خود برنامه در مرورگر ساخته می‌شود و قابل جعل یا پاک‌شدن است؛
           هر نشانه باید با گفتگو و بررسی انسانی تأیید یا نادیده گرفته شود. ثبت نتیجه‌ی بررسی (با ذکر دلیل) در گزارش رویدادها می‌ماند.</p></div>
         <div class="chips" id="s-chips">${[['open', 'بررسی‌نشده'], ['reviewed', 'بررسی‌شده'], ['ignored', 'بی‌اهمیت'], ['all', 'همه']]
           .map(([k, l]) => `<button class="chip ${k === suspUi.status ? 'active' : ''}" data-s="${k}">${l}</button>`).join('')}</div>
+        ${suspBulkHtml(items)}
         <div class="list">${items.length ? items.map((e) => {
           const [cls, label] = SUSP_STATUS[e.status] || ['holiday', e.status];
           return `
@@ -918,6 +1135,24 @@
         mount(page) {
           $('#s-chips', page).addEventListener('click', (ev) => { const c = ev.target.closest('[data-s]'); if (c) { suspUi.status = c.dataset.s; AP.refresh(); } });
           $$('[data-rec]', page).forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); AP.openRecord(a.dataset.rec); }));
+          const bulkGroups = suspBulkGroups(items);
+          $$('[data-bulk]', page).forEach((b) => b.addEventListener('click', async () => {
+            const g = bulkGroups[Number(b.dataset.bulk)];
+            if (!g) return;
+            const reason = await AP.askReason({
+              title: 'ثبت گروهی به‌عنوان بی‌اهمیت',
+              label: 'دلیل (اجباری — برای هر مورد در گزارش رویدادها ثبت می‌شود)',
+              message: `${fmt.num(g.ids.length)} مورد از نوع «${SUSP_TYPE[g.type] || g.type}» بی‌اهمیت می‌شود. این مورد فقط یک نشانه است.`,
+              confirmText: 'ثبت برای همه',
+            });
+            if (reason === null) return;
+            let done = 0;
+            for (const id of g.ids) {
+              try { await AP.api(`/admin/suspicious/${id}/review`, { method: 'POST', body: { status: 'ignored', reason } }); done += 1; } catch (_) { /* مورد بعدی */ }
+            }
+            if (AP.toast) AP.toast(done === g.ids.length ? `${fmt.num(done)} مورد ثبت شد.` : `${fmt.num(done)} از ${fmt.num(g.ids.length)} مورد ثبت شد.`, done !== g.ids.length);
+            AP.refresh(); AP.refreshCounts();
+          }));
           $$('[data-review]', page).forEach((b) => b.addEventListener('click', async () => {
             const to = b.dataset.to;
             const reason = await AP.askReason({
@@ -965,6 +1200,7 @@
             <div class="title"><a class="u-link-inherit" href="#/profile/${l.employee ? l.employee.id : ''}">${esc(l.employee ? l.employee.fullName : '—')}</a>
               ${AP.badge(l.leaveType === 'mission' ? 'mission' : 'leave', AP.LEAVE_TYPE[l.leaveType])}</div>
             <div class="meta">${esc(fmt.dateLong(l.startDate))} تا ${esc(fmt.dateLong(l.endDate))} · ثبت: ${esc(fmt.dateTime(l.createdAt))}</div>
+            ${l.decidedBy ? `<div class="meta">${l.status === 'approved' ? 'تأییدکننده' : 'ردکننده'}: ${esc(l.decidedBy.roleLabel)} ${esc(l.decidedBy.fullName)}</div>` : ''}
             ${l.reason ? `<p class="text">${esc(l.reason)}</p>` : ''}
           </div>
           <div class="row-actions">
@@ -985,16 +1221,33 @@
             ${AP.can('disputes.resolve') ? `<button class="btn success small" data-resolve="${d.id}">${icon('check')} بستن و پاسخ</button>` : ''}
           </div></div>`).join('');
 
+      const attnTiles = (leaves.length || disputes.length) ? [
+        { tone: 'orange', icon: 'leave', label: 'مرخصی منتظر پاسخ', valueHtml: `<span class="prk-v">${fmt.num(leaves.length)}</span>`, zero: !leaves.length, go: 'leave' },
+        { tone: 'purple', icon: 'disputes', label: 'اعتراض باز', valueHtml: `<span class="prk-v">${fmt.num(disputes.length)}</span>`, zero: !disputes.length, go: 'disputes' },
+      ] : [];
       const html = `
-        <div class="view-header">
-          <div><h2>مرور شبانه</h2>
-            <div class="sub cal-sub"><span class="cal-chip">${esc(fmt.dateLong(data.date))}</span>${data.holiday ? '<span class="cal-chip cal-chip-off">تعطیل رسمی</span>' : ''}<span class="cal-chip">${fmt.num(t.total)} نفر</span><span class="cal-chip nt-chip-warn">${fmt.num(t.attention)} مورد نیازمند بررسی</span></div></div>
-          <div class="header-actions">
-            <label class="field u-m0"><input type="date" id="nt-date" name="ntDate" value="${esc(data.date)}" max="${esc(data.today)}" /></label>
-          </div>
-        </div>
+        ${AP.glance({
+          hero: {
+            title: 'مرور شبانه', icon: 'clock',
+            tagsHtml: data.holiday ? AP.badge('holiday', 'تعطیل رسمی') : '',
+            metaHtml: `${esc(fmt.dateLong(data.date))} · ${fmt.num(t.total)} نفر`,
+            actionsHtml: `<label class="field u-m0"><input type="date" id="nt-date" name="ntDate" value="${esc(data.date)}" max="${esc(data.today)}" /></label>`,
+          },
+          groups: [
+            {
+              label: 'وضعیت امروز', tone: t.attention ? 'orange' : 'green',
+              tiles: [
+                { tone: 'green', icon: 'in', label: 'حاضر', valueHtml: `<span class="prk-v">${fmt.num(t.present)}</span>` },
+                { tone: 'orange', icon: 'alert', label: 'متأخر', valueHtml: `<span class="prk-v">${fmt.num(t.late)}</span>`, zero: !t.late },
+                { tone: 'red', icon: 'alert', label: 'بدون خروج', valueHtml: `<span class="prk-v">${fmt.num(t.noCheckout)}</span>`, zero: !t.noCheckout },
+                { tone: 'red', icon: 'out', label: 'غایب', valueHtml: `<span class="prk-v">${fmt.num(t.absent)}</span>`, zero: !t.absent },
+                { tone: 'blue', icon: 'leave', label: 'مرخصی', valueHtml: `<span class="prk-v">${fmt.num(t.leave)}</span>`, zero: !t.leave },
+              ],
+            },
+            ...(attnTiles.length ? [{ label: 'توجه', tone: (leaves.length || disputes.length) ? 'orange' : 'gray', tiles: attnTiles }] : []),
+          ],
+        })}
         <div class="chips" id="nt-chips">${chips.map(([k, l, c]) => `<button class="chip ${k === nightUi.filter ? 'active' : ''}" data-f="${k}">${esc(l)}<b>${fmt.num(c)}</b></button>`).join('')}</div>
-        <div class="nt-stats"><div class="nt-stat nt-present"><b>${fmt.num(t.present)}</b><span>حاضر</span></div><div class="nt-stat nt-late"><b>${fmt.num(t.late)}</b><span>متأخر</span></div><div class="nt-stat nt-noCheckout"><b>${fmt.num(t.noCheckout)}</b><span>بدون خروج</span></div><div class="nt-stat nt-absent"><b>${fmt.num(t.absent)}</b><span>غایب</span></div><div class="nt-stat nt-leave"><b>${fmt.num(t.leave)}</b><span>مرخصی</span></div></div>
         <div class="card card--primary flush"><div class="table-wrap"><table>
           <thead><tr><th>کارمند</th><th>وضعیت</th><th>ورود</th><th>خروج</th><th>ساعت مفید</th><th>نکات</th><th>عملیات</th></tr></thead>
           <tbody id="nt-body"></tbody></table></div></div>
@@ -1008,7 +1261,8 @@
       return {
         html,
         mount(page) {
-          AP.dates.mount($('.header-actions', page)); // تاریخ مرور شمسی؛ مقدار ISO در input مخفی ntDate (S3-11b)
+          AP.dates.mount($('.pfx-actions', page)); // تاریخ مرور شمسی؛ مقدار ISO در input مخفی ntDate (S3-11b)
+          AP.glance.mount(page);
           const body = $('#nt-body', page);
           const chipsEl = $('#nt-chips', page);
           const draw = () => {

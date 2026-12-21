@@ -50,15 +50,13 @@ describe('گزارش‌ها و دورکاری (R7)', () => {
     assert.deepEqual(r.users[0].remote, { approvedDays: 1, approvedMinutes: 240 });
     assert.equal(r.totals.remote.approvedMinutes, 240);
     assert.equal(r.users[0].attendance.presentDays + r.users[0].attendance.workedOnNonWorkingDays, 1);
-    assert.equal(r.users[0].time.effectiveMinutes, 195);
+    assert.equal(r.users[0].time.effectiveMinutes, 240); // ۰۸:۳۰–۱۲:۳۰ دورکاری بدون استراحت: ناهار ثابت در دورکاری نیست
     const day = r.users[0].days.find((d) => d.date === D);
     assert.equal(day.viaRemote, true);
     assert.equal(day.remoteMinutes, 240);
     assert.equal(r.users[0].days.filter((d) => d.viaRemote).length, 1);
     const sh = sheets.buildMonthlySheets(r);
-    const daily = sh.find((x) => x.name === 'ریز روزانه');
-    const ci = daily.headers.indexOf('دورکاری');
-    assert.equal(daily.rows.filter((row) => row[ci] === 'دورکاری').length, 1);
+    assert.ok(sh.some((x) => x.card && x.rows.length > 0), 'ریز روزانه‌ی هر کارمند در کارتکس خودش است');
     const main = sh[0];
     assert.equal(main.rows[1][main.headers.indexOf('دقیقه دورکاری تأییدشده')], 240); // ردیف جمع
   });

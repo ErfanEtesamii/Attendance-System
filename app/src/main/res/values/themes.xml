@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.FarazAlarm" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#F4F3FB</item>
+        <item name="android:navigationBarColor">#322C79</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

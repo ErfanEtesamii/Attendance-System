@@ -304,14 +304,22 @@ describe('watchdog — هشدار تلگرامی (بات ماک‌شده)', () =
     const fake = { getUpdates: async () => [] };
     const t0 = Date.now();
     botHealth.instrumentBot(fake, t0 - 10 * 60 * 1000); // ۱۰ دقیقه پیش وصل شده و هیچ موفقیتی نبوده
+    const owner = makeUser({ role: 'owner' }); // هشدار polling فقط برای مالک است، نه ادمین‌ها
     const bot = mockBot();
     const r = await runWatchdog({ bot, now: t0 });
     assert.deepEqual(r.alertsSent, ['bot_polling']);
     assert.match(bot.sent[0].text, /polling/);
+    assert.deepEqual(bot.sent.map((m) => m.chatId), [String(owner.telegram_user_id)], 'فقط مالک');
+    assert.ok(!bot.sent.some((m) => adminIds().includes(m.chatId)), 'ادمین‌ها نمی‌گیرند');
+    const bell = rows("SELECT user_id FROM notifications WHERE type='system_alert' AND data LIKE '%bot_polling%'").map((x) => x.user_id);
+    assert.ok(bell.includes(owner.id) && !bell.includes(admin1.id) && !bell.includes(admin2.id), 'زنگوله‌ی پنل هم فقط مالک');
 
     await fake.getUpdates(); // polling برگشت
+    const sentBefore = bot.sent.length;
     const r2 = await runWatchdog({ bot, now: Date.now() });
     assert.deepEqual(r2.recovered, ['bot_polling']);
+    assert.deepEqual(bot.sent.slice(sentBefore).map((m) => m.chatId), [String(owner.telegram_user_id)], '«رفع شد» هم فقط برای مالک');
+    getDb().prepare('UPDATE users SET is_active = 0 WHERE id = ?').run(owner.id);
   });
 
   test('دیسک کم ⇒ disk_low (با collect تزریقی)', async () => {

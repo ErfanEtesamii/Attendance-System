@@ -48,22 +48,39 @@
       const t = d.totals;
       const sortKeys = { name: (r) => r.user.fullName, presentDays: (r) => r.presentDays, totalEffective: (r) => r.totalEffective, avgEffective: (r) => r.avgEffective, lateCount: (r) => r.lateCount, earlyLeaveCount: (r) => r.earlyLeaveCount, incompleteCount: (r) => r.incompleteCount, leaveDays: (r) => r.leaveDays, overtimeMinutes: (r) => r.overtimeMinutes };
       const th = (k, l) => `<th class="sortable" data-sort="${k}">${l}${repUi.sort === k ? (repUi.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
-      // مدت‌زمان در کاشی: عدد درشت + واحد کوچک (به‌جای یک جمله‌ی بلند که چند خط می‌شکست)
-      const dur = (m) => {
-        if (m == null || Number.isNaN(m)) return '—';
-        const abs = Math.abs(Math.round(m)); const h = Math.floor(abs / 60); const r = abs % 60;
-        const part = (n, u) => `<span class="dur-part"><b>${fmt.num(n)}</b><small>${u}</small></span>`;
-        return `<span class="dur" aria-label="${esc(fmt.min(m))}">${h ? part(h, 'ساعت') : ''}${r || !h ? part(r, 'دقیقه') : ''}</span>`;
-      };
-      // کاشی به سبک پرونده‌ی کارمند؛ zero=true ⇒ «بدون مورد» کم‌رنگ و با تیک
-      const stat = (g, ic, v, l, o = {}) => `<div class="stat${o.zero ? ' is-zero' : ''}"><div class="stat-icon ${o.zero ? 'g-gray' : g}">${icon(o.zero ? 'check' : ic)}</div><div class="stat-label">${l}</div><div class="stat-value u-stat-value-sm">${v}</div>${o.hint || o.zero ? `<div class="stat-hint">${o.hint || 'بدون مورد'}</div>` : ''}</div>`;
-
+      // مدت‌زمان به سبک کاشی‌های «یک‌نگاه» (prk-v/prk-u) برای استفاده داخل AP.glance
+      const glanceDur = (m) => AP.glanceDur(m);
       const now = new Date();
       const monthlyDefault = window.Jalali.toJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
       const monthNames = window.Jalali.MONTH_NAMES;
+      const attnTotal = (t.lateCount || 0) + (t.earlyLeaveCount || 0) + (t.incompleteCount || 0);
       const html = `
-        <div class="view-header"><div><h2>گزارش‌های تحلیلی</h2><div class="sub">${esc(fmt.dateLong(d.from))} تا ${esc(fmt.dateLong(d.to))}</div></div>
-          <div class="header-actions rep-export-top"><span class="export-cap">دانلود همین گزارش (بازه‌ی انتخاب‌شده):</span>${AP.exportBar({ path: '/api/admin/reports/export', params: { from: d.from, to: d.to, department: repUi.department } })}</div></div>
+        ${AP.glance({
+          hero: {
+            title: 'گزارش‌های تحلیلی', icon: 'reports',
+            metaHtml: `${esc(fmt.dateLong(d.from))} تا ${esc(fmt.dateLong(d.to))}`,
+            actionsHtml: `<span class="header-actions">${AP.exportBar({ path: '/api/admin/reports/export', params: { from: d.from, to: d.to, department: repUi.department } })}</span>`,
+          },
+          groups: [
+            {
+              label: 'عملکرد', tone: 'green',
+              tiles: [
+                { tone: 'green', icon: 'in', label: 'حضور', valueHtml: `<span class="prk-v">${fmt.num(t.presentDays)}</span>`, hint: 'روز-نفر' },
+                { tone: 'blue', icon: 'clock', label: 'ساعت مفید', valueHtml: glanceDur(t.totalEffective), hint: `میانگین روزانه ${esc(fmt.min(t.avgEffective))}` },
+                { tone: 'purple', icon: 'clock', label: 'اضافه‌کاری', valueHtml: glanceDur(t.overtimeMinutes), zero: !t.overtimeMinutes },
+                { tone: 'blue', icon: 'leave', label: 'مرخصی', valueHtml: `<span class="prk-v">${fmt.num(t.leaveDays)}</span>`, hint: 'روز', zero: !t.leaveDays },
+              ],
+            },
+            {
+              label: 'توجه', tone: attnTotal ? 'orange' : 'gray', count: attnTotal,
+              tiles: [
+                { tone: 'orange', icon: 'alert', label: 'تأخیر', valueHtml: `<span class="prk-v">${fmt.num(t.lateCount)}</span>`, zero: !t.lateCount },
+                { tone: 'red', icon: 'out', label: 'خروج زود', valueHtml: `<span class="prk-v">${fmt.num(t.earlyLeaveCount)}</span>`, zero: !t.earlyLeaveCount },
+                { tone: 'red', icon: 'alert', label: 'ناقص', valueHtml: `<span class="prk-v">${fmt.num(t.incompleteCount)}</span>`, zero: !t.incompleteCount },
+              ],
+            },
+          ],
+        })}
         <form class="filters" id="rep-filters">
           ${AP.rangeBar.html({ from: d.from, to: d.to, label: 'بازه‌ی گزارش', presets: ['7', '30', 'month', 'lastMonth', '90'] })}
           <label class="field"><span>دپارتمان</span><select name="department"><option value="">همه</option>${d.departmentOptions.map((x) => `<option ${x === repUi.department ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
@@ -84,19 +101,6 @@
             <div class="header-actions" id="monthly-export"></div>
           </div>
           <div class="mc-foot">فایل شامل شیت‌های «گزارش ماهانه»، «مرخصی و مأموریت»، «مانده مرخصی»، «ریز روزانه» و «راهنما» است. ماهِ بسته‌شده همان اعدادِ لحظه‌ی بسته‌شدن را نشان می‌دهد و ماه جاری زنده محاسبه می‌شود. «چاپ» نسخه‌ی A4 را در تب جدید باز می‌کند.</div>
-        </div>
-        <div class="prk-kpis">
-          <section><h3 class="prk-title">عملکرد در این بازه</h3><div class="stat-grid rep-stats">
-            ${stat('g-green', 'in', fmt.num(t.presentDays), 'مجموع روز-نفر حضور')}
-            ${stat('g-blue', 'clock', dur(t.totalEffective), 'مجموع ساعت مفید', { hint: `میانگین روزانه ${esc(fmt.min(t.avgEffective))}` })}
-            ${stat('g-purple', 'clock', dur(t.overtimeMinutes), 'اضافه‌کاری')}
-            ${stat('g-blue', 'leave', fmt.num(t.leaveDays), 'روز مرخصی')}
-          </div></section>
-          <section><h3 class="prk-title">موارد نیازمند توجه</h3><div class="stat-grid rep-stats">
-            ${stat('g-orange', 'alert', fmt.num(t.lateCount), 'ورود با تأخیر', { zero: !t.lateCount })}
-            ${stat('g-red', 'out', fmt.num(t.earlyLeaveCount), 'خروج زودهنگام', { zero: !t.earlyLeaveCount })}
-            ${stat('g-gray', 'alert', fmt.num(t.incompleteCount), 'رکورد ناقص', { zero: !t.incompleteCount })}
-          </div></section>
         </div>
         <div class="card"><h3>تعداد حاضرین به تفکیک روز</h3>${dailyChart(d.daily)}</div>
         <div class="card flush mt"><div class="u-panel-head"><h3>دپارتمان‌ها</h3></div><div class="table-wrap"><table id="rep-dept-table">
@@ -161,7 +165,7 @@
       const depts = [...new Set(users.map((u) => u.department).filter(Boolean))];
       const withTg = users.filter((u) => u.telegramUserId);
       const html = `
-        <div class="view-header"><div><h2>ارسال پیام گروهی</h2><div class="sub">پیام از طریق بات تلگرام برای کارمندانِ دارای آیدی تلگرام ارسال می‌شود (${fmt.num(withTg.length)} نفر)</div></div></div>
+        ${AP.glance({ hero: { title: 'ارسال پیام گروهی', icon: 'broadcast', metaHtml: `پیام از طریق بات تلگرام برای کارمندانِ دارای آیدی تلگرام ارسال می‌شود (${fmt.num(withTg.length)} نفر)` } })}
         <div class="card"><form class="form" id="bc-form">
           <div class="form-grid">
             <label class="field"><span>گیرندگان</span><select name="scope" id="bc-scope"><option value="all">${AP.can('users.write') ? 'همه‌ی کارمندان فعال' : 'همه‌ی اعضای تیم من'}</option><option value="department">یک دپارتمان</option><option value="users">انتخاب دستی</option></select></label>
@@ -206,15 +210,41 @@
   const ENUM_LABELS = {
     lateCountsFrom: { shift_start: 'از ساعت شروع کار', after_grace: 'پس از پایان مهلت' },
     planGateMode: { enforce: 'الزامی (بدون برنامه خروج ثبت نمی‌شود)', soft: 'یادآوری (الزامی نیست)', off: 'خاموش' },
-    dailyReportGateMode: { enforce: 'الزامی (بدون گزارش خروج ثبت نمی‌شود)', soft: 'نرم (تکمیل تا ۲۴ ساعت بعد)', off: 'خاموش' },
+    dailyReportGateMode: { enforce: 'الزامی (بدون گزارش خروج ثبت نمی‌شود)', soft: 'نرم (تکمیل تا مهلتِ تنظیم‌شده)', off: 'خاموش' },
     planSubmissionWeekday: { auto: 'خودکار (آخرین روز کاریِ هفته)', 0: 'یکشنبه', 1: 'دوشنبه', 2: 'سه‌شنبه', 3: 'چهارشنبه', 4: 'پنجشنبه', 5: 'جمعه', 6: 'شنبه' },
     planGateWarnWeekday: { off: 'خاموش', 0: 'یکشنبه', 1: 'دوشنبه', 2: 'سه‌شنبه', 3: 'چهارشنبه', 4: 'پنجشنبه', 5: 'جمعه', 6: 'شنبه' },
     overtimeRounding: { down: 'به پایین', nearest: 'نزدیک‌ترین', up: 'به بالا' },
     lateLimitGateMode: { off: 'بی‌اثر', soft: 'هشدار (ورود مجاز است)', enforce: 'الزامی (بدون اجازه‌ی سرپرست ثبت نمی‌شود)' },
     crossMidnightMode: { legacy: 'سازگار با گذشته', by_shift_day: 'بر پایه‌ی روز شیفت' },
     leaveBalancePolicy: { block: 'مسدود', warn: 'هشدار', allow_negative: 'مانده‌ی منفی' },
-    leaveApprovalExtraStepRole: { admin: 'ادمین', hr: 'منابع انسانی' },
+    supervisorRecordEditCountMode: { operation: 'هر عملیات یک بار', record: 'هر رکورد یک بار' },
+    fixedLunchMode: { present_in_window: 'فقط با حضور در بازه‌ی ناهار', always: 'همیشه (فقط حداقل حضور روزانه)' },
   };
+  // فاز B: برچسب فارسی قابلیت‌های قابل‌خاموش‌شدنِ سرپرست (کلیدها با src/utils/supervisorCapabilities.js یکی است)
+  const ST_CAP_LABELS = {
+    'leave.approve': 'تأیید/رد مرخصی و ماموریت',
+    'leave.edit': 'ثبت و ویرایش مرخصی برای کارمند',
+    'records.edit': 'اصلاح رکورد تردد',
+    'disputes.resolve': 'تصمیم درباره‌ی اعتراض‌ها',
+    'overtime.approve': 'تأیید اضافه‌کاری',
+    'suspicious.review': 'بررسی تردد مشکوک',
+    'plans.exempt': 'معافیت از گیت برنامه‌ی هفتگی',
+    'reviews.write': 'مشاهده و کامنت روی گزارش تیم',
+    'checkin_permissions.decide': 'تصمیم درباره‌ی اجازه‌ی ورود',
+    'tasks.assign_urgent': 'تعیین تسک فوری',
+    'plan.edit_team': 'ویرایش برنامه‌ی هفته‌های آینده‌ی تیم',
+    'remote_work.review': 'تأیید/رد ساعت دورکاری',
+    'schedule.manage': 'مدیریت برنامه‌ی روزبه‌روز تیم',
+    'broadcast.send': 'ارسال پیام گروهی به تیم',
+    'users.message': 'ارسال پیام به کارمند',
+    'analytics.read': 'تحلیل‌ها و روند تأخیر تیم',
+  };
+  const stCapLabel = (v) => ST_CAP_LABELS[v] || v;
+  const ST_CAP_KEY = 'supervisorEnabledCapabilities';
+  const ST_CAP_WARN = 'این تغییر فوراً روی همه‌ی سرپرست‌ها اعمال می‌شود و درخواست‌های در انتظار فقط برای ادمین‌ها دیده می‌شود.';
+  // قابلیت‌هایی که با این پیش‌نویس نسبت به مقدار ذخیره‌شده «خاموش» می‌شوند
+  const stCapsTurnedOff = (it, draft) => (it.value || []).filter((c) => !(draft || []).includes(c));
+
   // گروه‌هایی که محاسبه‌ی روز را عوض می‌کنند ⇒ روی عدد روزها/ماه‌های گذشته هم اثر دارند (گزارش‌ها همیشه با تنظیمات فعلی محاسبه می‌شوند)
   const IMPACT_GROUPS = new Set(['workHours', 'calendar', 'overtime']);
   const IMPACT_TEXT = 'این تغییر روی گزارش‌ها و خلاصه‌های همه‌ی روزها و ماه‌های گذشته اثر می‌گذارد؛ رکوردهای تردد عوض نمی‌شود.';
@@ -226,10 +256,54 @@
   function setEnumLabel(it, v) { return (ENUM_LABELS[it.key] && ENUM_LABELS[it.key][v]) || v; }
 
   // مقدار قابل‌نمایش (برای «پیش‌فرض: …»)
+  // ---------- زمان‌بندی (cron) بدون نوشتن عبارت: تبدیل دوطرفه‌ی عبارت ⇄ انتخاب‌های ساده ----------
+  // روز هفته در cron: ۰=یکشنبه … ۶=شنبه (ترتیب نمایش: از شنبه)
+  const CRON_DAYS = [[6, 'شنبه'], [0, 'یکشنبه'], [1, 'دوشنبه'], [2, 'سه‌شنبه'], [3, 'چهارشنبه'], [4, 'پنجشنبه'], [5, 'جمعه']];
+  const cPad = (n) => String(n).padStart(2, '0');
+  function cronParse(expr) {
+    const f = String(expr == null ? '' : expr).trim().split(/\s+/);
+    if (f.length !== 5) return { mode: 'custom' };
+    const [mi, h, dom, mon, dow] = f;
+    if (dom === '*' && mon === '*' && dow === '*') {
+      const m1 = /^\*(?:\/(\d+))?$/.exec(mi); const win = /^(\d{1,2})-(\d{1,2})$/.exec(h);
+      if (m1 && (h === '*' || (win && Number(win[1]) <= Number(win[2]) && Number(win[2]) <= 23))) {
+        const n = m1[1] ? Number(m1[1]) : 1;
+        if (n >= 1 && n <= 59) return { mode: 'minutes', n, win: win ? [Number(win[1]), Number(win[2])] : null };
+      }
+      if (/^\d{1,2}$/.test(mi) && Number(mi) <= 59 && (h === '*' || /^\*\/\d{1,2}$/.test(h))) {
+        const n = h === '*' ? 1 : Number(h.slice(2));
+        if (n >= 1 && n <= 23) return { mode: 'hours', n, m: Number(mi) };
+      }
+    }
+    if (/^\d{1,2}$/.test(mi) && Number(mi) <= 59 && /^\d{1,2}$/.test(h) && Number(h) <= 23 && dom === '*' && mon === '*' && (dow === '*' || /^[0-6](,[0-6])*$/.test(dow))) {
+      return { mode: 'daily', h: Number(h), m: Number(mi), days: dow === '*' ? [0, 1, 2, 3, 4, 5, 6] : [...new Set(dow.split(',').map(Number))] };
+    }
+    return { mode: 'custom' };
+  }
+  function cronBuild(st) {
+    if (st.mode === 'minutes') return `${st.n === 1 ? '*' : `*/${st.n}`} ${st.win ? `${st.win[0]}-${st.win[1]}` : '*'} * * *`;
+    if (st.mode === 'hours') return `${st.m} ${st.n === 1 ? '*' : `*/${st.n}`} * * *`;
+    if (st.mode === 'daily') { const d = [...new Set(st.days)].sort((a, b) => a - b); return `${st.m} ${st.h} * * ${d.length === 7 || !d.length ? '*' : d.join(',')}`; }
+    return '';
+  }
+  function cronHuman(expr) {
+    const st = cronParse(expr);
+    if (st.mode === 'minutes') return { mode: st.mode, text: `${st.n === 1 ? 'هر دقیقه' : `هر ${fmt.num(st.n)} دقیقه`}${st.win ? `، از ساعت ${cPad(st.win[0])}:00 تا ${cPad(st.win[1])}:59` : ''}` };
+    if (st.mode === 'hours') return { mode: st.mode, text: `${st.n === 1 ? 'هر ساعت' : `هر ${fmt.num(st.n)} ساعت`}${st.m === 0 ? ' (سر ساعت)' : ` (دقیقه‌ی ${fmt.num(st.m)})`}` };
+    if (st.mode === 'daily') {
+      const names = CRON_DAYS.filter(([d]) => st.days.includes(d)).map(([, n]) => n);
+      const dayText = names.length === 7 ? 'هر روز' : (names.length > 1 ? `${names.slice(0, -1).join('، ')} و ${names[names.length - 1]}` : names[0]);
+      return { mode: st.mode, text: `${dayText} ساعت ${cPad(st.h)}:${cPad(st.m)}` };
+    }
+    return { mode: 'custom', text: String(expr || '').trim().split(/\s+/).length === 5 ? 'زمان‌بندی سفارشی' : 'عبارت نامعتبر' };
+  }
+
   function setShow(it, v) {
     if (it.type === 'boolean') return v ? 'روشن' : 'خاموش';
     if (it.type === 'weekdays') return (v || []).length ? WEEKDAY_ORDER.filter(([d]) => v.includes(d)).map(([, n]) => n).join('، ') : 'هیچ‌کدام';
     if (it.type === 'enum') return setEnumLabel(it, v);
+    if (it.type === 'cron') { const h = cronHuman(v); return h.mode === 'custom' ? String(v) : h.text; }
+    if (it.type === 'multiselect') { const a = v || []; return a.length === (it.values || []).length ? `همه (${a.length} مورد)` : (a.length ? a.map(stCapLabel).join('، ') : 'هیچ‌کدام'); }
     return String(v);
   }
 
@@ -238,8 +312,62 @@
     if (it.type === 'boolean') return v === true || v === 'true' ? 'true' : 'false';
     if (it.type === 'number') { const n = Number(v); return v === '' || Number.isNaN(n) ? `?${v}` : String(n); }
     if (it.type === 'weekdays') return JSON.stringify([...(v || [])].map(Number).sort((a, b) => a - b));
+    if (it.type === 'multiselect') return JSON.stringify([...(v || [])].map(String).sort());
     return String(v == null ? '' : v).trim();
   }
+
+  // واحد نمایشی کنار عدد (از روی نام کلید؛ تا کاربرِ تازه‌کار بداند «۴۵» دقیقه است یا ساعت)
+  function stUnit(it) {
+    if (it.type !== 'number') return '';
+    const k = it.key;
+    if (k === 'missionReminderHour') return 'ساعتِ روز';
+    if (/Percent/.test(k)) return 'درصد';
+    if (/Factor$/.test(k)) return 'برابر';
+    if (/Minutes|RoundStep$/.test(k)) return 'دقیقه';
+    if (/Hours$/.test(k)) return 'ساعت';
+    if (/Days$/.test(k)) return 'روز';
+    if (/Months$/.test(k)) return 'ماه';
+    if (/Seconds$/.test(k)) return 'ثانیه';
+    if (/Kb$/.test(k)) return 'کیلوبایت';
+    if (/CommentMax$|ReasonMin$/.test(k)) return 'نویسه';
+    return '';
+  }
+
+  // راهنمای ساده‌ی هر بخش: «این بخش چه می‌کند» و یک مثال واقعی
+  const ST_SECTION_HELP = {
+    'ساعت و منطقه‌ی زمانی': ['ساعت رسمی شروع و پایان کار شرکت. تأخیر و زودتر رفتن همه نسبت به همین ساعت‌ها حساب می‌شود.', 'اگر شروع کار ۰۸:۰۰ باشد و کارمندی ۰۸:۲۰ ورود بزند، ۲۰ دقیقه تأخیر دارد.'],
+    'تأخیر و زودتر رفتن': ['چند دقیقه ارفاق قبل از اینکه تأخیر یا زودتر رفتن ثبت شود.', 'مهلت تأخیر ۱۰ دقیقه و شروع ۰۸:۰۰: ورود ۰۸:۰۸ تأخیر حساب نمی‌شود.'],
+    'ناهار': ['کسر خودکار زمان ناهار از ساعت مفید. با حالت پیش‌فرض فقط کسی کسر می‌شود که در بازه‌ی ناهار در شرکت بوده است.', 'بازه ۱۲:۰۰ تا ۱۴:۰۰ و کسر ۴۵ دقیقه: کسی که کل بازه را در شرکت بوده ۴۵ دقیقه کسر می‌شود؛ کسی که فقط ۲۰ دقیقه‌اش حاضر بوده، با «کسر متناسب» ۲۰ دقیقه.'],
+    'خروج و ورود مجدد': ['وقتی کارمند وسط روز از شرکت بیرون می‌رود خروج می‌زند و هنگام برگشت «ورود مجدد». اینجا تعداد دفعات مجاز را تعیین می‌کنید.', 'سقف ۵: هر کارمند تا ۵ بار در روز می‌تواند بیرون برود و برگردد. با گزینه‌ی «نامحدود» سقفی نیست.'],
+    'استراحت': ['استراحت‌های کوتاه با حقوق؛ تا سقف تعیین‌شده از ساعت کار کم نمی‌شوند.', 'سه استراحت و مجموع ۴۵ دقیقه: سه بار چای‌خوردن و کلاً ۴۵ دقیقه‌اش حقوقی است.'],
+    'پیام خودکار استراحت و ناهار': ['ربات خودش سر ساعت تعیین‌شده برای همه‌ی کسانی که همان لحظه در شرکت‌اند پیام می‌فرستد؛ شیفت مهم نیست. هر دو کلید پیش‌فرض خاموش‌اند.', 'ناهار ۱۲:۱۵ و ۴۵ دقیقه: ربات ۱۲:۱۵ پیام شروع می‌فرستد و چند دقیقه مانده به ۱۳:۰۰ هشدار پایان.'],
+    'تایم پرت هنگام خروج': ['هنگام ثبت خروج از کارمند پرسیده می‌شود تایم پرت داشته یا نه؛ اگر «بله» بزند، مقدار انتخابی از ساعت مفید همان روز کم می‌شود.', 'سقف ۰ یعنی بدون محدودیت (تا مدت حضور همان روز)؛ سقف ۱۲۰ و گام ۵: کارمند ۵ تا ۱۲۰ دقیقه با گام ۵ دقیقه ثبت می‌کند. «خیر» چیزی کم نمی‌کند.'],
+    'هشدار و علامت‌گذاری': ['تعیین می‌کند چه زمانی یک استراحت یا حضور «غیرعادی» علامت بخورد تا ادمین ببیند.', ''],
+    'قواعد اضافه‌کاری': ['اضافه‌کاری چه زمانی حساب شود، آیا تأیید لازم دارد و تا چه سقفی.', 'حداقل ۳۰ دقیقه و سقف روزانه ۲ ساعت: ۲۰ دقیقه کار اضافه حساب نمی‌شود و بیشتر از ۲ ساعت در روز هم محاسبه نمی‌شود.'],
+    'ضریب و گرد کردن': ['هر دقیقه اضافه‌کاری با چه ضریبی حساب شود و چطور گرد شود.', 'ضریب روز عادی ۱٫۵: هر ۶۰ دقیقه اضافه‌کاری، ۹۰ دقیقه محاسبه می‌شود.'],
+    'استحقاق و مانده': ['مرخصی سالانه‌ی هر کارمند و اینکه مانده‌ی سال قبل و کمبود مانده چطور رفتار کند.', 'استحقاق ۹۶۰۰ دقیقه یعنی ۱۶۰ ساعت مرخصی در سال برای هر کارمند.'],
+    'ثبت و مهلت‌ها': ['چه بازه‌ای برای ثبت مرخصی مجاز است و با چه پیش‌اطلاعی.', 'سقف فاصله‌ی آینده ۹۰ روز: مرخصیِ بیش از ۹۰ روز بعد از امروز قابل ثبت نیست.'],
+    'پیوست': ['حجم و نوع فایل‌هایی که کارمند می‌تواند به درخواست مرخصی پیوست کند.', 'حداکثر ۵۱۲۰ کیلوبایت یعنی فایل بزرگ‌تر از ۵ مگابایت پذیرفته نمی‌شود.'],
+    'ماموریت': ['قواعد ثبت ماموریت: چند روز به گذشته و آینده، یادآوری و تردد با ماموریتِ در انتظار.', 'ثبت برای گذشته ۳ روز: ماموریتِ ۴ روز قبل دیگر قابل ثبت نیست.'],
+    'برنامه‌ی هفتگی': ['روز شروع هفته، زمان ثبت برنامه‌ی هفته‌ی بعد و اینکه ثبت برنامه اجباری باشد یا نه.', ''],
+    'گزارش روزانه': ['الزام و مهلت تکمیل گزارش کارهای روزانه.', ''],
+    'تسک‌ها و پیام‌ها': ['انتقال تسک بین روزها، تسک فوری شخصی و پیام‌های تشویقی.', ''],
+    'راه‌اندازی و ثبت تردد': ['حالت راه‌اندازی نهایی، جلوگیری از ثبت تکراری و دستگاه مشترک.', ''],
+    'دورکاری': ['اجازه و قواعد دورکاری بیرون از شبکه و از طریق بات.', ''],
+    'تأخیر': ['شرط‌های تشخیص الگوهای تأخیر؛ مثلاً چند روز متوالی یا تکرار در یک روز هفته.', 'تأخیر پشت‌سرهم ۳: سه روز متوالی تأخیر به‌عنوان الگو علامت می‌خورد.'],
+    'غیبت و ساعت یکسان': ['تشخیص غیبتِ چسبیده به تعطیلی و ورود/خروج با ساعت‌های دقیقاً یکسان.', ''],
+    'ماه‌های مبنا': ['چند ماه گذشته مبنای مقایسه است و حداقل داده‌ی لازم برای معتبر بودن یک ماه.', ''],
+    'بررسی گزارش تیم': ['قواعد بررسی گزارش تیم و ثبت یادداشت و علت رد ماموریت توسط سرپرست.', ''],
+    'مرور شبانه و خلاصه‌ها': ['پیام‌های مرور شبانه و خلاصه‌ی صبحگاهی برای سرپرست و سقف طول آن‌ها.', ''],
+    'هشدارها و اعلان‌ها': ['اینکه چه رویدادهایی به سرپرست و ادمین‌ها اعلان شود.', ''],
+    'سقف‌ها': ['سقف و نحوه‌ی شمارش اصلاح رکورد توسط سرپرست.', ''],
+    'قابلیت‌های سرپرست': ['مشخص می‌کند سرپرست‌ها به چه کارهایی دسترسی دارند.', ''],
+    'زمان‌بندی': ['زمان اجرای کارهای خودکار این بخش؛ به‌صورت عبارت cron (مثلاً «* * * * *» یعنی هر دقیقه).', ''],
+    'یادآوری‌ها': ['زمان اجرای کارهای خودکارِ یادآوری و پیام؛ هر مورد یک عبارت cron است.', ''],
+    'گزارش‌ها': ['زمان ساخت و ارسال گزارش‌های دوره‌ای.', ''],
+    'پایان روز و تقویم': ['بستن رکوردهای باز و علامت‌گذاری تعطیلی/مرخصی.', ''],
+    'نگهداری و پایش': ['بک‌آپ، آرشیو، نگهداری پایگاه داده و پایش سلامت.', ''],
+  };
 
   function setInput(it, v) {
     const k = esc(it.key);
@@ -248,21 +376,33 @@
       case 'boolean':
         return `<label class="st-switch-wrap"><input type="checkbox" role="switch" class="st-switch" name="${k}" data-key="${k}" ${al}${setNorm(it, v) === 'true' ? ' checked' : ''} /><span class="st-track" aria-hidden="true"></span><span class="st-sw-on">روشن</span><span class="st-sw-off">خاموش</span></label>`;
       case 'number':
-        return `<input type="number" step="any" name="${k}" data-key="${k}" ${al} value="${esc(v)}"${it.min !== undefined ? ` min="${it.min}"` : ''}${it.max !== undefined ? ` max="${it.max}"` : ''} class="ltr-in" />`;
+        { const u = stUnit(it); const inp = `<input type="number" step="any" name="${k}" data-key="${k}" ${al} value="${esc(v)}"${it.min !== undefined ? ` min="${it.min}"` : ''}${it.max !== undefined ? ` max="${it.max}"` : ''} class="ltr-in" />`; return u ? `<span class="st-unit-wrap">${inp}<span class="st-unit" aria-hidden="true">${u}</span></span>` : inp; }
       case 'time':
         return `<input type="time" name="${k}" data-key="${k}" ${al} value="${esc(v)}" class="ltr-in" dir="ltr" />`;
       case 'enum':
         return `<select name="${k}" data-key="${k}" ${al}>${it.values.map((o) => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc(setEnumLabel(it, o))}</option>`).join('')}</select>`;
       case 'weekdays':
         return `<div class="chk-row" data-key="${k}" role="group" ${al}>${WEEKDAY_ORDER.map(([d, n]) => `<label class="chk st-pill"><input type="checkbox" value="${d}"${(v || []).includes(d) ? ' checked' : ''} /><span>${n}</span></label>`).join('')}</div>`;
-      default: // cron | string | timezone
+      case 'multiselect':
+        return `<div class="chk-row st-multi" data-key="${k}" role="group" ${al}>${(it.values || []).map((o) => `<label class="chk st-pill"><input type="checkbox" value="${esc(o)}"${(v || []).includes(o) ? ' checked' : ''} /><span>${esc(stCapLabel(o))}</span></label>`).join('')}</div>`;
+      case 'cron': {
+        const hm = cronHuman(v);
+        return `<div class="st-cron" data-mode="${esc(cronParse(v).mode)}">
+          <input type="text" name="${k}" data-key="${k}" ${al} value="${esc(v)}" dir="ltr" class="ltr-in st-cron-raw" autocomplete="off" spellcheck="false" />
+          <div class="st-cron-summary"><span class="st-cron-ico" aria-hidden="true">${icon('clock')}</span><div class="st-cron-txt"><strong data-cron-text>${esc(hm.text)}</strong><small class="st-cron-code" data-cron-sub dir="ltr">${esc(v)}</small></div><button type="button" class="btn small st-cron-edit" data-cron-edit aria-expanded="false">تغییر زمان</button></div>
+          <div class="st-cron-panel" data-cron-panel hidden></div>
+        </div>`;
+      }
+      default: // string | timezone
         return `<input type="text" name="${k}" data-key="${k}" ${al} value="${esc(v)}" dir="ltr" class="ltr-in" autocomplete="off" spellcheck="false" />`;
     }
   }
 
   function setHint(it) {
     const bits = [];
-    if (it.type === 'number' && (it.min !== undefined || it.max !== undefined)) bits.push(`بازه: ${it.min !== undefined ? it.min : '…'} تا ${it.max !== undefined ? it.max : '…'}`);
+    if (it.type === 'number' && it.min !== undefined && it.max !== undefined) bits.push(`بازه: ${it.min} تا ${it.max}`);
+    else if (it.type === 'number' && it.min !== undefined) bits.push(`حداقل: ${it.min}`);
+    else if (it.type === 'number' && it.max !== undefined) bits.push(`حداکثر: ${it.max}`);
     return bits.join(' · ');
   }
 
@@ -271,6 +411,7 @@
     if (!el) return undefined;
     if (it.type === 'boolean') return el.checked ? 'true' : 'false';
     if (it.type === 'weekdays') return $$('input:checked', el).map((c) => Number(c.value));
+    if (it.type === 'multiselect') return $$('input:checked', el).map((c) => c.value);
     if (it.type === 'time' && window.TimeInput) { const t = window.TimeInput.parse(el.value); return t.ok ? t.value : el.value; } // H4: ساعت تایپی همیشه HH:MM
     return el.value;
   }
@@ -283,6 +424,7 @@
     time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     enum: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
     weekdays: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    multiselect: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
     date: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     timezone: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
     cron: '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
@@ -307,6 +449,8 @@
     planning: ['attendance', 'قواعد برنامه‌ی هفتگی و گزارش روزانه را تنظیم کنید.'],
     performance: ['trend', 'وزن‌ها و قواعد محاسبه‌ی امتیاز عملکرد را مدیریت کنید.'],
     disputes: ['disputes', 'مهلت و روند ثبت و رسیدگی به اعتراض‌ها را تعیین کنید.'],
+    supervisors: ['employees', 'قواعد و محدودیت‌های سرپرست‌ها، مرور شبانه و صف تأییدها را مدیریت کنید.'],
+    location: ['audit', 'ثبت تردد با لوکیشن و محدوده‌های مجاز را مدیریت کنید.'],
   };
   const stGroupMeta = (g) => ST_GROUP_META[g] || ['settings', 'تنظیمات این بخش را بررسی و مدیریت کنید.'];
 
@@ -322,9 +466,96 @@
       const groupKeys = Object.keys(data.groups).filter((g) => items.some((i) => i.group === g));
       const draftOf = (it) => (it.key in drafts ? drafts[it.key] : it.value);
       const isDirty = (it) => it.key in drafts && setNorm(it, drafts[it.key]) !== setNorm(it, it.value);
+      const tabOf = {}; // گروه ← شناسه‌ی تب فعال (بعد از repaint هم می‌ماند)
+
+      // ----- خلاصه و جمله‌ی اثرِ زنده‌ی هر زیربخش (از مقدارهای فعلی/ذخیره‌نشده ساخته می‌شود) -----
+      const V = (k) => (byKey[k] ? draftOf(byKey[k]) : undefined);
+      const N = (k) => Number(V(k));
+      const ON = (k) => !!byKey[k] && setNorm(byKey[k], V(k)) === 'true';
+      const addMin = (t, d) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t)); if (!m) return String(t); const x = (((Number(m[1]) * 60 + Number(m[2]) + d) % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+      const dur = (min) => { const n = Math.max(0, Math.round(Number(min) || 0)); const h = Math.floor(n / 60); const m = n % 60; return h && m ? `${fmt.num(h)} ساعت و ${fmt.num(m)} دقیقه` : (h ? `${fmt.num(h)} ساعت` : `${fmt.num(m)} دقیقه`); };
+      const stFa = (x) => (window.Jalali && typeof window.Jalali.toFaDigits === 'function' ? window.Jalali.toFaDigits(String(x)) : String(x)); // ارقام فارسی در خلاصه‌ی تنظیمات
+      const ST_ZERO_TEXT = { breakMaxPerDay: 'بدون سقف', maxLunchMinutes: 'بدون سقف', lateGraceMinutes: 'بدون مهلت', earlyGraceMinutes: 'بدون مهلت' };
+      const ST_SUM = {
+        'ساعت و منطقه‌ی زمانی': ['workDayStart', 'workDayEnd', 'timezone', 'dailyTargetMinutes'],
+        'تأخیر و زودتر رفتن': ['lateGraceMinutes', 'earlyGraceMinutes', 'lateCountsFrom'],
+        'ناهار': ['fixedLunchDeductMinutes', 'lunchWindowStart', 'lunchWindowEnd', 'fixedLunchMode'],
+        'خروج و ورود مجدد': ['maxReEntriesPerDay'],
+        'استراحت': ['paidBreakCount', 'paidBreakMinutes', 'breakMaxPerDay'],
+        'پیام خودکار استراحت و ناهار': ['scheduledBreakEnabled', 'scheduledBreakStart', 'scheduledLunchEnabled', 'scheduledLunchStart'],
+        'هشدار و علامت‌گذاری': ['longOpenBreakMinutes', 'outsideShiftMarginMinutes'],
+      };
+      const sumVal = (k) => {
+        const it = byKey[k]; if (!it) return '';
+        if (k === 'maxReEntriesPerDay' && ON('maxReEntriesUnlimited')) return 'نامحدود';
+        if (k === 'paidBreakCount' && ON('paidBreakCountUnlimited')) return 'نامحدود';
+        if (it.type === 'number' && Number(V(k)) === 0 && ST_ZERO_TEXT[k]) return ST_ZERO_TEXT[k];
+        const base = setShow(it, V(k)); const u = stUnit(it);
+        return u && it.type === 'number' ? `${base} ${u}` : base;
+      };
+      const ST_EFFECT = {
+        'ساعت و منطقه‌ی زمانی': () => `روز کاری عمومی از ${V('workDayStart')} تا ${V('workDayEnd')} (${V('timezone')}) است؛ هدف ساعت مفید روزانه ${dur(N('dailyTargetMinutes'))}.`,
+        'تأخیر و زودتر رفتن': () => {
+          const g = N('lateGraceMinutes'); const e = N('earlyGraceMinutes'); const st = V('workDayStart'); const en = V('workDayEnd');
+          const late = g === 0 ? `هر ورود بعد از ${st} تأخیر حساب می‌شود` : `ورود تا ${addMin(st, g)} بدون تأخیر است و بعد از آن تأخیر از ${V('lateCountsFrom') === 'after_grace' ? addMin(st, g) : st} محاسبه می‌شود`;
+          const early = e === 0 ? `هر خروج قبل از ${en} «زودتر رفتن» است` : `خروج تا ${addMin(en, -e)} «زودتر رفتن» حساب نمی‌شود`;
+          return `با ساعت کاری عمومی: ${late}؛ ${early}.`;
+        },
+        'ناهار': () => {
+          const ded = N('fixedLunchDeductMinutes');
+          if (!ded) return 'کسر ثابت ناهار خاموش است؛ فقط ناهارِ ثبت‌شده از ساعت مفید کم می‌شود.';
+          if (V('fixedLunchMode') === 'always') return `پس از ${dur(N('fixedLunchMinPresenceMinutes'))} حضور، به هر کارمند ${dur(ded)} ناهار کسر می‌شود؛ حتی اگر در بازه‌ی ناهار در شرکت نبوده باشد.`;
+          return `کارمندی که دست‌کم ${dur(N('fixedLunchMinOverlapMinutes'))} از بازه‌ی ${V('lunchWindowStart')} تا ${V('lunchWindowEnd')} در شرکت باشد، ${ON('fixedLunchProRate') ? `به‌نسبت حضورش در بازه (حداکثر ${dur(ded)})` : dur(ded)} ناهار کسر می‌شود؛ کسی که در این بازه حاضر نبوده کسری ندارد.`;
+        },
+        'خروج و ورود مجدد': () => {
+          if (ON('maxReEntriesUnlimited')) return 'هر کارمند هر چند بار بخواهد می‌تواند در روز خارج شود و دوباره وارد شود.';
+          const n = N('maxReEntriesPerDay');
+          return n === 0 ? 'ورود مجدد بعد از خروج ممکن نیست.' : `هر کارمند در روز حداکثر ${fmt.num(n)} بار می‌تواند بعد از خروج، ورود مجدد بزند.`;
+        },
+        'استراحت': () => {
+          const unl = ON('paidBreakCountUnlimited'); const cnt = N('paidBreakCount'); const min = N('paidBreakMinutes'); const cap = N('breakMaxPerDay');
+          if (!unl && (cnt === 0 || min === 0)) return 'استراحت با حقوق خاموش است؛ همه‌ی استراحت‌ها از ساعت مفید کم می‌شود.';
+          return `تا ${unl ? 'هر تعداد' : fmt.num(cnt)} استراحت کوتاه و در مجموع ${dur(min)} با حقوق حساب می‌شود${cap ? `؛ شروع استراحت در روز حداکثر ${fmt.num(cap)} بار مجاز است` : ''}.`;
+        },
+        'قواعد اضافه‌کاری': () => {
+          if (!ON('overtimeEnabled')) return 'محاسبه‌ی اضافه‌کاری خاموش است.';
+          const min = N('overtimeMinMinutes'); const cap = N('overtimeDailyCapMinutes'); const mcap = N('overtimeMonthlyCapMinutes');
+          return `اضافه‌کاری ${ON('overtimeRequiresApproval') ? 'پس از تأیید مدیر' : 'به‌صورت خودکار'} حساب می‌شود${min ? `؛ کمتر از ${dur(min)} در روز حساب نمی‌شود` : ''}؛ ${cap ? `سقف روزانه ${dur(cap)}` : 'بدون سقف روزانه'}${mcap ? ` و سقف ماهانه ${dur(mcap)}` : ''}.`;
+        },
+        'ضریب و گرد کردن': () => `هر ۶۰ دقیقه اضافه‌کاری در روز عادی ${dur(60 * N('overtimeFactor'))} و در روز تعطیل ${dur(60 * N('overtimeHolidayFactor'))} محاسبه می‌شود؛ گرد کردن با گام ${dur(N('overtimeRoundStep'))} (${setEnumLabel(byKey.overtimeRounding, V('overtimeRounding'))}).`,
+        'ثبت و مهلت‌ها': () => `ثبت مرخصی برای گذشته ${ON('leaveAllowPastRequests') ? `تا ${fmt.num(N('leaveMaxPastDays'))} روز قبل` : 'مجاز نیست'}؛ برای آینده تا ${fmt.num(N('leaveMaxFutureDays'))} روز بعد${N('leaveMinNoticeHours') ? `؛ حداقل ${fmt.num(N('leaveMinNoticeHours'))} ساعت پیش‌اطلاع` : ''}.`,
+        'دورکاری': () => (ON('remoteWorkEnabled') ? `دورکاری بیرون از شبکه مجاز است${ON('remoteWorkBotEnabled') ? ' و از طریق بات هم ثبت می‌شود' : ''}؛ هر دورکاری حداکثر ${fmt.num(N('remoteWorkMaxOpenHours'))} ساعت باز می‌ماند.` : 'دورکاری بیرون از شبکه خاموش است.'),
+        'برنامه‌ی هفتگی': () => `الزام ثبت برنامه‌ی هفتگی: ${setEnumLabel(byKey.planGateMode, V('planGateMode'))}؛ حداقل ${fmt.num(N('planMinTasks'))} تسک در برنامه.`,
+        'گزارش روزانه': () => `الزام گزارش روزانه: ${setEnumLabel(byKey.dailyReportGateMode, V('dailyReportGateMode'))}؛ تکمیل گزارش روزهای گذشته تا ${fmt.num(N('reportBackfillDays'))} روز بعد مجاز است.`,
+        'پیام خودکار استراحت و ناهار': () => {
+          const b = ON('scheduledBreakEnabled'); const l = ON('scheduledLunchEnabled');
+          if (!b && !l) return 'هر دو پیام خاموش‌اند؛ ربات خودکار پیامی نمی‌فرستد.';
+          return `${b ? `استراحت ساعت ${V('scheduledBreakStart')} (${dur(N('scheduledBreakMinutes'))})` : 'پیام استراحت خاموش'}؛ ${l ? `ناهار ساعت ${V('scheduledLunchStart')} (${dur(N('scheduledLunchMinutes'))})` : 'پیام ناهار خاموش'}. پیام برای هر کارمندِ حاضر در شرکت ارسال می‌شود.`;
+        },
+      };
+      const liveHtml = (sec) => {
+        const keys = (ST_SUM[sec] || items.filter((i) => i.section === sec && ['boolean', 'number', 'enum', 'time', 'date'].includes(i.type)).slice(0, 4).map((i) => i.key)).filter((k) => byKey[k]);
+        const fx = ST_EFFECT[sec]; let text = '';
+        try { text = fx ? stFa(fx()) : ''; } catch (_) { text = ''; }
+        if (!keys.length && !text) return '';
+        const chips = keys.map((k) => { const it = byKey[k]; const on = it.type === 'boolean' ? ` data-on="${ON(k) ? '1' : '0'}"` : ''; return `<span class="st-chip"${on}><span class="st-chip-k">${esc(setShort(it))}</span><bdi class="st-chip-v">${esc(stFa(sumVal(k)))}</bdi></span>`; }).join('');
+        return `${chips ? `<div class="st-chips" aria-label="خلاصه‌ی وضعیت فعلی">${chips}</div>` : ''}${text ? `<p class="st-effect"><span class="st-effect-ico" aria-hidden="true">${ST_TIP_ICO}</span><span>${esc(text)}</span></p>` : ''}`;
+      };
+
+      // تنظیم وابسته (dependsOn: { key, equals }): تا وقتی شرط برقرار نیست کم‌رنگ می‌شود (ویرایش‌پذیر می‌ماند)
+      const depMet = (it) => {
+        const d = it.dependsOn; const p = d && byKey[d.key];
+        return !p || setNorm(p, draftOf(p)) === setNorm(p, d.equals);
+      };
+      const depText = (it) => {
+        const d = it.dependsOn; const p = d && byKey[d.key];
+        if (!p) return '';
+        const want = p.type === 'boolean' ? (d.equals ? 'روشن' : 'خاموش') : `«${setEnumLabel(p, d.equals)}»`;
+        return `فقط وقتی «${setShort(p)}» ${want} باشد اثر دارد.`;
+      };
 
       // فیلد عریض: روز هفته، cron، رشته و enum با برچسب گزینه‌ی بلند
-      const isFull = (it) => ['weekdays', 'cron', 'string'].includes(it.type) || (it.type === 'enum' && it.values.some((o) => setEnumLabel(it, o).length > 24));
+      const isFull = (it) => ['weekdays', 'multiselect', 'cron', 'string'].includes(it.type) || (it.type === 'enum' && it.values.some((o) => setEnumLabel(it, o).length > 24));
       const rowHtml = (it) => {
         const short = setShort(it);
         const sub = it.label ? it.description.trim() : ''; // توضیح یک‌خطی زیر عنوان؛ بدون برچسب، خودِ توضیح عنوان است
@@ -332,9 +563,9 @@
         const dirty = isDirty(it);
         const did = `st-d-${esc(it.key)}`;
         const hint = setHint(it);
-        const ltrDef = ['time', 'timezone', 'cron', 'number', 'date'].includes(it.type);
+        const ltrDef = ['time', 'timezone', 'number', 'date'].includes(it.type);
         return `
-        <div class="st-field${isFull(it) ? ' full' : ''}${dirty ? ' dirty' : ''}${it.isDefault ? '' : ' changed'}" data-row="${esc(it.key)}" data-type="${esc(it.type)}">
+        <div class="st-field${isFull(it) ? ' full' : ''}${dirty ? ' dirty' : ''}${it.isDefault ? '' : ' changed'}${it.dependsOn && !depMet(it) ? ' st-inactive' : ''}" data-row="${esc(it.key)}" data-type="${esc(it.type)}"${it.dependsOn ? ` data-dep="${esc(it.dependsOn.key)}"` : ''}>
           <div class="st-head">
             <span class="st-ico" aria-hidden="true">${stIco(it.type)}</span>
             <div class="st-titles">
@@ -348,8 +579,52 @@
             ${more ? `<button type="button" class="st-more" data-more aria-expanded="false" aria-controls="${did}">${ST_TIP_ICO}<span class="st-more-t">نکته‌ی بیشتر</span></button>` : ''}
           </div>` : ''}
           ${more ? `<div class="st-desc st-hint" id="${did}"><span class="st-tip-bar" aria-hidden="true"></span><p>${esc(it.hint.trim())}</p></div>` : ''}
+          ${it.dependsOn ? `<p class="st-dep-note" role="note">${esc(depText(it))}</p>` : ''}
           <div class="st-foot"><span class="st-def" title="${esc(it.key)}"><span class="st-def-k">پیش‌فرض</span><bdi dir="${ltrDef ? 'ltr' : 'auto'}">${esc(setShow(it, it.default))}</bdi></span>${it.isDefault ? '' : `<button type="button" class="btn ghost small st-reset" data-reset="${esc(it.key)}" title="بازگشت به پیش‌فرض" aria-label="بازگشت «${esc(short)}» به پیش‌فرض">${ST_RESET_ICO}<span>بازنشانی</span></button>`}</div>
         </div>`;
+      };
+
+      // کارت «تنظیمات مرتبط در بخش‌های دیگر»: فقط نمایش + رفتن به ردیف اصلی (ویرایش دوبل نمی‌کند تا drafts به‌هم نخورد)
+      const relatedOf = (g) => items.filter((i) => Array.isArray(i.related) && i.related.includes(g) && i.group !== g);
+      const relTone = (k) => [...String(k || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % 6; // رنگ ثابت برای هر بخش مبدأ (فقط ظاهر)
+      const relatedInner = (g) => relatedOf(g).map((it) => {
+        const v = it.key in drafts ? drafts[it.key] : it.value;
+        const ltr = ['time', 'timezone', 'cron', 'number', 'date'].includes(it.type);
+        return `<li class="st-rel-item" data-tone="${relTone(it.group)}">
+          <div class="st-rel-main"><span class="st-rel-name">${esc(setShort(it))}</span><span class="st-rel-group muted small">${esc(it.groupLabel || data.groups[it.group] || '')}</span></div>
+          <bdi class="st-rel-val" dir="${ltr ? 'ltr' : 'auto'}">${esc(setShow(it, setNorm(it, v) === setNorm(it, it.value) ? it.value : v))}${it.key in drafts && isDirty(it) ? ' <span class="st-tag">ذخیره‌نشده</span>' : ''}</bdi>
+          <button type="button" class="btn ghost small" data-goto="${esc(it.key)}" aria-label="رفتن به تنظیم «${esc(setShort(it))}» در بخش ${esc(it.groupLabel || '')}">رفتن به تنظیم</button>
+        </li>`;
+      }).join('');
+      const relatedCard = (g) => (relatedOf(g).length ? `<section class="st-related" aria-labelledby="st-rel-h-${esc(g)}">
+          <h4 id="st-rel-h-${esc(g)}">تنظیمات مرتبط در بخش‌های دیگر</h4>
+          <p class="muted small">این موارد روی رفتار سرپرست‌ها اثر دارند ولی در بخش خودشان ویرایش می‌شوند.</p>
+          <ul class="st-rel-list" data-related="${esc(g)}">${relatedInner(g)}</ul>
+        </section>` : '');
+
+      // بخش‌بندی: هر section یک کارت (تب) با عنوان، توضیح ساده، مثال، خلاصه و جمله‌ی اثرِ زنده؛ ردیف‌ها فشرده و موارد تخصصی زیر «پیشرفته»
+      const fieldGroups = (g, list) => {
+        const chunks = [];
+        list.forEach((it, i) => {
+          const sec = it.section || '';
+          if (i === 0 || (list[i - 1].section || '') !== sec) chunks.push({ sec, idx: i, rows: [] });
+          chunks[chunks.length - 1].rows.push(it);
+        });
+        const secChunks = chunks.filter((c) => c.sec);
+        const tabbed = secChunks.length >= 2;
+        const cur = tabbed ? (secChunks.some((c) => String(c.idx) === String(tabOf[g])) ? String(tabOf[g]) : String(secChunks[0].idx)) : '';
+        const tabs = tabbed
+          ? `<div class="st-tabs" role="tablist" aria-label="زیربخش‌ها" data-tabs="${esc(g)}">${secChunks.map((c) => `<button type="button" role="tab" class="st-tab" data-tab="${c.idx}" aria-selected="${String(c.idx) === cur}"><span>${esc(c.sec)}</span><span class="st-tab-n">${fmt.num(c.rows.length)}</span></button>`).join('')}</div>` : '';
+        return tabs + chunks.map((c) => {
+          const help = ST_SECTION_HELP[c.sec];
+          const live = c.sec ? liveHtml(c.sec) : '';
+          const head = c.sec ? `<header class="st-group-head"><h4 class="st-section" id="st-sec-${esc(g)}-${c.idx}">${esc(c.sec)}</h4><span class="st-group-count">${fmt.num(c.rows.length)} تنظیم</span>${help ? `<p class="st-group-what">${esc(help[0])}</p>${help[1] ? `<p class="st-group-eg"><span>مثال</span>${esc(help[1])}</p>` : ''}` : ''}<div class="st-live" data-live="${esc(c.sec)}">${live}</div></header>` : '';
+          const basic = c.rows.filter((r) => !r.advanced); const adv = c.rows.filter((r) => r.advanced);
+          const openAdv = adv.some((r) => isDirty(r) || !r.isDefault);
+          const advHtml = adv.length ? `<details class="st-adv"${openAdv ? ' open' : ''}><summary><span class="st-adv-t">تنظیمات پیشرفته</span><span class="st-adv-n">${fmt.num(adv.length)}</span><span class="st-adv-h">مقدار پیش‌فرض برای بیشتر سازمان‌ها مناسب است</span></summary><div class="st-fields st-fields-adv">${adv.map(rowHtml).join('')}</div></details>` : '';
+          const off = tabbed && c.sec && String(c.idx) !== cur ? ' st-tab-off' : '';
+          return `<section class="st-group${c.sec ? '' : ' st-group-plain'}${off}" data-sec-idx="${c.idx}">${head}<div class="st-fields">${basic.map(rowHtml).join('')}</div>${advHtml}</section>`;
+        }).join('');
       };
 
       const groupBody = (g) => {
@@ -357,7 +632,9 @@
         const notes = [];
         if (IMPACT_GROUPS.has(g)) notes.push(`<div class="st-banner st-banner-warn" role="note"><span class="st-banner-ico" aria-hidden="true">${icon('alert')}</span><p>${esc(IMPACT_SHORT)}</p></div>`);
         if (g === 'schedule') notes.push(`<div class="st-banner st-banner-info" role="note"><span class="st-banner-ico" aria-hidden="true">${icon('clock')}</span><p>تغییر زمان‌بندی بدون ری‌استارت و بلافاصله اعمال می‌شود. مقدار پیش‌فرض از فایل <code class="ltr">.env</code> می‌آید.</p></div>`);
-        return `${notes.join('')}<div class="st-fields">${list.map(rowHtml).join('')}</div>
+        if (g === 'supervisors' && AP.supervisorsPanel && AP.can('supervisors.manage')) notes.push(AP.supervisorsPanel.html()); // فاز C
+        const extra = g === 'location' && AP.workLocations ? AP.workLocations.html() : '';
+        return `${notes.join('')}${fieldGroups(g, list)}${extra}${relatedCard(g)}
           <div class="st-actionbar" data-bar="${esc(g)}">
             <div class="st-save-state"><span class="st-status-dot" aria-hidden="true"></span><span class="st-pending" data-pending="${esc(g)}" aria-live="polite">تغییری ذخیره‌نشده نیست</span></div>
             <div class="form-msg" data-msg></div>
@@ -369,14 +646,14 @@
       };
 
       const html = `
-        <div class="view-header st-page-header"><div><h2>تنظیمات</h2><p class="sub st-page-intro">تنظیمات اصلی سامانه را به تفکیک بخش مدیریت کنید. هر تغییر با دلیل ذخیره و در «گزارش رویدادها» ثبت می‌شود؛ تعطیلات در صفحه‌ی «تعطیلات» است.</p></div></div>
+        ${AP.glance({ hero: { title: 'تنظیمات', icon: 'settings', metaHtml: 'تنظیمات اصلی سامانه را به تفکیک بخش مدیریت کنید. هر تغییر با دلیل ذخیره و در «گزارش رویدادها» ثبت می‌شود؛ تعطیلات در صفحه‌ی «تعطیلات» است.' } })}
         <div class="st-layout">
           <aside class="card st-nav">
             <div class="st-nav-head">
               <span class="st-nav-ico" aria-hidden="true">${icon('settings')}</span>
               <div><h3>تنظیمات سیستم</h3><div class="muted small">${fmt.num(items.length)} تنظیم در ${fmt.num(groupKeys.length)} بخش</div></div>
             </div>
-            <label class="field st-search"><span class="sr-only">جستجو در تنظیمات</span><input type="search" id="set-q" placeholder="جستجو در تنظیمات…" autocomplete="off" /></label>
+            <label class="field st-search"><span class="sr-only">جستجو در تنظیمات</span><input type="search" id="set-q" placeholder="جستجو در تنظیمات… (کلید /)" autocomplete="off" /></label>
             <nav aria-label="بخش‌های تنظیمات">${groupKeys.map((g, i) => `
               <button type="button" class="st-nav-item" data-go="${esc(g)}"${i === 0 ? ' aria-current="true"' : ''}>
                 <span class="st-nav-item-ico" aria-hidden="true">${icon(stGroupMeta(g)[0])}</span>
@@ -403,6 +680,10 @@
         html,
         mount(page) {
           let active = groupKeys[0];
+          const mountSupervisors = () => { if (AP.supervisorsPanel && AP.can('supervisors.manage') && $('[data-sup-panel]', page)) AP.supervisorsPanel.mount(page); }; // فاز C؛ بعد از هر repaint گروه دوباره
+          mountSupervisors();
+          const mountLocations = () => { if (AP.workLocations && $('[data-loc-panel]', page)) AP.workLocations.mount(page); }; // محدوده‌های لوکیشن؛ بعد از هر repaint دوباره
+          mountLocations();
           const stickyTop = $('.topbar');
           if (stickyTop && page.style) page.style.setProperty('--st-sticky-top', `${stickyTop.offsetHeight}px`);
           const msgOf = (g) => $(`.st-panel[data-group="${CSS.escape(g)}"] [data-msg]`, page);
@@ -418,8 +699,10 @@
             if (pend) pend.textContent = n ? `${fmt.num(n)} تغییر ذخیره‌نشده` : 'تغییری ذخیره‌نشده نیست';
             const dis = $(`[data-discard="${CSS.escape(g)}"]`, page);
             if (dis) dis.disabled = n === 0;
+            refreshLive(g);
             refreshStats();
           };
+          const refreshLive = (g) => { $$('[data-live]', $(`.st-panel[data-group="${CSS.escape(g)}"]`, page)).forEach((el) => { el.innerHTML = liveHtml(el.dataset.live); }); };
           const refreshStats = () => {
             const ch = $('[data-stat="changed"]', page);
             const dr = $('[data-stat="dirty"]', page);
@@ -430,10 +713,71 @@
             const body = $(`.st-panel[data-group="${CSS.escape(g)}"] .st-body`, page);
             body.innerHTML = groupBody(g);
             bind(g);
+            if (g === 'supervisors') mountSupervisors();
+            if (g === 'location') mountLocations();
             refreshSave(g);
             applyFilter();
           };
           const applyReset = (g) => { const m = msgOf(g); if (m) { m.className = 'form-msg'; m.textContent = ''; } };
+
+          // ویجت زمان‌بندی: خلاصه‌ی فارسی + دکمه‌ی «تغییر زمان» با انتخاب‌های ساده؛ حالت «پیشرفته» خودِ عبارت cron را نشان می‌دهد
+          function mountCron(row) {
+            const box = $('.st-cron', row); if (!box) return;
+            const raw = $('.st-cron-raw', box); const panel = $('[data-cron-panel]', box); const btn = $('[data-cron-edit]', box);
+            const txt = $('[data-cron-text]', box); const sub = $('[data-cron-sub]', box);
+            const opts = (arr, cur, fmtFn) => arr.map((x) => `<option value="${x}"${Number(x) === Number(cur) ? ' selected' : ''}>${fmtFn ? fmtFn(x) : fmt.num(x)}</option>`).join('');
+            const range = (a, b, st = 1) => { const r = []; for (let i = a; i <= b; i += st) r.push(i); return r; };
+            const minuteList = (cur) => [...new Set([...range(0, 55, 5), cur])].sort((a, b) => a - b);
+            const MODES = [['minutes', 'هر چند دقیقه'], ['hours', 'هر چند ساعت'], ['daily', 'روزانه / روزهای مشخص'], ['custom', 'پیشرفته']];
+            let mode = cronParse(raw.value).mode;
+            const paint = () => {
+              const st = cronParse(raw.value);
+              const h = cronHuman(raw.value);
+              txt.textContent = h.text; sub.textContent = raw.value; box.dataset.mode = mode;
+              box.classList.toggle('is-bad', h.text === 'عبارت نامعتبر');
+              if (panel.hidden) return;
+              const cur = st.mode === mode ? st : null;
+              let body = '';
+              if (mode === 'minutes') {
+                const c = cur || { n: 5, win: null };
+                body = `<div class="st-cron-line"><span>هر</span><select data-c="n" aria-label="فاصله‌ی دقیقه">${opts([1, 2, 3, 5, 10, 15, 20, 30], c.n)}</select><span>دقیقه یک بار اجرا شود</span></div>
+                  <label class="st-cron-check"><input type="checkbox" data-c="win"${c.win ? ' checked' : ''} /><span>فقط در بازه‌ی ساعتی مشخص</span></label>
+                  <div class="st-cron-line"${c.win ? '' : ' hidden'} data-c-winrow><span>از ساعت</span><select data-c="wa" aria-label="از ساعت">${opts(range(0, 23), c.win ? c.win[0] : 8, (x) => `${cPad(x)}:00`)}</select><span>تا پایانِ ساعت</span><select data-c="wb" aria-label="تا ساعت">${opts(range(0, 23), c.win ? c.win[1] : 17, (x) => `${cPad(x)}`)}</select></div>`;
+              } else if (mode === 'hours') {
+                const c = cur || { n: 1, m: 0 };
+                body = `<div class="st-cron-line"><span>هر</span><select data-c="n" aria-label="فاصله‌ی ساعت">${opts([1, 2, 3, 4, 6, 8, 12], c.n)}</select><span>ساعت، در دقیقه‌ی</span><select data-c="m" aria-label="دقیقه">${opts(minuteList(c.m), c.m)}</select></div>`;
+              } else if (mode === 'daily') {
+                const c = cur || { h: 8, m: 0, days: [0, 1, 2, 3, 4, 5, 6] };
+                body = `<div class="st-cron-line"><span>ساعت</span><select data-c="h" aria-label="ساعت">${opts(range(0, 23), c.h, (x) => cPad(x))}</select><span>:</span><select data-c="m" aria-label="دقیقه">${opts(minuteList(c.m), c.m, (x) => cPad(x))}</select></div>
+                  <div class="st-cron-days" role="group" aria-label="روزهای هفته">${CRON_DAYS.map(([d, n]) => `<label class="chk st-pill"><input type="checkbox" data-c="day" value="${d}"${c.days.includes(d) ? ' checked' : ''} /><span>${n}</span></label>`).join('')}<button type="button" class="st-cron-all" data-cron-all>همه‌ی روزها</button></div>`;
+              } else {
+                body = '<p class="st-cron-help">عبارت cron را مستقیم بنویسید: «دقیقه ساعت روز-ماه ماه روز-هفته». مثال: <bdi dir="ltr">0 17 * * *</bdi> یعنی هر روز ساعت ۱۷:۰۰. فیلد بالا ویرایش‌پذیر است.</p>';
+              }
+              panel.innerHTML = `<div class="st-cron-modes" role="tablist" aria-label="نوع زمان‌بندی">${MODES.map(([m, n]) => `<button type="button" role="tab" class="st-cron-mode" data-cron-mode="${m}" aria-selected="${m === mode}">${n}</button>`).join('')}</div><div class="st-cron-body">${body}</div>`;
+            };
+            const commit = (expr) => { raw.value = expr; raw.dispatchEvent(new Event('input', { bubbles: true })); paint(); };
+            const read = () => {
+              const g = (n) => $(`[data-c="${n}"]`, panel); const num = (n) => Number(g(n).value);
+              if (mode === 'minutes') { const win = g('win').checked ? [Math.min(num('wa'), num('wb')), Math.max(num('wa'), num('wb'))] : null; return { mode, n: num('n'), win }; }
+              if (mode === 'hours') return { mode, n: num('n'), m: num('m') };
+              const days = $$('[data-c="day"]:checked', panel).map((c) => Number(c.value));
+              return { mode, h: num('h'), m: num('m'), days: days.length ? days : [0, 1, 2, 3, 4, 5, 6] };
+            };
+            btn.addEventListener('click', () => { panel.hidden = !panel.hidden; btn.setAttribute('aria-expanded', String(!panel.hidden)); btn.textContent = panel.hidden ? 'تغییر زمان' : 'بستن'; mode = cronParse(raw.value).mode; paint(); });
+            panel.addEventListener('click', (e) => {
+              const mb = e.target.closest('[data-cron-mode]');
+              if (mb) {
+                mode = mb.dataset.cronMode;
+                if (mode === 'custom') { paint(); const r = raw; r.focus(); return; }
+                const st = cronParse(raw.value).mode === mode ? cronParse(raw.value) : (mode === 'minutes' ? { mode, n: 5, win: null } : (mode === 'hours' ? { mode, n: 1, m: 0 } : { mode, h: 8, m: 0, days: [0, 1, 2, 3, 4, 5, 6] }));
+                commit(cronBuild(st)); return;
+              }
+              if (e.target.closest('[data-cron-all]')) { $$('[data-c="day"]', panel).forEach((c) => { c.checked = true; }); commit(cronBuild(read())); }
+            });
+            panel.addEventListener('change', (e) => { if (e.target.matches('[data-c]')) commit(cronBuild(read())); });
+            raw.addEventListener('input', () => { if (mode !== 'custom' && !panel.contains(document.activeElement)) mode = cronParse(raw.value).mode; txt.textContent = cronHuman(raw.value).text; sub.textContent = raw.value; box.classList.toggle('is-bad', cronHuman(raw.value).text === 'عبارت نامعتبر'); });
+            paint();
+          }
 
           function bind(g) {
             const card = $(`.st-panel[data-group="${CSS.escape(g)}"]`, page);
@@ -446,11 +790,13 @@
                 row.classList.toggle('dirty', it.key in drafts);
                 const tag = $('[data-dirty]', row);
                 if (tag) tag.hidden = !(it.key in drafts);
+                $$('.st-field[data-dep]', card).forEach((r) => { const d = byKey[r.dataset.row]; if (d) r.classList.toggle('st-inactive', !depMet(d)); });
                 refreshSave(g);
                 applyReset(g);
               };
               $$('input, select', row).forEach((el) => { el.addEventListener('input', onChange); el.addEventListener('change', onChange); });
               if (it.key in drafts) row.classList.add('dirty');
+              if (it.type === 'cron') mountCron(row);
             });
             $$('[data-more]', card).forEach((b) => b.addEventListener('click', () => {
               const d = $(`#${CSS.escape(b.getAttribute('aria-controls'))}`, card);
@@ -492,9 +838,13 @@
           async function saveGroup(g) {
             const dirty = items.filter((i) => i.group === g && isDirty(i));
             if (!dirty.length) return;
+            // فاز B: خاموش‌کردن قابلیتِ سرپرست‌ها ⇒ هشدار صریح (فوری، و صف فقط برای ادمین‌ها)
+            const capIt = dirty.find((i) => i.key === ST_CAP_KEY);
+            const off = capIt ? stCapsTurnedOff(capIt, drafts[capIt.key]) : [];
+            const capWarn = off.length ? ` خاموش می‌شود: ${off.map(stCapLabel).join('، ')}. ${ST_CAP_WARN}` : '';
             const reason = await AP.askReason({
               title: 'ذخیره‌ی تنظیمات',
-              message: `${fmt.num(dirty.length)} تنظیم تغییر می‌کند: ${dirty.map(setShort).join('؛ ')}.${IMPACT_GROUPS.has(g) ? ` ${IMPACT_TEXT}` : ''}`,
+              message: `${fmt.num(dirty.length)} تنظیم تغییر می‌کند: ${dirty.map(setShort).join('؛ ')}.${IMPACT_GROUPS.has(g) ? ` ${IMPACT_TEXT}` : ''}${capWarn}`,
               confirmText: 'ذخیره', placeholder: 'مثلاً: تغییر ساعت کار طبق ابلاغیه‌ی مدیریت',
             });
             if (reason === null) return;
@@ -527,11 +877,26 @@
               let shown = 0;
               $$('.st-field', card).forEach((row) => {
                 const it = byKey[row.dataset.row];
-                const hit = !q || it.description.toLowerCase().includes(q) || (it.label || '').toLowerCase().includes(q) || it.key.toLowerCase().includes(q);
+                const hit = !q || it.description.toLowerCase().includes(q) || (it.label || '').toLowerCase().includes(q) || it.key.toLowerCase().includes(q) || (it.hint || '').toLowerCase().includes(q) || (it.section || '').toLowerCase().includes(q);
                 row.classList.toggle('hidden', !hit);
                 if (hit) shown += 1;
+                [$('.st-label > span', row), $('.st-sub', row)].forEach((el) => {
+                  if (!el) return;
+                  if (el.dataset.raw === undefined) el.dataset.raw = el.textContent;
+                  const raw = el.dataset.raw; const at = q ? raw.toLowerCase().indexOf(q) : -1;
+                  if (at < 0 && el.dataset.hl !== '1') return;
+                  el.innerHTML = at < 0 ? esc(raw) : `${esc(raw.slice(0, at))}<mark class="st-mark">${esc(raw.slice(at, at + q.length))}</mark>${esc(raw.slice(at + q.length))}`;
+                  el.dataset.hl = at < 0 ? '0' : '1';
+                });
               });
               card.hidden = q ? shown === 0 : card.dataset.group !== active;
+              const curTab = tabOf[card.dataset.group] !== undefined ? String(tabOf[card.dataset.group]) : (($('.st-tab', card) || { dataset: {} }).dataset.tab);
+              $$('.st-tabs', card).forEach((t) => t.classList.toggle('hidden', !!q));
+              $$('.st-group', card).forEach((gr) => {
+                gr.classList.toggle('hidden', !!q && !$$('.st-field:not(.hidden)', gr).length);
+                if (q) gr.classList.remove('st-tab-off'); else if (curTab !== undefined && gr.dataset.secIdx !== undefined && gr.querySelector('.st-group-head')) gr.classList.toggle('st-tab-off', String(gr.dataset.secIdx) !== curTab);
+              });
+              $$('details.st-adv', card).forEach((d) => { if (q) { const has = !!$('.st-field:not(.hidden)', d); d.open = has; d.classList.toggle('hidden', !has); } else d.classList.remove('hidden'); });
               const g = card.dataset.group;
               const cnt = $(`[data-count="${CSS.escape(g)}"]`, page);
               if (cnt) cnt.textContent = fmt.num(q ? shown : items.filter((i) => i.group === g).length);
@@ -542,8 +907,48 @@
             $('#set-none', page).classList.toggle('hidden', anyGroup);
           }
 
+          // مقدار کارت «مرتبط» از items/drafts زنده خوانده می‌شود؛ هنگام ورود به بخش یا ذخیره در بخش‌های دیگر تازه می‌شود
+          function refreshRelated() {
+            $$('[data-related]', page).forEach((ul) => { ul.innerHTML = relatedInner(ul.dataset.related); });
+          }
+          function showTab(g, idx) {
+            tabOf[g] = idx;
+            const card = $(`.st-panel[data-group="${CSS.escape(g)}"]`, page); if (!card) return;
+            $$('.st-tab', card).forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === String(idx))));
+            $$('.st-group', card).forEach((gr) => { if (gr.dataset.secIdx !== undefined && gr.querySelector('.st-group-head')) gr.classList.toggle('st-tab-off', String(gr.dataset.secIdx) !== String(idx)); });
+          }
+          function gotoSetting(key) {
+            const it = byKey[key];
+            if (!it) return;
+            const q = $('#set-q', page);
+            if (q) q.value = ''; // جستجوی فعال ردیف مقصد را پنهان نکند
+            showGroup(it.group);
+            const row = $(`.st-field[data-row="${CSS.escape(key)}"]`, page);
+            if (!row) return;
+            const grp = row.closest && row.closest('.st-group'); if (grp && grp.dataset && grp.dataset.secIdx !== undefined) showTab(it.group, grp.dataset.secIdx);
+            const adv = row.closest && row.closest('details'); if (adv) adv.open = true;
+            const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+            const ctl = $('input, select', row);
+            if (ctl && typeof ctl.focus === 'function') ctl.focus({ preventScroll: true });
+            row.classList.add('st-flash');
+            setTimeout(() => row.classList.remove('st-flash'), 1800);
+          }
+          page.addEventListener('click', (e) => {
+            const b = e.target.closest && e.target.closest('[data-goto]');
+            if (b) gotoSetting(b.dataset.goto);
+            const tb = e.target.closest && e.target.closest('[data-tab]');
+            if (tb) { const card = tb.closest('.st-panel'); if (card) showTab(card.dataset.group, tb.dataset.tab); }
+            const j = e.target.closest && e.target.closest('[data-jump]');
+            if (j) {
+              const h = document.getElementById(j.dataset.jump); const grp = h && h.closest('.st-group');
+              if (grp && grp.scrollIntoView) { const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; grp.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); }
+            }
+          });
+
           function showGroup(g) {
             active = g;
+            refreshRelated();
             $$('[data-go]', page).forEach((b) => {
               if (b.dataset.go === g) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
             });
@@ -562,6 +967,18 @@
 
           groupKeys.forEach(bind);
           $('#set-q', page).addEventListener('input', applyFilter);
+          // میان‌بر: «/» رفتن به جستجو، Esc پاک‌کردن جستجو، Ctrl/⌘+S ذخیره‌ی بخش فعلی
+          const onKey = (e) => {
+            if (!page.isConnected) { document.removeEventListener('keydown', onKey); return; }
+            const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '');
+            if (e.key === '/' && !typing) { e.preventDefault(); $('#set-q', page).focus(); return; }
+            if (e.key === 'Escape' && e.target && e.target.id === 'set-q') { e.target.value = ''; applyFilter(); return; }
+            if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 's') {
+              const b = $(`[data-save="${CSS.escape(active)}"]`, page);
+              if (b) { e.preventDefault(); if (!b.disabled) b.click(); }
+            }
+          };
+          if (typeof document.addEventListener === 'function') document.addEventListener('keydown', onKey);
         },
       };
     },
@@ -587,8 +1004,13 @@
       const scopeText = (h) => (h.scope === 'department' ? `دپارتمان «${h.department}»` : 'همه‌ی کارمندان');
 
       const html = `
-        <div class="view-header"><div><h2>تعطیلات</h2><div class="sub">تعطیلی کامل روز را غیرکاری می‌کند؛ نیم‌روز فقط ساعت پایان کار همان روز را زودتر می‌کند · ${fmt.num(all.length)} مورد ثبت‌شده</div></div>
-          <div class="header-actions"><button class="btn ghost" id="hol-import">${icon('download')} ورود گروهی</button><button class="btn primary" id="hol-add">${icon('plus')} افزودن تعطیلی</button></div></div>
+        ${AP.glance({
+          hero: {
+            title: 'تعطیلات', icon: 'calendar',
+            metaHtml: `تعطیلی کامل روز را غیرکاری می‌کند؛ نیم‌روز فقط ساعت پایان کار همان روز را زودتر می‌کند · ${fmt.num(all.length)} مورد ثبت‌شده`,
+            actionsHtml: `<button class="btn ghost small" id="hol-import">${icon('download')} ورود گروهی</button><button class="btn primary small" id="hol-add">${icon('plus')} افزودن تعطیلی</button>`,
+          },
+        })}
         <form class="filters" id="hol-filters"><label class="field"><span>نمایش</span>
           <select name="when">${[['upcoming', 'از امروز به بعد'], ['past', 'گذشته'], ['all', 'همه']].map(([v, l]) => `<option value="${v}"${holUi.when === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></form>
         <div class="card flush">${rows.length ? `<div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>عنوان</th><th>نوع</th><th>شامل</th><th></th></tr></thead><tbody>
@@ -743,7 +1165,7 @@
   // ======================================================
   // S4-2b: نمایش خوانای diff قبل/بعد برای ورودی‌های جدید (details استاندارد logChange: { entityType, entityId, changes, reason?, redacted? }).
   // هر چیز دیگر (ورودی قدیمی، متن ساده، JSON بدون changes) همان جعبه‌ی متنی قبلی است. همه‌ی مقدارها esc می‌شوند.
-  const AU_ENTITY = { user: 'کاربر', attendance_record: 'رکورد تردد', break_record: 'استراحت', leave_request: 'مرخصی/مأموریت', holiday: 'تعطیلی', dispute: 'اعتراض', settings: 'تنظیمات', session: 'نشست' };
+  const AU_ENTITY = { user: 'کاربر', attendance_record: 'رکورد تردد', break_record: 'استراحت', leave_request: 'مرخصی/مأموریت', holiday: 'تعطیلی', dispute: 'اعتراض', settings: 'تنظیمات', session: 'نشست', supervisor: 'سرپرست/تیم' };
   const AU_FIELD = {
     full_name: 'نام', personnel_code: 'کد پرسنلی', department: 'دپارتمان', role: 'نقش', manager_id: 'مدیر (شناسه)', is_active: 'وضعیت حساب', telegram_user_id: 'آیدی تلگرام',
     record_date: 'تاریخ رکورد', check_in_time: 'ورود', check_out_time: 'خروج', status: 'وضعیت', break_type: 'نوع استراحت', start_time: 'شروع', end_time: 'پایان',
@@ -818,8 +1240,13 @@
       const qs = new URLSearchParams(Object.entries(auUi).filter(([, v]) => v)).toString();
       const [rows, actions, users] = await Promise.all([AP.api(`/admin/audit-log?${qs}`), AP.api('/admin/audit-actions'), AP.loadUsers()]);
       const html = `
-        <div class="view-header"><div><h2>گزارش رویدادها</h2><div class="sub">لاگ غیرقابل‌ویرایش همه‌ی عملیات حساس · ${fmt.num(rows.length)} مورد نمایش داده می‌شود</div></div>
-          <div class="header-actions">${AP.exportBar({ path: '/api/admin/audit-log/export', params: auUi })}</div></div>
+        ${AP.glance({
+          hero: {
+            title: 'گزارش رویدادها', icon: 'audit',
+            metaHtml: `لاگ غیرقابل‌ویرایش همه‌ی عملیات حساس · ${fmt.num(rows.length)} مورد نمایش داده می‌شود`,
+            actionsHtml: `<span class="header-actions">${AP.exportBar({ path: '/api/admin/audit-log/export', params: auUi })}</span>`,
+          },
+        })}
         <form class="filters" id="au-filters">
           <label class="field grow"><span>جستجو در جزئیات / IP</span><input type="search" name="q" value="${esc(auUi.q)}" /></label>
           <label class="field"><span>رویداد</span><select name="action"><option value="">همه</option>${actions.map((a) => `<option value="${esc(a.action)}" ${a.action === auUi.action ? 'selected' : ''}>${esc(a.action)} (${fmt.num(a.count)})</option>`).join('')}</select></label>
@@ -831,7 +1258,7 @@
         <div class="card flush"><div class="table-wrap"><table>
           <thead><tr><th>زمان</th><th>کاربر</th><th>رویداد</th><th>IP</th><th>جزئیات</th></tr></thead><tbody>
           ${rows.length ? rows.map((r) => `<tr><td class="num">${esc(fmt.dateTime(r.occurred_at))}</td><td>${esc(r.userFullName || '—')}</td>
-            <td><span class="au-act au-act--${auTone(r.action)}">${esc(r.action)}</span></td><td><span class="ltr muted">${esc(r.ip_address || '—')}</span></td>
+            <td><span class="au-act au-act--${auTone(r.action)}">${esc(r.action)}</span></td><td><span class="ltr muted">${esc(String(r.ip_address || '—').replace(/^::ffff:/i, ''))}</span></td>
             <td class="wrap">${auDetailsHtml(r.details)}</td></tr>`).join('') : `<tr><td colspan="5">${emptyBox('رویدادی پیدا نشد.')}</td></tr>`}
           </tbody></table></div></div>`;
       return {
@@ -861,6 +1288,49 @@
   const TABLE_LABEL = { users: 'کاربران', attendance_records: 'رکوردهای تردد', break_records: 'استراحت‌ها', leave_requests: 'مرخصی/مأموریت', holidays: 'تعطیلات', record_disputes: 'اعتراض‌ها', audit_log: 'رویدادها', settings: 'تنظیمات ذخیره‌شده' };
   const yn = (v, yes, no) => (v ? AP.badge('green', yes) : AP.badge('red', no));
 
+  // ---------- «اپ آلارم اندروید»: ارسال آلارم یک‌باره + دستگاه‌های وصل‌شده (فقط مالک؛ برای مالکِ بدون دستگاه، نمونه نشان داده می‌شود) ----------
+  const DEMO_DEVICES = [
+    { id: 0, userName: 'همکار نمونه ۱', deviceName: 'Samsung A54', lastSeenAt: null }, { id: 0, userName: 'همکار نمونه ۲', deviceName: 'Xiaomi Redmi Note 12', lastSeenAt: null },
+  ];
+  async function mountAppAlarm(host) {
+    if (!host) return;
+    const load = async () => {
+      let data; try { data = await AP.api('/admin/app-alarm'); } catch (_) { host.innerHTML = ''; return; }
+      const demo = !data.devices.length && AP.isOwnerMe();
+      const devs = demo ? DEMO_DEVICES : data.devices;
+      const bRows = data.broadcasts.length ? data.broadcasts.map((b) => `<div class="kv-row"><span><b>${esc(b.title)}</b>${b.body ? ` <span class="muted">${esc(b.body)}</span>` : ''}</span><span class="aa-row-end"><span class="ltr">${esc(fmt.date(b.date))} · ${esc(b.time)}</span><button type="button" class="btn ghost small" data-aa-cancel="${b.id}">لغو</button></span></div>`).join('') : '<div class="muted">آلارم یک‌باره‌ی برنامه‌ریزی‌شده‌ای نیست.</div>';
+      const dRows = devs.map((d) => `<div class="kv-row"><span><b>${esc(d.userName)}</b> <span class="muted ltr">${esc(d.deviceName || '—')}</span></span><span class="aa-row-end"><span class="muted">${d.lastSeenAt ? `آخرین اتصال ${esc(fmt.dateTime(d.lastSeenAt))}` : ''}</span>${demo ? '' : `<button type="button" class="btn ghost small" data-aa-revoke="${d.id}" data-name="${esc(d.userName)}">قطع دستگاه</button>`}</span></div>`).join('');
+      host.innerHTML = `<div class="card aa-card"><h3>📱 اپ آلارم اندروید</h3>
+        <div class="sub">آلارم یک‌باره برای همکارانی که همان لحظه در شرکت هستند؛ و دستگاه‌های وصل‌شده</div>
+        <form class="aa-form" id="aa-form"><input name="title" maxlength="60" placeholder="عنوان؛ مثلاً جلسه‌ی هماهنگی" aria-label="عنوان آلارم" required />
+          <input name="body" maxlength="120" placeholder="توضیح کوتاه (اختیاری)" aria-label="توضیح آلارم" />
+          <select name="dayOffset" aria-label="روز"><option value="0">امروز</option><option value="1">فردا</option><option value="2">پس‌فردا</option></select>
+          <input type="time" name="time" dir="ltr" aria-label="ساعت" required /><button class="btn primary" type="submit">ارسال آلارم</button></form>
+        <div class="form-msg" role="alert"></div>
+        <h4>آلارم‌های برنامه‌ریزی‌شده</h4><div class="kv">${bRows}</div>
+        <h4>دستگاه‌های وصل‌شده ${demo ? '<span class="aa-demo">نمونه</span>' : `<span class="muted">(${fmt.num(devs.length)})</span>`}</h4>
+        ${devs.length ? `<div class="kv">${dRows}</div>` : '<div class="muted">هنوز دستگاهی وصل نشده است.</div>'}
+        ${demo ? '<p class="muted text-xs">این بخش فقط نمونه‌ی ظاهری است؛ وقتی همکاران اپ را نصب و وارد شوند، دستگاه‌های واقعی اینجا می‌آید.</p>' : ''}</div>`;
+      const form = $('#aa-form', host); const msg = $('.form-msg', host);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault(); const f = AP.formData(form); msg.textContent = '';
+        const ok = await AP.attempt(() => AP.api('/admin/app-alarm/broadcasts', { method: 'POST', body: { title: f.title, body: f.body || '', dayOffset: Number(f.dayOffset), time: f.time } }), 'آلارم ثبت شد.');
+        if (ok !== false && ok) load();
+      });
+      $$('[data-aa-cancel]', host).forEach((b) => b.addEventListener('click', async () => {
+        if (!(await AP.confirmBox({ title: 'لغو آلارم', message: 'این آلارم لغو شود؟', confirmText: 'لغو آلارم', danger: true }))) return;
+        const ok = await AP.attempt(() => AP.api(`/admin/app-alarm/broadcasts/${b.dataset.aaCancel}`, { method: 'DELETE' }), 'لغو شد.');
+        if (ok !== false) load();
+      }));
+      $$('[data-aa-revoke]', host).forEach((b) => b.addEventListener('click', async () => {
+        if (!(await AP.confirmBox({ title: 'قطع دستگاه', message: `دستگاه «${b.dataset.name}» از اپ آلارم خارج شود؟ برای ورود دوباره کد تازه لازم است.`, confirmText: 'قطع دستگاه', danger: true }))) return;
+        const ok = await AP.attempt(() => AP.api(`/admin/app-alarm/devices/${b.dataset.aaRevoke}`, { method: 'DELETE' }), 'دستگاه قطع شد.');
+        if (ok !== false) load();
+      }));
+    };
+    load();
+  }
+
   AP.view('system', {
     skeleton: 'list', // شکل skeleton هنگام بارگذاری (S5-9c)
     perm: 'system.read',
@@ -868,8 +1338,13 @@
     async render() {
       const s = await AP.api('/admin/system');
       const html = `
-        <div class="view-header"><div><h2>سیستم و پشتیبان‌گیری</h2><div class="sub">وضعیت سرور، دیتابیس و اتصال‌ها</div></div>
-          <div class="header-actions">${AP.can('system.manage') ? `<button type="button" class="btn danger" id="sys-revoke-all">خروج همه‌ی کاربران</button><a class="btn primary" href="/api/admin/system/backup" download>${icon('download')} دانلود نسخه‌ی پشتیبان دیتابیس</a>` : ''}</div></div>
+        ${AP.glance({
+          hero: {
+            title: 'سیستم و پشتیبان‌گیری', icon: 'system',
+            metaHtml: 'وضعیت سرور، دیتابیس و اتصال‌ها',
+            actionsHtml: AP.can('system.manage') ? `<button type="button" class="btn danger small" id="sys-revoke-all">خروج همه‌ی کاربران</button><a class="btn primary small" href="/api/admin/system/backup" download>${icon('download')} دانلود نسخه‌ی پشتیبان دیتابیس</a>` : '',
+          },
+        })}
         <div class="grid-2">
           <div class="card"><h3>سرور</h3><div class="kv">
             <div class="kv-row"><span>زمان سرور</span><span>${esc(fmt.dateTime(s.serverTime))}</span></div>
@@ -893,10 +1368,12 @@
             ${Object.entries(s.database.tables).map(([k, v]) => `<div class="kv-row"><span>${esc(TABLE_LABEL[k] || k)}</span><span>${fmt.num(v)}</span></div>`).join('')}</div></div>
           <div class="card"><h3>زمان‌بندی کارها (Cron)</h3><div class="kv">
             ${Object.entries(s.cron || {}).map(([k, v]) => `<div class="kv-row"><span class="ltr muted">${esc(k)}</span><span class="ltr">${esc(v)}</span></div>`).join('')}</div></div>
-        </div>`;
+        </div>
+        ${AP.can('system.manage') ? '<div id="aa-card" class="mt"></div>' : ''}`;
       return {
         html,
         mount(root) {
+          mountAppAlarm($('#aa-card', root));
           const btn = $('#sys-revoke-all', root);
           if (!btn) return;
           btn.addEventListener('click', async () => {
@@ -1074,9 +1551,28 @@
         ? s.activeAlerts.map((a) => `<div class="kv-row"><span class="ltr">${esc(a.alert_key)}</span><span>${esc(a.detail || '')}</span></div>`).join('')
         : '<div class="muted health-empty">هشدار فعالی وجود ندارد.</div>';
 
+      const okTile = (icon_, label, ok, applicable = true) => ({
+        tone: !applicable ? 'gray' : ok ? 'green' : 'red', icon: icon_, label,
+        valueHtml: `<span class="prk-v">${!applicable ? '—' : ok ? 'سالم' : 'خطا'}</span>`, zero: !applicable,
+      });
       const html = `
-        <div class="view-header"><div><h2>وضعیت سیستم</h2><div class="sub">سلامت دیتابیس، بات، دیسک، بک‌آپ و Jobها · آخرین بررسی ${esc(fmt.dateTime(s.checkedAt))}</div></div>
-          <div class="header-actions">${overall}<button type="button" class="btn" id="st-refresh">تازه‌سازی</button></div></div>
+        ${AP.glance({
+          hero: {
+            title: 'وضعیت سیستم', icon: 'alert',
+            metaHtml: `آخرین بررسی ${esc(fmt.dateTime(s.checkedAt))}`,
+            actionsHtml: `${overall}<button type="button" class="btn small" id="st-refresh">تازه‌سازی</button>`,
+          },
+          groups: [{
+            label: 'سلامت', tone: s.status === 'ok' ? 'green' : 'orange',
+            tiles: [
+              okTile('system', 'دیتابیس', c.db.ok),
+              okTile('live', 'بات تلگرام', bot.ok, bot.applicable),
+              okTile('attendance', 'فضای دیسک', disk.ok, disk.freeMb != null),
+              okTile('download', 'بک‌آپ', backup.ok, backup.applicable),
+              okTile('check', 'Jobها', c.jobs.ok),
+            ],
+          }],
+        })}
         <div class="grid-2">
           <div class="card"><h3>سلامت</h3><div class="kv">
             <div class="kv-row"><span>دیتابیس (خواندن/نوشتن آزمایشی)</span><span>${healthBadge(c.db.ok, 'سالم', 'خطا')}${c.db.detail ? ` <span class="muted ltr">${esc(c.db.detail)}</span>` : ''}</span></div>

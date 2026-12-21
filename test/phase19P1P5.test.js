@@ -28,8 +28,9 @@ describe('فاز ۱۹ — P1 تا P5 پنل', () => {
 
   test('P3: روند واقعی داشبورد و تعامل دسترس‌پذیر نمودار', () => {
     const main = read('public-admin/js/views-main.js');
-    assert.match(main, /statTrendHtml\(d\.trend, trendField\)/);
-    assert.match(main, /نسبت به دیروز/);
+    // S?: خلاصه‌ی «یک‌نگاه» داشبورد به‌جای stat-grid قدیمی؛ روند روزانه‌ی هر کاشی از ۱۴ روز اخیر در mini-sparkline آن کاشی است (glance.js)
+    assert.match(main, /AP\.glance\(\{/);
+    assert.match(main, /\(d\.trend \|\| \[\]\)\.slice\(-16\)/);
     assert.match(charts, /data-chart-series=/);
     assert.match(charts, /aria-pressed="true"/);
     assert.match(charts, /tabindex="0" role="img" aria-label=/);

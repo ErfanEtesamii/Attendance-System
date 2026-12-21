@@ -73,29 +73,33 @@
     return r ? `${part(h, 'ساعت')} ${part(r, 'دقیقه')}` : part(h, 'ساعت');
   }
 
-  function kpiRow(r, earningsHtml) {
-    const s = r.summary; const t = s.tasks; const a = s.attendance; const W = AP.weekUi;
-    return `<div class="stat-grid ms-stats${earningsHtml ? ' ms-stats-earn' : ''}">
-      ${W.kpi('g-blue', 'clock', minHtml(a.usefulMinutes), 'ساعت مفید', `${a.workedGrossMinutes ? `${a.usefulOfWorkedPercent == null ? '—' : `${fmt.num(a.usefulOfWorkedPercent)}٪`} از کل حضور ثبت‌شده (${fmt.min(a.workedGrossMinutes)})` : (a.expectedMinutes ? `از ${fmt.min(a.expectedMinutes)} مورد انتظار (${a.usefulPercent == null ? '—' : `${fmt.num(a.usefulPercent)}٪`})` : '')}${a.latePenaltyMinutes ? ` · امتیاز پس از تأخیر: ${fmt.min(a.performanceUsefulMinutes)}` : ''}`)}
-      ${W.kpi('g-orange', 'alert', fmt.num(a.lateDays), 'روز تأخیر')}
-      ${W.kpi('g-purple', 'clock', minHtml(a.overtimeMinutes), 'اضافه‌کاری')}
-      ${W.kpi('g-green', 'check', t.completionPercent == null ? '—' : `${fmt.num(t.completionPercent)}٪`, 'تکمیل تسک‌ها', `${fmt.num(t.total)} تسک سررسیدشده`)}
-      ${earningsHtml || ''}
-    </div>`;
+  // کاشی‌های «یک‌نگاه» بالای صفحه (داخل کارت هیرو)
+  function kpiGroups(r) {
+    const a = r.summary.attendance; const t = r.summary.tasks;
+    return [{
+      label: 'این هفته', tone: a.lateDays ? 'orange' : 'green',
+      tiles: [
+        { tone: 'green', icon: 'check', label: 'تسک‌ها', valueHtml: `<span class="prk-v">${t.completionPercent == null ? '—' : `${fmt.num(t.completionPercent)}٪`}</span>`, hint: `${fmt.num(t.total)} تسک سررسیدشده`, zero: !t.total },
+        { tone: 'blue', icon: 'clock', label: 'ساعت مفید', valueHtml: AP.glanceDur(a.usefulMinutes), hint: a.expectedMinutes ? `از ${AP.glanceDurText(a.expectedMinutes)}${a.usefulPercent == null ? '' : ` (${fmt.num(a.usefulPercent)}٪)`}` : '' },
+        { tone: 'orange', icon: 'alert', label: 'تأخیر', valueHtml: `<span class="prk-v">${fmt.num(a.lateDays)}</span><span class="prk-u">روز</span>`, zero: !a.lateDays },
+        { tone: 'purple', icon: 'clock', label: 'اضافه‌کاری', valueHtml: AP.glanceDur(a.overtimeMinutes), zero: !a.overtimeMinutes },
+      ],
+    }];
   }
-
+  // کارت‌های درآمد/پورسانت (اگر باشند) زیر کارت یک‌نگاه می‌نشینند
+  const moneyRow = (x) => (x ? `<div class="ms-money">${x}</div>` : '');
   // فقط‌خواندنی (فالبک وقتی فهرست تعاملی نیامد، و نمایش تسک واجب)
   function taskLine(t) {
     const [cls, label] = AP.weekUi.TASK_STATUS[t.status] || ['', t.status];
     const mandatory = t.isSystem && t.systemKey === 'review_team_reports';
-    return `<li class="ms-task"><span class="ms-task-title">${mandatory ? `${AP.badge('blue', '🔒 واجب', true)} ` : ''}${t.isUrgent ? `${AP.badge('red', '⚡ فوری', true)} ` : ''}${esc(t.title)}</span>${AP.badge(cls, label)}</li>`;
+    return `<li class="ms-task"><span class="ms-task-title">${mandatory ? `${AP.badge('blue', '🔒 واجب', true)} ` : ''}${t.isUrgent ? `${AP.urgentBadge(t)} ` : ''}${esc(t.title)}</span>${AP.badge(cls, label)}</li>`;
   }
 
   // تسک بی‌پاسخ: سه دکمه (سیستمی/واجب ⇒ بدون دکمه)
   function pendingTask(t) {
     const badges = [
       t.isSystem ? AP.badge('blue', '🔒 واجب', true) : '',
-      t.isUrgent ? AP.badge('red', '⚡ فوری', true) : '',
+      t.isUrgent ? AP.urgentBadge(t) : '',
       t.optional ? AP.badge('', 'اختیاری') : '',
       t.rescheduledFrom ? AP.badge('', `↪ از ${fmt.date(t.rescheduledFrom)}`) : '',
     ].filter(Boolean).join(' ');
@@ -113,16 +117,16 @@
     const readOnly = !!a.isSystem || a.canUndo === false;
     const chips = [
       a.isSystem ? AP.badge('blue', '🔒 واجب', true) : '',
-      a.isUrgent ? AP.badge('red', '⚡ فوری', true) : '',
+      a.isUrgent ? AP.urgentBadge(a) : '',
       a.answeredLate ? AP.badge('orange', 'پاسخ دیرهنگام') : '',
-      a.outOfPlan ? AP.badge('', 'خارج از برنامه') : '',
+      a.status === 'done' && a.startTime && a.endTime ? AP.badge('blue', `🕒 ${a.startTime}–${a.endTime}`, true) : (a.outOfPlan ? AP.badge('', 'خارج از برنامه') : ''),
       a.rescheduleTo && !a.dropped ? AP.badge('', `منتقل به ${fmt.date(a.rescheduleTo)}`) : '',
       a.dropped ? AP.badge('', 'کنارگذاشته‌شده') : '',
     ].filter(Boolean).join(' ');
     const subs = [reason ? `علت: ${esc(reason)}` : '', a.note ? `توضیح انجام: ${esc(a.note)}` : ''].filter(Boolean).join(' · ');
     const btns = readOnly ? '' : `<div class="ms-task-actions">
       <button type="button" class="btn ghost small" data-act="undo" data-task="${esc(a.taskId)}">برداشتن تیک</button>
-      ${a.status === 'done' ? `<button type="button" class="btn ghost small" data-act="note" data-task="${esc(a.taskId)}">${a.note ? 'ویرایش توضیح' : 'افزودن توضیح'}</button>` : ''}</div>`;
+      ${a.status === 'done' ? `<button type="button" class="btn ghost small" data-act="note" data-task="${esc(a.taskId)}">${a.note || a.startTime ? 'ویرایش ساعت/توضیح' : 'افزودن ساعت/توضیح'}</button>` : ''}</div>`;
     return `<li class="ms-task ms-task-edit" data-task="${esc(a.taskId)}"><span class="ms-task-title">${chips ? `${chips} ` : ''}${esc(a.title)}</span>${AP.badge(cls, label)}${subs ? `<div class="ms-task-sub muted">${subs}</div>` : ''}${btns}</li>`;
   }
 
@@ -163,6 +167,16 @@
       ${empty}`;
   }
 
+  // دکمه‌های بالای فهرست امروز: «⚡ تسک فوری» (اگر فعال) و «➕ کار انجام‌شده‌ی خارج از برنامه» (قبل از ثبت خروج)
+  function todayActions(d, daily, urgentCfg) {
+    if (!d.schedule.isWorkingDay) return '';
+    const btns = [
+      urgentCfg && urgentCfg.enabled ? `<button type="button" class="btn ghost small" data-act="su-add" data-date="${esc(d.date)}">⚡ تسک فوری برای امروز</button>` : '',
+      daily && daily.ok && !daily.fullDayOff ? '<button type="button" class="btn ghost small" data-act="mt-extra">➕ کار انجام‌شده‌ی خارج از برنامه</button>' : '',
+    ].filter(Boolean).join('');
+    return btns ? `<div class="ms-actions">${btns}</div>` : '';
+  }
+
   function todayCard(cur, daily, backfill, urgentCfg) {
     const d = cur.days.find((x) => x.isToday);
     if (!d) return emptyBox('اطلاعات امروز در دسترس نیست.');
@@ -186,7 +200,7 @@
     return `<section class="card card--primary ms-today" aria-labelledby="ms-today-h">
       <h3 id="ms-today-h" tabindex="-1">امروز · ${esc(fmt.date(d.date))}</h3>
       <dl class="ms-rows">${rows.join('')}</dl>
-      ${urgentCfg && urgentCfg.enabled && d.schedule.isWorkingDay ? `<div class="ms-actions"><button type="button" class="btn ghost small" data-act="su-add" data-date="${esc(d.date)}">⚡ تسک فوری برای امروز</button></div>` : ''}
+      ${todayActions(d, daily, urgentCfg)}
       ${tasksBlock(cur, d, daily, backfill)}
       ${backfillBlock(daily, backfill)}
     </section>`;
@@ -203,6 +217,35 @@
       <div class="muted ms-note">از ${range}</div>
       ${next ? `<dl class="ms-rows">${body}</dl>` : '<div class="muted ms-note" role="status">وضعیت برنامه‌ی هفته‌ی بعد در دسترس نیست.</div>'}
       ${link}
+    </section>`;
+  }
+
+  // «هفته در یک نگاه»: زیر کارت «برنامه‌ی هفته‌ی بعد» می‌نشیند تا ستون کنارِ کارت «امروز» خالی نماند (حلقه‌ی تکمیل تسک‌ها + شمارش + ۷ روز هفته)
+  function weekGlance(sel) {
+    const t = (sel.summary && sel.summary.tasks) || {};
+    const pct = t.completionPercent == null ? 0 : Math.max(0, Math.min(100, Number(t.completionPercent)));
+    const C = 270.18; const dash = Math.round((pct / 100) * C * 10) / 10; // محیط دایره‌ی r=43
+    const dayInfo = (x) => {
+      const list = (x.tasks || []).filter((k) => !k.isSystem && !k.outOfPlan && !k.dropped);
+      if (!list.length) return { state: 'none', step: 0 };
+      const done = list.filter((k) => k.status === 'done').length;
+      const part = list.filter((k) => k.status === 'partial').length;
+      const step = Math.max(1, Math.round(((done + part * 0.5) / list.length) * 10));
+      if (done === list.length) return { state: 'ok', step: 10 };
+      if (done || part) return { state: 'part', step };
+      return { state: x.isToday ? 'now' : 'bad', step: 1 };
+    };
+    const wd = (x) => { const JU = window.Jalali; return JU && JU.weekdayName && x.date ? JU.weekdayName(x.date) : ''; };
+    const days = (sel.days || []).map((x) => { const inf = dayInfo(x); return `<li class="gl-day ${inf.state}${x.isToday ? ' today' : ''}" title="${esc(wd(x))}"><span class="gl-bar-wrap"><i class="gl-bar h${inf.step}"></i></span><span class="gl-wd">${esc(wd(x).charAt(0))}</span></li>`; }).join('');
+    const chip = (cls, n, label) => `<span class="gl-chip ${cls}"><b>${fmt.num(n || 0)}</b>${label}</span>`;
+    return `<section class="card ms-glance" aria-label="هفته در یک نگاه">
+      <h3>هفته در یک نگاه</h3>
+      <div class="gl-main">
+        <div class="gl-ring-box"><svg class="gl-ring" viewBox="0 0 100 100" role="img" aria-label="تکمیل تسک‌ها ${t.completionPercent == null ? 'نامشخص' : fmt.num(pct) + ' درصد'}"><defs><linearGradient id="glg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="gl-g1"/><stop offset="1" class="gl-g2"/></linearGradient></defs><circle class="gl-ring-bg" cx="50" cy="50" r="43"/><circle class="gl-ring-fg" cx="50" cy="50" r="43" stroke="url(#glg)" stroke-dasharray="${dash} ${C}" transform="rotate(-90 50 50)"/></svg><div class="gl-ring-txt" aria-hidden="true"><b>${t.completionPercent == null ? '—' : fmt.num(pct) + '٪'}</b><small>تکمیل</small></div></div>
+        <div class="gl-chips">${chip('ok', t.done, 'انجام‌شده')}${chip('part', t.partial, 'ناقص')}${chip('bad', t.notDone, 'انجام‌نشده')}${chip('wait', t.noAnswer, 'بی‌پاسخ')}</div>
+      </div>
+      <ul class="gl-days" aria-label="پیشرفت تسک‌ها در روزهای هفته">${days}</ul>
+      <p class="gl-note">${t.total ? `${fmt.num(t.total)} تسکِ سررسیدشده در این هفته` : 'هنوز تسکی در این هفته سررسید نشده است'}</p>
     </section>`;
   }
 
@@ -227,17 +270,55 @@
     const enc = encodeURIComponent;
     const cur = await AP.api('/admin/me/week');
     const loadDaily = (date) => AP.api(tasksUrl('today', date ? `date=${enc(date)}` : '')).catch((err) => ({ ok: false, error: err.message }));
-    const [sel, next, daily0, backfill, urgentCfg, earnings] = await Promise.all([
+    const [sel, next, daily0, backfill, urgentCfg, earnings, commission] = await Promise.all([
       ui.start && ui.start !== cur.week.start ? AP.api(`/admin/me/week?start=${enc(ui.start)}`) : Promise.resolve(cur),
       AP.api(`/admin/me/week?start=${enc(cur.week.nextWeekStart)}`).catch(() => null), // غیرحیاتی: فقط نشان وضعیت برنامه
       loadDaily(ui.taskDate),
       AP.api(tasksUrl('backfill')).catch(() => null), // غیرحیاتی: بنر گزارش دیرهنگام
       AP.api('/admin/me/urgent/config').catch(() => null), // غیرحیاتی: نبودنش فقط دکمه‌های «تسک فوری» را مخفی می‌کند
       AP.api('/admin/me/earnings').then((r) => (r && r.earnings) || null).catch(() => null), // غیرحیاتی: null ⇒ کارت نمایش داده نمی‌شود
+      AP.api('/admin/me/commission').then((r) => (r && r.commission) || null).catch(() => null), // غیرحیاتی: null ⇒ کارت پورسانت نمایش داده نمی‌شود
     ]);
     let daily = daily0;
     if (ui.taskDate && !(daily && daily.ok)) { ui.taskDate = ''; daily = await loadDaily(''); } // مهلت روزِ گذشته تمام شده ⇒ برگرد به امروز
-    return { cur, sel, next, daily, backfill, urgentCfg, earnings };
+    const data = { cur, sel, next, daily, backfill, urgentCfg, earnings, commission };
+    return ownerDemoPlan(data);
+  }
+
+  // نمونه‌ی برنامه‌ی هفتگی برای «مالک» (مالک برنامه‌ی هفتگی ندارد؛ فقط برای دیدنِ ظاهر صفحه). فقط وقتی هفته‌ی جاری بدون هیچ تسک و بدون برنامه است
+  // و فقط روی نمایش: داده‌ی واقعی تغییر نمی‌کند و چیزی ذخیره نمی‌شود. هفته‌های دیگر دست‌نخورده می‌مانند.
+  const DEMO_TITLES = ['پیگیری مشتریان جدید', 'تهیه‌ی گزارش هفتگی', 'هماهنگی با تأمین‌کننده', 'پاسخ به پیام‌های سفارش', 'جلسه‌ی هماهنگی تیم'];
+  function demoTask(id, title, status, plannedDate) {
+    return { taskId: id, title, description: null, priority: id % 3 === 0 ? 'high' : 'normal', isUrgent: false, urgentNote: null, scheduledStartTime: null, urgentDeadlineTime: null, assignedBy: null, isSystem: false, systemKey: null, outOfPlan: false, carriedFrom: null, assignedByUserId: null, managerLocked: false, plannedDate, selfAssigned: false, source: 'planned', status, reasonCode: null, reasonText: null, rescheduleTo: null, dropped: false, answeredLate: false, answeredAt: null, note: null };
+  }
+  function ownerDemoPlan(data) {
+    const { cur, sel } = data;
+    const owner = !!(AP.isOwnerMe && AP.isOwnerMe());
+    const empty = cur && cur.days && !cur.days.some((x) => (x.tasks || []).length) && !(cur.plan && cur.plan.id);
+    if (!owner || !empty || sel !== cur) return data;
+    const demo = JSON.parse(JSON.stringify(cur));
+    const pastCycle = ['done', 'done', 'partial', 'done', 'not_done'];
+    let id = 9000; let k = 0;
+    const cnt = { total: 0, done: 0, partial: 0, notDone: 0, noAnswer: 0 };
+    demo.days.forEach((d, di) => {
+      if (!d.schedule || !d.schedule.isWorkingDay) return;
+      const n = 2 + (di % 2);
+      d.tasks = [];
+      for (let i = 0; i < n; i += 1) {
+        const status = d.isFuture ? 'no_answer' : d.isToday ? (i === 0 ? 'done' : 'no_answer') : pastCycle[k++ % pastCycle.length];
+        d.tasks.push(demoTask(id++, DEMO_TITLES[(di + i) % DEMO_TITLES.length], status, d.date));
+        if (!d.isFuture) { cnt.total += 1; if (status === 'done') cnt.done += 1; else if (status === 'partial') cnt.partial += 1; else if (status === 'not_done') cnt.notDone += 1; else cnt.noAnswer += 1; }
+      }
+    });
+    demo.plan = { id: 0, status: 'submitted', submittedAt: null, supervisorSeenAt: null, supervisorComment: null };
+    demo.summary.tasks = { ...demo.summary.tasks, ...cnt, completionPercent: cnt.total ? Math.round(((cnt.done + 0.5 * cnt.partial) / cnt.total) * 100) : null };
+    let next = data.next;
+    if (next && next.days && next.days.length) {
+      next = JSON.parse(JSON.stringify(next));
+      next.plan = { id: 0, status: 'submitted', submittedAt: null, supervisorSeenAt: null, supervisorComment: null };
+      next.days.forEach((d, di) => { if (d.schedule && d.schedule.isWorkingDay && di < 4) d.tasks = [demoTask(9500 + di, DEMO_TITLES[di % DEMO_TITLES.length], 'no_answer', d.date)]; });
+    }
+    return { ...data, cur: demo, sel: demo, next, demoPlan: true };
   }
 
   // Phase 20: کارت «کارکرد این ماه» (null ⇒ اصلاً رندر نمی‌شود). مبلغ با count-up کوتاه فقط بار اول؛ با prefers-reduced-motion بدون انیمیشن.
@@ -246,7 +327,7 @@
     const amount = Math.max(0, Number(e.amountToman) || 0);
     const useful = Math.max(0, Number(e.usefulMinutes) || 0);
     return `<section class="card earn-card" id="ms-earnings" aria-labelledby="ms-earn-h"${live ? ' data-live="1"' : ''} data-useful="${useful}">
-      <div class="earn-head"><h3 id="ms-earn-h">💰 کارکرد این ماه</h3>${live ? '<span class="earn-live" id="ms-earn-live" aria-hidden="true"><i></i>زنده</span>' : ''}</div>
+      <div class="earn-head"><h3 id="ms-earn-h">💰 کارکرد این ماه</h3>${e.demo ? '<span class="cm-demo">نمونه</span>' : ''}${live ? '<span class="earn-live" id="ms-earn-live" aria-hidden="true"><i></i>زنده</span>' : ''}</div>
       <p class="earn-intro">تا امروز در ${esc(e.monthLabel)} کار کرده‌ای</p>
       <p class="earn-amount" id="ms-earn-row"><span id="ms-earn-amount" data-amount="${amount}">${fmt.num(amount)}</span><small>تومان</small><span class="earn-spark" aria-hidden="true">✨</span></p>
       <div class="earn-foot">
@@ -321,14 +402,24 @@
     }, 1000);
   }
 
+
   function liveHtml(d) {
-    const W = AP.weekUi;
-    const grid = `<div class="week-grid">${d.sel.days.map((x) => W.dayCard(x, true, { readOnly: true, selfUrgent: !!(d.urgentCfg && d.urgentCfg.enabled) })).join('')}</div>`;
+    const grid = AP.weekUi.boardHtml(d.sel.days, { selfUrgent: !!(d.urgentCfg && d.urgentCfg.enabled) });
     const todayRow = d.cur && d.cur.days ? d.cur.days.find((x) => x.isToday) : null;
     const att = todayRow && todayRow.attendance;
     const live = !!(att && att.hasCheckIn && !att.checkOut);
-    return `${kpiRow(d.sel, earningsCard(d.earnings, live))}
-        <div class="ms-top">${todayCard(d.cur, d.daily, d.backfill, d.urgentCfg)}${nextPlanCard(d.cur, d.next)}</div>
+    const owner = !!(AP.commissionUi && AP.isOwnerMe && AP.isOwnerMe());
+    const sampleEarn = { amountToman: 18450000, usefulMinutes: 7320, monthLabel: 'آبان ۱۴۰۵', demo: true };
+    const earnHtml = earningsCard(d.earnings || (owner ? sampleEarn : null), live && !!d.earnings);
+    const cmHtml = AP.commissionUi ? (d.commission ? AP.commissionUi.commissionCard(d.commission) : (owner ? AP.commissionUi.commissionCard(AP.commissionUi.sampleData(), true) : '')) : '';
+    // چیدمان بدون فضای خالی: دو کارت ⇒ ردیف دو ستونه‌ی زیر کاشی‌ها؛ فقط یک کارت ⇒ همان‌جا کنار کاشی‌ها (۲fr) می‌نشیند
+    const layout = (e, c) => moneyRow(e && c ? `${e}${c}` : (e || c));
+    const money = owner && !d.commission
+      ? `<div class="ms-money-wrap"><div class="ms-demo-switch" role="radiogroup" aria-label="نمونه‌ی نمایش برای مالک"><input type="radio" name="ms-demo" id="ms-demo-sales" aria-label="نمونه‌ی کارشناس فروش" checked><label for="ms-demo-sales">کارشناس فروش</label><input type="radio" name="ms-demo" id="ms-demo-plain" aria-label="نمونه‌ی کارمند بدون پورسانت"><label for="ms-demo-plain">کارمند بدون پورسانت</label></div>
+          <div class="ms-demo-a">${layout(earnHtml, cmHtml)}</div><div class="ms-demo-b">${moneyRow(earnHtml.replace(/ id="[^"]*"/g, '').replace(/ aria-labelledby="[^"]*"/g, ''))}</div></div>`
+      : layout(earnHtml, cmHtml);
+    return `${d.demoPlan ? '<div class="cm-demo-banner"><span class="cm-demo">نمونه</span> برنامه‌ی هفتگی و تسک‌های این صفحه فقط نمونه‌اند تا ظاهر پنل کارمند را ببینید؛ داده‌ی واقعی نیست و چیزی ذخیره نمی‌شود.</div>' : ''}${money}
+        <div class="ms-top">${todayCard(d.cur, d.daily, d.backfill, d.urgentCfg)}<div class="ms-side">${nextPlanCard(d.cur, d.next)}${weekGlance(d.sel)}</div></div>
         <h3 class="ms-section-title">روزهای ${esc(weekTitle(d.sel, d.cur))}</h3>
         ${grid}`;
   }
@@ -341,10 +432,14 @@
       let data = await loadAll();
       const { cur, sel } = data;
       const html = `
-        <div class="view-header">
-          <div><h2>وضعیت من</h2><div class="sub">${esc(weekTitle(sel, cur))} · ${esc(sel.week.jalaliStart)} تا ${esc(sel.week.jalaliEnd)}</div></div>
-          <div class="header-actions">${weekNav(sel, cur)}${weekExports(sel)}${data.urgentCfg && data.urgentCfg.enabled ? '<button type="button" class="btn ghost small" data-act="su-add-any">⚡ تسک فوری</button>' : ''}<button type="button" class="btn ghost small" data-print>${icon('download', 14)} چاپ</button></div>
-        </div>
+        ${AP.glance({
+          hero: {
+            title: 'وضعیت من', icon: 'employees',
+            metaHtml: `${esc(weekTitle(sel, cur))} · ${esc(sel.week.jalaliStart)} تا ${esc(sel.week.jalaliEnd)}`,
+            actionsHtml: `${weekNav(sel, cur)}${weekExports(sel)}${data.urgentCfg && data.urgentCfg.enabled ? '<button type="button" class="btn ghost small" data-act="su-add-any">⚡ تسک فوری</button>' : ''}<button type="button" class="btn ghost small" data-print>${icon('download', 14)} چاپ</button>`,
+          },
+          groups: kpiGroups(data.sel),
+        })}
         <div id="ms-live">${liveHtml(data)}</div>`;
 
       const post = (path, body, method) => AP.api(tasksUrl(path), { method: method || 'POST', body });
@@ -356,6 +451,8 @@
         if (!live) { AP.refresh(); return; }
         try { data = await loadAll(); } catch (err) { AP.toast(err.message, true); return; }
         live.innerHTML = liveHtml(data);
+        const gridEl = $('.pfx-grid', page);
+        if (gridEl) { gridEl.outerHTML = AP.glance.grid(kpiGroups(data.sel)); AP.glance.mount(page); }
         bindLive(live, page);
         if (AP.refreshMyTasksCount) AP.refreshMyTasksCount(); // M4: نشان منو بعد از هر تیک/برداشتن تیک به‌روز شود (بدون انتظار)
         const target = (focusId != null && $(`[data-task="${focusId}"] button`, live)) || $('#ms-today-h', live);
@@ -395,9 +492,15 @@
 
       function openNoteForm(page, t) {
         AP.modal({
-          title: `توضیح انجام: ${t.title}`,
+          title: `ساعت و توضیح انجام: ${t.title}`,
           body: `<form class="form" id="ms-note-form">
+            <p class="muted">چقدر زمان گرفت؟ ساعت انجام را مشخص کنید (اختیاری؛ هر دو را خالی بگذارید تا ثبت نشود).</p>
+            <div class="form-grid">
+              <label class="field"><span>از ساعت</span><input type="time" name="startTime" value="${esc(t.startTime || '')}" /></label>
+              <label class="field"><span>تا ساعت</span><input type="time" name="endTime" value="${esc(t.endTime || '')}" /></label>
+            </div>
             <label class="field"><span>توضیح (اختیاری؛ خالی ⇒ پاک می‌شود)</span><textarea name="note" rows="3" maxlength="${MAX_NOTE}">${esc(t.note || '')}</textarea></label>
+            <div class="form-msg" role="alert"></div>
             <div class="modal-actions"><button class="btn primary" type="submit">ذخیره</button><button class="btn ghost" type="button" data-cancel>انصراف</button></div>
           </form>`,
           onMount(body, m) {
@@ -406,7 +509,49 @@
             form.addEventListener('submit', async (e) => {
               e.preventDefault();
               const f = AP.formData(form);
-              const ok = await act(page, () => post('note', { taskId: Number(t.id), date: data.daily.date, note: f.note || '' }, 'PATCH'), MSG.note, $('button[type=submit]', form), t.id);
+              const st = f.startTime || ''; const en = f.endTime || '';
+              if (!!st !== !!en) { $('.form-msg', form).textContent = 'ساعت شروع و پایان را با هم وارد کنید (یا هر دو را خالی بگذارید).'; return; }
+              if (st && en <= st) { $('.form-msg', form).textContent = 'ساعت پایان باید بعد از شروع باشد.'; return; }
+              const timeChanged = st !== (t.startTime || '') || en !== (t.endTime || '');
+              const noteChanged = String(f.note || '') !== String(t.note || '');
+              if (!timeChanged && !noteChanged) { m.close(); return; }
+              const ok = await act(page, async () => {
+                let r = null;
+                if (timeChanged) r = await post('time', { taskId: Number(t.id), date: data.daily.date, startTime: st, endTime: en }, 'PATCH');
+                if (noteChanged) r = await post('note', { taskId: Number(t.id), date: data.daily.date, note: f.note || '' }, 'PATCH');
+                return r;
+              }, MSG.note, $('button[type=submit]', form), t.id);
+              if (ok) m.close();
+            });
+          },
+        });
+      }
+
+      // کار انجام‌شده‌ی خارج از برنامه: همان لحظه «انجام‌شده» ثبت می‌شود؛ قوانین واقعی (ماه بسته، تاریخ، سقف) سمت سرور
+      function openExtraForm(page) {
+        AP.modal({
+          title: '➕ کار انجام‌شده‌ی خارج از برنامه',
+          body: `<form class="form" id="ms-extra-form">
+            <p class="muted">کاری که امروز انجام داده‌ای ولی در برنامه نبود؛ همین لحظه «انجام‌شده» ثبت می‌شود.</p>
+            <label class="field"><span>عنوان</span><input name="title" required maxlength="120" placeholder="مثلاً: پیگیری مرجوعی مشتری" /></label>
+            <div class="form-grid">
+              <label class="field"><span>ساعت شروع (اختیاری)</span><input type="time" name="startTime" /></label>
+              <label class="field"><span>ساعت پایان (اختیاری)</span><input type="time" name="endTime" /></label>
+            </div>
+            <label class="field"><span>توضیح (اختیاری)</span><textarea name="description" rows="3" maxlength="500"></textarea></label>
+            <div class="form-msg" role="alert"></div>
+            <div class="modal-actions"><button class="btn primary" type="submit">ثبت</button><button class="btn ghost" type="button" data-cancel>انصراف</button></div>
+          </form>`,
+          onMount(body, m) {
+            const form = $('#ms-extra-form', body);
+            $('[data-cancel]', form).addEventListener('click', () => m.close());
+            form.addEventListener('submit', async (e) => {
+              e.preventDefault();
+              const f = AP.formData(form);
+              if (!String(f.title || '').trim()) { $('.form-msg', form).textContent = 'عنوان الزامی است.'; return; }
+              if (!!f.startTime !== !!f.endTime) { $('.form-msg', form).textContent = 'ساعت شروع و پایان باید با هم وارد شوند.'; return; }
+              if (f.startTime && f.endTime <= f.startTime) { $('.form-msg', form).textContent = 'ساعت پایان باید بعد از شروع باشد.'; return; }
+              const ok = await act(page, () => post('extra', { title: f.title, description: f.description || '', startTime: f.startTime || '', endTime: f.endTime || '', date: data.daily.date }), 'کار ثبت شد.', $('button[type=submit]', form), null);
               if (ok) m.close();
             });
           },
@@ -451,11 +596,24 @@
       // اتصال کنترل‌های «ناحیه‌ی زنده» (بعد از هر بازسازی دوباره صدا زده می‌شود)
       function bindLive(root, page) {
         $$('[data-go]', root).forEach((b) => b.addEventListener('click', () => AP.go(b.dataset.go, b.dataset.param)));
+        $$('[data-board-cat]', root).forEach((b) => b.addEventListener('click', () => { // فیلتر روتین/روزانه/فوری (حداقل یکی همیشه روشن می‌ماند)
+          const k = b.dataset.boardCat;
+          if (!AP.weekUi.toggleBoardCat(k)) return;
+          root.innerHTML = liveHtml(data);
+          bindLive(root, page);
+          const again = $(`[data-board-cat="${k}"]`, root); if (again) again.focus({ preventScroll: true });
+        }));
         $$('[data-act="open-reviews"]', root).forEach((b) => b.addEventListener('click', () => AP.go('teamreports', b.dataset.date)));
         $$('[data-act="answer"]', root).forEach((b) => b.addEventListener('click', () => {
           const t = taskOf(b.dataset.task);
           if (!t || !data.daily || !data.daily.ok) return;
-          if (b.dataset.status === 'done') { act(page, () => post('answer', answerBody(t.id, 'done', data.daily.date)), MSG.done, b, t.id); return; }
+          if (b.dataset.status === 'done') {
+            act(page, () => post('answer', answerBody(t.id, 'done', data.daily.date)), MSG.done, b, t.id).then((ok) => {
+              const a = ok && data.daily && data.daily.ok ? (data.daily.answered || []).find((x) => Number(x.taskId) === Number(t.id)) : null;
+              if (a) openNoteForm(page, { ...a, id: a.taskId }); // بعد از تیک: ساعت و توضیح (اختیاری) را می‌پرسد
+            });
+            return;
+          }
           openReasonForm(page, t, b.dataset.status);
         }));
         $$('[data-act="undo"]', root).forEach((b) => b.addEventListener('click', () => {
@@ -468,6 +626,7 @@
           if (t && data.daily && data.daily.ok) openNoteForm(page, t);
         }));
         $$('[data-act="su-add"]', root).forEach((b) => b.addEventListener('click', () => openUrgentForm(page, null, b.dataset.date)));
+        $$('[data-act="mt-extra"]', root).forEach((b) => b.addEventListener('click', () => { if (data.daily && data.daily.ok) openExtraForm(page); }));
         $$('[data-act="su-edit"]', root).forEach((b) => b.addEventListener('click', () => {
           const t = urgentTaskOf(b.dataset.task);
           if (t) openUrgentForm(page, t, t.plannedDate);

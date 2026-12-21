@@ -8,7 +8,7 @@
 //   undated:  true ⇒ همیشه کل جدول (مثل شمارنده‌های موقت rate limit) حتی با beforeDate
 //
 // ⚠️ هرگز: users, work_shifts, holidays, leave_types, settings, audit_log (و آرشیو)، schema_migrations،
-//   leave_balances (مقدار اولیه‌ی استحقاق)، monitor_state. این فهرست با تست قفل شده است.
+//   leave_balances (مقدار اولیه‌ی استحقاق)، monitor_state، work_locations (محدوده‌های لوکیشن؛ تنظیمات). این فهرست با تست قفل شده است.
 
 const { getDb } = require('../db/connection');
 
@@ -44,6 +44,7 @@ const ENTRIES = Object.freeze([
   { table: 'month_closure_adjustments', group: 'operational', label: 'تعدیل‌های ماه بسته', where: 'closure_id IN (SELECT id FROM month_closures WHERE period_to < ?)' },
   { table: 'month_closures', group: 'operational', label: 'ماه‌های بسته‌شده', where: 'period_to < ?' },
   { table: 'rate_limit_hits', group: 'operational', label: 'شمارنده‌های rate limit', undated: true },
+  { table: 'location_grants', group: 'operational', label: 'مجوزهای موقت لوکیشن', undated: true },
   // ---- گروه ب: اختیاری ----
   { table: 'leave_balance_adjustments', group: 'balances', label: 'تعدیل‌های مانده‌ی مرخصی', where: day('created_at') },
   { table: 'job_runs', group: 'jobs', label: 'تاریخچه‌ی اجرای Jobها', where: day('started_at') },
@@ -53,7 +54,7 @@ const ENTRIES = Object.freeze([
 // جدول‌هایی که هرگز نباید توسط ریست لمس شوند (فقط برای قفل‌کردن با تست و نمایش در UI)
 const PROTECTED_TABLES = Object.freeze([
   'users', 'work_shifts', 'holidays', 'leave_types', 'settings', 'audit_log', 'audit_log_archive',
-  'schema_migrations', 'leave_balances', 'monitor_state',
+  'schema_migrations', 'leave_balances', 'monitor_state', 'work_locations',
 ]);
 
 function entriesFor(groups) {

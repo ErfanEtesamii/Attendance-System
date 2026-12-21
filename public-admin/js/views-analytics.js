@@ -29,7 +29,7 @@
       const users = await AP.loadUsers().catch(() => []);
       const departments = [...new Set(users.map((u) => (u.department || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fa'));
       const html = `
-        <div class="view-header"><div><h2>نمودارها</h2><div class="sub">هر نمودار یک «جدول داده‌ها»ی معادل دارد؛ در انتها «هشدار الگوها» نشانه‌های آماری را با دلیل نشان می‌دهد (نه اتهام).</div></div></div>
+        ${AP.glance({ hero: { title: 'نمودارها', icon: 'reports', metaHtml: 'هر نمودار یک «جدول داده‌ها»ی معادل دارد؛ در انتها «هشدار الگوها» نشانه‌های آماری را با دلیل نشان می‌دهد (نه اتهام).' } })}
         <form class="filters" id="an-filters">
           <label class="field"><span>سال</span><input type="number" name="year" min="1300" max="1500" value="${esc(ui.year)}" /></label>
           <label class="field"><span>ماه</span><select name="month">${J.MONTH_NAMES.map((n, i) => `<option value="${i + 1}" ${i + 1 === Number(ui.month) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>

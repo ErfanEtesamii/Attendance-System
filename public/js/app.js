@@ -27,7 +27,10 @@
 
   // initData خام (امضاشده توسط تلگرام) - همین رشته مستقیم برای سرور فرستاده می‌شود
   // تا سرور خودش اعتبارش را تأیید کند؛ کلاینت هیچ داده‌ی هویتی را «ادعا» نمی‌کند.
-  const initData = tg ? tg.initData : (bale ? bale.initData : '');
+  // telegram-web-app.js داخل بله هم window.Telegram می‌سازد ولی initData آن خالی است
+  const tgInitData = tg ? tg.initData : '';
+  const baleInitData = !tgInitData && bale ? bale.initData : '';
+  const initData = tgInitData || baleInitData || '';
   const escapeHtml = window.SafeHtml ? window.SafeHtml.esc : (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // محیط‌های قدیمی/تست ممکن است URLSearchParams یا location کامل نداشته باشند.
   // در مرورگرهای واقعی مسیر استاندارد URLSearchParams استفاده می‌شود.
@@ -36,7 +39,7 @@
     ? new URLSearchParams(locationSearch).get('bale_token')
     : ((locationSearch.match(/[?&]bale_token=([^&]*)/) || [])[1] || null);
   let baleSession = (() => { try { return window.sessionStorage.getItem('bale_miniapp_session') || ''; } catch (_) { return ''; } })();
-  const initDataUnsafe = tg ? tg.initDataUnsafe : (bale ? bale.initDataUnsafe : {});
+  const initDataUnsafe = baleInitData ? bale.initDataUnsafe : (tg ? tg.initDataUnsafe : (bale ? bale.initDataUnsafe : {}));
   try { if (bale && typeof bale.ready === 'function') bale.ready(); } catch (_) { /* SDK اختیاری است */ }
 
   const state = {
@@ -55,6 +58,8 @@
 
   // حالت دورکاری (R4): active = نمای دورکاری باز است؛ accepted = کاربر در همین نشست دیالوگ را «تأیید» کرده
   const remoteUi = { active: false, accepted: false, dialog: null, today: null, busy: false };
+  // ثبت با لوکیشن: accepted = در همین نشست با لوکیشن تأیید شده؛ failure = دلیل آخرین تازه‌سازی ناموفق
+  const locationUi = { accepted: false, busy: false, failure: null };
 
   // ---------- شناسه‌ی دستگاه (S2-3) ----------
   // یک شناسه‌ی تصادفی پایدار برای همین مرورگر/نصب تلگرام که فقط همراه ورود/خروج فرستاده می‌شود.
@@ -224,6 +229,15 @@
     try { const result = await fn(); if (btn) { btn.classList.add('success-pop'); setTimeout(() => btn.classList.remove('success-pop'), 650); } return result; } finally { if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); } }
   }
 
+  // هدرهای هویت برای همه‌ی fetchها (تلگرام، initData بله یا نشست لینک یک‌بارمصرف بله)
+  function authHeaders() {
+    return {
+      'X-Telegram-Init-Data': initData,
+      ...(baleInitData ? { 'X-Bale-Init-Data': baleInitData } : {}),
+      ...(baleSession ? { 'X-MiniApp-Session': baleSession } : {}),
+    };
+  }
+
   async function api(path, options = {}) {
     const method = options.method || 'GET';
     const retries = method === 'GET' ? 2 : 0;
@@ -236,9 +250,7 @@
       method: options.method || 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'X-Telegram-Init-Data': initData,
-        ...(bale ? { 'X-Bale-Init-Data': initData } : {}),
-        ...(baleSession ? { 'X-MiniApp-Session': baleSession } : {}),
+        ...authHeaders(),
       },
         body: options.body ? JSON.stringify(options.body) : undefined, signal: controller ? controller.signal : undefined,
       });
@@ -246,6 +258,12 @@
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       if ((options.method || 'GET') !== 'GET') TGI.notify(res.status === 409 ? 'warning' : 'error');
+      // مجوز لوکیشن منقضی شده و کاربر قبلاً در همین نشست لوکیشن را پذیرفته ⇒ یک‌بار موقعیت تازه می‌گیریم و همان درخواست را تکرار می‌کنیم
+      if (data.code === 'OUT_OF_NETWORK' && locationUi.accepted && !options.locationRetried && OUT_OF_NETWORK_PATHS.includes(path)) {
+        const check = await verifyLocation();
+        if (check.ok) return api(path, { ...options, locationRetried: true });
+        locationUi.failure = check;
+      }
       const err = new Error(data.error || 'خطای ناشناخته');
       err.status = res.status;
       err.data = data;
@@ -391,7 +409,8 @@
     $all('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === (navName === 'myday' ? 'today' : navName))); // «امروزِ من» زیرمجموعه‌ی «امروز» است
     state.currentView = name;
     const backTargets = { myday: 'today', leave: 'today', mission: 'today', plan: 'today', dreport: 'today', dispute: 'profile', 'remote-history': 'remote' };
-    TGI.setBackHandler(backTargets[name] ? () => name === 'dreport' ? leaveReportView() : switchView(backTargets[name]) : null);
+    TGI.setBackHandler(backTargets[name] ? () => name === 'dreport' ? reportBack() : switchView(backTargets[name]) : null);
+    if (name !== 'dreport') guardClosing(false);
 
     hideUndoBar(); // نوار «واگرد» انتقال فقط روی همان صفحه معتبر است
     if (name === 'myday') loadMyDay();
@@ -403,7 +422,7 @@
     if (name === 'plan') openPlanWizard();
     if (name === 'profile') { loadProfile(); loadDisputeList(); }
     if (name === 'dispute') loadDisputeThread();
-    if (name === 'remote') loadRemoteToday();
+    if (name === 'remote') { loadRemoteToday(); loadMyDay(); }
     if (name === 'remote-history') loadRemoteHistory();
   }
 
@@ -418,11 +437,13 @@
     state.timerInterval = null;
   }
 
-  function startTimer(fromIso, sel = '#timer') {
+  // offsetMs: حضورِ نوبت‌های قبلیِ امروز (بعد از ورود مجدد، شمارنده از صفر شروع نمی‌شود و ادامه‌ی حضور قبلی است)
+  function startTimer(fromIso, sel = '#timer', offsetMs = 0) {
     stopTimer();
     const from = new Date(fromIso).getTime();
+    const offset = Number.isFinite(offsetMs) && offsetMs > 0 ? offsetMs : 0;
     function tick() {
-      const diff = Math.max(0, Date.now() - from);
+      const diff = Math.max(0, Date.now() - from) + offset;
       const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
       const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
       const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
@@ -436,6 +457,7 @@
   const ICONS = {
     in: 'in',
     out: 'out',
+    tempout: 'clock',
     lunch: 'break',
     resume: 'play',
     plan: 'plan',
@@ -585,13 +607,23 @@
       box.classList.add('single');
       if (state.today && state.today.canReEnter) {
         addTile({
-          title: 'ورود مجدد', sub: `امروز هنوز ${(state.today.reEntriesMax - state.today.reEntriesUsed).toLocaleString('en-US')} بار می‌توانید برگردید`, color: 'green', icon: 'in', wide: true,
+          title: 'ورود مجدد', sub: state.today.reEntriesUnlimited || state.today.reEntriesMax === null ? 'هر زمان برگردید، نوبت کاری جدید ثبت می‌شود' : `امروز هنوز ${(state.today.reEntriesMax - state.today.reEntriesUsed).toLocaleString('en-US')} بار می‌توانید برگردید`, color: 'green', icon: 'in', wide: true,
           primary: true, handler: async () => { if (await confirmReEntry()) doAction('/re-check-in', {}, 'ورود مجدد ثبت شد.'); },
         });
       }
       const done = document.createElement('div');
-      done.className = 'card done-card';
-      done.textContent = 'امروز به پایان رسید. تا فردا خوش باشید.';
+      if (state.today && state.today.tempExit) {
+        // خروج موقت ثبت شده و خروج اصلی هنوز نه: یادآوری زیبا و پررنگ، نه «امروز تمام شد»
+        done.className = 'card tx-banner';
+        const ico = document.createElement('span'); ico.className = 'tx-banner-ico'; ico.setAttribute('aria-hidden', 'true'); ico.textContent = '🌿';
+        const txt = document.createElement('div'); txt.className = 'tx-banner-text';
+        const h = document.createElement('strong'); h.textContent = 'خروج موقت ثبت شده؛ روز شما هنوز تمام نشده';
+        const p = document.createElement('p'); p.textContent = 'برگردید، «ورود مجدد» بزنید، تسک‌هایتان را کامل کنید و در پایان «خروج اصلی» را ثبت کنید؛ وگرنه رکورد امروز ثبت نمی‌شود.';
+        txt.append(h, p); done.append(ico, txt);
+      } else {
+        done.className = 'card done-card';
+        done.textContent = 'امروز به پایان رسید. تا فردا خوش باشید.';
+      }
       box.appendChild(done);
       addMissionTile();
       addMyDayTile();
@@ -612,13 +644,25 @@
     }
 
     addTile({
-      title: 'ثبت خروج', sub: 'پایان روز کاری', color: 'red', icon: 'out', primary: true, wide: true,
+      title: 'ثبت خروج', sub: 'خروج اصلی · پایان روز (فقط یک‌بار)', color: 'red', icon: 'out', primary: true, wide: true,
       handler: () => startCheckout(),
     });
-    addTile({
-      title: 'ثبت استراحت', sub: 'شروع وقفه', color: 'orange', icon: 'lunch',
-      handler: () => openBreakSheet(),
-    });
+    if (state.today && state.today.canTempExit) {
+      addTile({
+        title: 'خروج موقت', sub: 'کار بیرون یا وقفه‌ی طولانی', color: 'blue', icon: 'tempout',
+        handler: async () => { if (await askTempExit()) doAction('/temp-check-out', {}, 'خروج موقت ثبت شد.'); },
+      });
+    }
+    if (!state.today || state.today.breakButtonsEnabled !== false) { // تنظیم «دکمه‌ی ثبت استراحت/ناهار» خاموش ⇒ پنهان (استراحت طبق ساعت ثابت و پیام خودکار)
+      if (state.today && state.today.breakCanStart === false) { // سقف تعداد استراحت امروز (تنظیم breakMaxPerDay)
+        addTile({ title: 'ثبت استراحت', sub: 'سقف استراحت امروز تکمیل شد', color: 'orange', icon: 'lunch', handler: () => {}, locked: true });
+      } else {
+        addTile({
+          title: 'ثبت استراحت', sub: 'شروع وقفه', color: 'orange', icon: 'lunch',
+          handler: () => openBreakSheet(),
+        });
+      }
+    }
     addMissionTile();
     addMyDayTile();
     addPlanTile();
@@ -683,8 +727,117 @@
     return confirmAction('از ورود مجدد برای ادامه‌ی کار مطمئن هستید؟', 'تأیید ورود مجدد', 'ورود مجدد');
   }
 
+  // ---------- خروج موقت ----------
+  // پیام تأیید و پیام موفقیت زیبا؛ تأکید می‌کند خروج اصلی یک‌بار است و رکورد بدون آن ثبت نمی‌شود.
+  function txSheet(html, onClick) {
+    const root = document.createElement('div');
+    root.className = 'sheet-backdrop idle-backdrop';
+    root.innerHTML = `<div class="sheet idle-sheet tx-sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="idle-body">${html}</div></div>`;
+    document.body.appendChild(root);
+    root.addEventListener('click', (e) => { if (e.target === root) onClick('cancel', root); const b = e.target.closest('[data-tx]'); if (b) onClick(b.dataset.tx, root); });
+    const f = root.querySelector('.tx-sheet'); if (f && f.focus) f.focus();
+    return root;
+  }
+  const TX_STEPS = '<ol class="tx-steps"><li><span class="tx-n">۱</span>برگردید و «ورود مجدد» را بزنید</li><li><span class="tx-n">۲</span>تسک‌های امروز را کامل کنید</li><li><span class="tx-n">۳</span>آخر روز «خروج اصلی» را ثبت کنید</li></ol>';
+  const TX_WARN = '<p class="tx-warn"><span aria-hidden="true">⚠️</span> بدون خروج اصلی، رکورد امروز شما ثبت نمی‌شود و ساعتتان حساب نمی‌شود.</p>';
+
+  function askTempExit() {
+    return new Promise((resolve) => {
+      const root = txSheet(`<div class="idle-badge tx-badge" aria-hidden="true">🚪</div>
+        <h3 class="idle-title">خروج موقت می‌زنید؟</h3>
+        <p class="idle-sub">برای کار بیرون یا وقفه‌ی طولانی. فعلاً گزارش تسک‌ها را نمی‌خواهیم؛ اما روز شما تا «خروج اصلی» تمام نمی‌شود.</p>
+        ${TX_STEPS}${TX_WARN}
+        <div class="idle-actions"><button type="button" class="idle-btn idle-primary" data-tx="ok"><span class="idle-btn-ico">✓</span>بله، خروج موقت می‌زنم</button></div>
+        <button type="button" class="idle-cancel" data-tx="cancel">انصراف</button>`, (a, r) => { r.remove(); resolve(a === 'ok'); });
+      return root;
+    });
+  }
+
+  function showTempExitDone() {
+    txSheet(`<div class="idle-badge tx-badge" aria-hidden="true">🌿</div>
+      <h3 class="idle-title">خروج موقت ثبت شد</h3>
+      <p class="idle-sub">به سلامتی! هر وقت کارتان تمام شد برگردید؛ ما منتظریم.</p>
+      ${TX_STEPS}${TX_WARN}
+      <div class="idle-actions"><button type="button" class="idle-btn idle-primary" data-tx="ok"><span class="idle-btn-ico">👍</span>باشه، برمی‌گردم</button></div>`, (a, r) => r.remove());
+  }
+
   function confirmCheckout() {
     return confirmAction('از ثبت خروج و پایان روز کاری مطمئن هستید؟', 'تأیید ثبت خروج', 'ثبت خروج');
+  }
+
+  // ---------- پرسش «تایم پرت» هنگام خروج ----------
+  // نتیجه: عدد دقیقه (۰ = خیر) یا null (انصراف). پاسخ تا ثبت موفق خروج نگه داشته می‌شود تا اگر ویزارد گزارش/برنامه وسط راه آمد دوباره نپرسد.
+  let idleAnswer = null;
+  const idleLabel = (m) => { const h = Math.floor(m / 60); const r = m % 60; return h && r ? `${faDigits(h)} ساعت و ${faDigits(r)} دقیقه` : (h ? `${faDigits(h)} ساعت` : `${faDigits(r)} دقیقه`); };
+
+  function askIdleMinutes(cfg) {
+    return new Promise((resolve) => {
+      const step = Math.max(1, Number(cfg.step) || 5);
+      const max = Math.max(step, Math.floor((Number(cfg.max) || 120) / step) * step);
+      let value = Math.min(max, Math.max(step, 30 - (30 % step) || step));
+      const root = document.createElement('div');
+      root.className = 'sheet-backdrop idle-backdrop';
+      root.innerHTML = '<div class="sheet idle-sheet" role="dialog" aria-modal="true" aria-label="تایم پرت" tabindex="-1"><div class="sheet-handle"></div><div class="idle-body"></div></div>';
+      document.body.appendChild(root);
+      const body = root.querySelector('.idle-body');
+      const done = (v) => { root.remove(); resolve(v); };
+      root.addEventListener('click', (e) => { if (e.target === root) done(null); });
+      const renderAsk = () => {
+        body.innerHTML = `<div class="idle-badge" aria-hidden="true">⏳</div>
+          <h3 class="idle-title">امروز تایم پرت داشتید؟</h3>
+          <p class="idle-sub">اگر بخشی از ساعت حضورتان کار مفید نبوده، همین الان مقدارش را مشخص کنید تا از ساعت مفید امروز کم شود.</p>
+          <div class="idle-actions">
+            <button type="button" class="idle-btn idle-primary" data-idle="no"><span class="idle-btn-ico">✓</span>نه، تایم پرت نداشتم</button>
+            <button type="button" class="idle-btn idle-soft" data-idle="yes"><span class="idle-btn-ico">⏱</span>بله، تایم پرت داشتم</button>
+          </div>
+          <button type="button" class="idle-cancel" data-idle="cancel">انصراف</button>`;
+      };
+      const pct = () => (max - step) > 0 ? Math.round(((value - step) / (max - step)) * 100) : 100;
+      const syncPick = () => {
+        const num = body.querySelector('.idle-num'); if (!num) return;
+        num.textContent = faDigits(value);
+        body.querySelector('.idle-words').textContent = value >= 60 ? `یعنی ${idleLabel(value)}` : '';
+        const rg = body.querySelector('.idle-range'); rg.value = value; rg.style.setProperty('--p', `${pct()}%`);
+        body.querySelectorAll('[data-idle-set]').forEach((c) => c.classList.toggle('on', Number(c.dataset.idleSet) === value));
+        body.querySelector('.idle-ok-text').textContent = `ثبت خروج با ${idleLabel(value)} تایم پرت`;
+        body.querySelector('[data-idle="minus"]').disabled = value <= step;
+        body.querySelector('[data-idle="plus"]').disabled = value >= max;
+      };
+      const renderPick = () => {
+        const chips = [10, 15, 30, 45, 60, 90, 120, 180, 240].filter((m) => m <= max && m % step === 0);
+        body.innerHTML = `<div class="idle-badge idle-badge-sm" aria-hidden="true">⏱</div>
+          <h3 class="idle-title">چقدر تایم پرت داشتید؟</h3>
+          <div class="idle-dial">
+            <button type="button" class="idle-step" data-idle="minus" aria-label="کمتر">−</button>
+            <div class="idle-read"><span class="idle-num" aria-live="polite"></span><span class="idle-unit">دقیقه</span></div>
+            <button type="button" class="idle-step" data-idle="plus" aria-label="بیشتر">+</button>
+          </div>
+          <div class="idle-words"></div>
+          <input class="idle-range" type="range" min="${step}" max="${max}" step="${step}" value="${value}" aria-label="مقدار تایم پرت (دقیقه)" dir="ltr" />
+          <div class="idle-scale" dir="ltr"><span>${faDigits(step)}</span><span>${faDigits(Math.round(max / 2))}</span><span>${faDigits(max)}</span></div>
+          <div class="idle-chips">${chips.map((m) => `<button type="button" class="idle-chip" data-idle-set="${m}">${idleLabel(m)}</button>`).join('')}</div>
+          <p class="idle-note">این مقدار از ساعت مفید امروز شما کم می‌شود.</p>
+          <div class="idle-actions"><button type="button" class="idle-btn idle-primary" data-idle="ok"><span class="idle-btn-ico">✓</span><span class="idle-ok-text"></span></button></div>
+          <button type="button" class="idle-cancel" data-idle="back">بازگشت</button>`;
+        body.querySelector('.idle-range').addEventListener('input', (e) => { value = Number(e.target.value); syncPick(); });
+        syncPick();
+      };
+      root.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-idle-set]');
+        if (chip) { value = Number(chip.dataset.idleSet); syncPick(); return; }
+        const b = e.target.closest('[data-idle]'); if (!b) return;
+        const a = b.dataset.idle;
+        if (a === 'no') done(0);
+        else if (a === 'cancel') done(null);
+        else if (a === 'yes') renderPick();
+        else if (a === 'back') renderAsk();
+        else if (a === 'minus') { value = Math.max(step, value - step); syncPick(); }
+        else if (a === 'plus') { value = Math.min(max, value + step); syncPick(); }
+        else if (a === 'ok') done(value);
+      });
+      renderAsk();
+      const f = root.querySelector('.idle-sheet'); if (f && f.focus) f.focus();
+    });
   }
 
   // ---------- bottom-sheet انتخاب نوع استراحت (A1) ----------
@@ -823,15 +976,28 @@
     const unlock = () => btns.forEach((b) => { if (b.isConnected && !(b.dataset && b.dataset.locked)) b.disabled = false; });
     try {
       // S2-3: device_id فقط همراه ورود/خروج؛ نبودنش مانع ثبت نیست
-      if (path === '/check-in' || path === '/check-out' || path === '/re-check-in') {
+      if (path === '/check-out' && (!body || body.idleMinutes === undefined)) {
+        let idleCfg = null;
+        try { idleCfg = await api('/idle-config'); } catch (_) { /* بدون تنظیمات ⇒ بدون پرسش؛ ثبت خروج مانعی ندارد */ }
+        if (idleCfg && idleCfg.enabled) {
+          if (idleAnswer === null) {
+            const picked = await askIdleMinutes(idleCfg);
+            if (picked === null) { unlock(); return false; }
+            idleAnswer = picked;
+          }
+          body = { ...(body || {}), idleMinutes: idleAnswer };
+        }
+      }
+      if (path === '/check-in' || path === '/check-out' || path === '/re-check-in' || path === '/temp-check-out') {
         const deviceId = await getDeviceId();
         if (deviceId) body = { ...(body || {}), deviceId };
       }
       const res = await api(path, { method: 'POST', body });
+      if (path === '/temp-check-out') { await loadToday(); showTempExitDone(); return true; }
       const feedback = path === '/check-out' ? checkoutMessage(res, successMsg) : successMsg;
       if (window.celebrate && (path === '/check-out' || path === '/check-in')) window.celebrate('check');
       showToast(feedback);
-      if (path === '/check-out') { reportUi.answers = new Map(); reportUi.extras = []; reportUi.date = ''; switchView('today'); }
+      if (path === '/check-out') { clearDraft(); guardClosing(false); idleAnswer = null; reportUi.answers = new Map(); reportUi.extras = []; reportUi.date = ''; switchView('today'); }
       await loadToday();
       if (['/check-in', '/check-out', '/re-check-in'].includes(path)) showActionFeedback(feedback);
       return true;
@@ -1085,7 +1251,7 @@
     });
     renderBreakBreakdown($('#ti-breaks'), breakTotals);
 
-    const TARGET_MIN = 8 * 60;
+    const TARGET_MIN = Number(data.dailyTargetMinutes) > 0 ? Number(data.dailyTargetMinutes) : 8 * 60; // تنظیم dailyTargetMinutes
     const timerEl = $('#timer');
     let progressMin = 0;
     state.breakNoteTick = null;
@@ -1103,7 +1269,10 @@
       progressMin = data.summary?.effectiveMinutes || 0;
       timerEl.textContent = fmtDuration(data.summary?.effectiveMinutes);
       timerEl.classList.add('is-text');
-      $('#today-summary').textContent = 'ساعت مفید کاری امروز';
+      const sm = data.summary || {};
+      $('#today-summary').textContent = sm.remoteMinutes
+        ? `ساعت مفید کل امروز — حضوری ${fmtDuration(sm.onsiteEffectiveMinutes || 0)} + دورکاری ${fmtDuration(sm.remoteMinutes)}${sm.idleMinutes ? ` − تایم پرت ${fmtDuration(sm.idleMinutes)}` : ''}`
+        : 'ساعت مفید کاری امروز';
     } else if (data.openBreak) {
       setStatus('در حال استراحت', 'is-break', 'break');
       startTimer(data.openBreak.start_time);
@@ -1113,11 +1282,14 @@
     } else {
       const mission = state.network && state.network.viaMission;
       setStatus(mission ? 'در مأموریت' : 'حاضر در شرکت', mission ? 'is-mission' : 'is-active', mission ? 'mission' : 'active');
-      const currentSegment = (data.segments || []).at(-1);
-      startTimer(currentSegment?.check_in_time || r.check_in_time);
+      const allSegments = data.segments || [];
+      const currentSegment = allSegments.at(-1);
+      // جمع حضورِ نوبت‌های بسته‌شده‌ی قبلی؛ بعد از «ورود مجدد» شمارنده از همان‌جا ادامه می‌یابد
+      const previousMs = allSegments.slice(0, -1).reduce((sum, sg) => (sg.check_out_time ? sum + Math.max(0, new Date(sg.check_out_time) - new Date(sg.check_in_time)) : sum), 0);
+      startTimer(currentSegment?.check_in_time || r.check_in_time, '#timer', previousMs);
       timerEl.classList.remove('is-text');
       progressMin = data.summary?.effectiveMinutes || 0;
-      $('#today-summary').textContent = 'مدت حضور از لحظه ورود';
+      $('#today-summary').textContent = previousMs > 0 ? 'مجموع حضور امروز (ادامه‌ی نوبت قبلی)' : 'مدت حضور از لحظه ورود';
     }
 
     const pct = Math.max(0, Math.min(100, Math.round((progressMin / TARGET_MIN) * 100)));
@@ -1127,7 +1299,8 @@
       progress.setAttribute('aria-valuenow', String(pct));
       progress.setAttribute('aria-label', `${pct.toLocaleString('en-US')} درصد از هدف روزانه`);
     }
-    $('#progress-text').textContent = pct.toLocaleString('en-US') + '% از 8 ساعت';
+    const targetHours = TARGET_MIN / 60;
+    $('#progress-text').textContent = pct.toLocaleString('en-US') + '% از ' + (Number.isInteger(targetHours) ? targetHours : targetHours.toFixed(1)).toLocaleString('en-US') + ' ساعت';
 
     renderTodayActions();
     if (!(data && data.record)) syncLateGate();
@@ -1239,7 +1412,7 @@
     box.appendChild(planEl('h4', { class: 'urgent-card-title', id: 'urgent-card-title', text: '⚡ تسک فوری امروز' }));
     if (fresh.length) box.appendChild(planEl('div', { class: 'urgent-new', role: 'status', text: `${fresh.length.toLocaleString('en-US')} تسک فوری جدید` }));
     box.appendChild(planEl('ul', { class: 'urgent-list' }, list.map((t) => planEl('li', { class: 'urgent-item' },
-      planEl('div', { class: 'day-task-main' }, urgentBadge(), planEl('strong', { class: 'urgent-title', text: t.title }), !seen.has(t.id) ? planEl('span', { class: 'urgent-fresh', text: 'جدید' }) : null),
+      planEl('div', { class: 'day-task-main' }, urgentBadge(t), planEl('strong', { class: 'urgent-title', text: t.title }), !seen.has(t.id) ? planEl('span', { class: 'urgent-fresh', text: 'جدید' }) : null),
       planEl('div', { class: 'plan-meta', text: urgentMetaText(t) }),
       t.urgentNote ? planEl('div', { class: 'plan-meta', text: t.urgentNote }) : null))));
     if (fresh.length) {
@@ -1255,7 +1428,7 @@
     if (!box) return;
     try {
       const d = await api('/daily-tasks');
-      const list = d && !d.fullDayOff && Array.isArray(d.tasks) ? d.tasks.filter((t) => t.isUrgent) : [];
+      const list = d && !d.fullDayOff && Array.isArray(d.tasks) ? d.tasks.filter((t) => t.isUrgent && t.systemKey !== 'remote_work') : []; // دورکاری فوری نیست
       if (!list.length) { box.classList.add('hidden'); return; }
       renderUrgentCard(box, list);
     } catch (_) { box.classList.add('hidden'); }
@@ -1308,7 +1481,7 @@
     status.textContent = record ? (STATUS_LABELS[record.status] || record.status) : 'بدون رکورد ثبت‌شده';
     const times = document.createElement('p');
     times.textContent = record
-      ? `${fmtClock(record.check_in_time)} تا ${fmtClock(record.check_out_time)} · ${fmtDuration(record.summary?.effectiveMinutes)}`
+      ? `${fmtClock(record.check_in_time)} تا ${fmtClock(record.check_out_time)} · ${fmtDuration(record.summary?.effectiveMinutes)}${record.summary?.remoteMinutes ? ` (حضوری ${fmtDuration(record.summary.onsiteEffectiveMinutes || 0)} + دورکاری ${fmtDuration(record.summary.remoteMinutes)})` : ''}`
       : 'برای این روز جزئیات ترددی وجود ندارد.';
     const dispute = document.createElement('button');
     dispute.type = 'button'; dispute.className = 'btn secondary'; dispute.textContent = 'اعتراض یا درخواست اصلاح این روز';
@@ -1460,6 +1633,73 @@
     return v.startsWith('id:') ? leaveTypes.find((t) => `id:${t.id}` === v) || null : null;
   };
 
+  // گزینه‌های select به‌صورت دکمه‌های انتخابی (select اصلی پنهان می‌ماند و مقدارش همان است)
+  function chipify(select, box, iconFor) {
+    if (!select || !box || !select.options || typeof box.appendChild !== 'function' || typeof select.addEventListener !== 'function') return null;
+    const render = () => {
+      box.textContent = '';
+      Array.from(select.options).forEach((opt) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.dataset.value = opt.value;
+        b.textContent = `${iconFor ? iconFor(opt) : ''} ${opt.textContent}`.trim();
+        b.setAttribute('aria-pressed', String(select.value === opt.value));
+        b.addEventListener('click', () => { select.value = opt.value; select.dispatchEvent(new Event('change', { bubbles: true })); });
+        box.appendChild(b);
+      });
+    };
+    select.addEventListener('change', () => { Array.from(box.children).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === select.value))); });
+    render();
+    return render;
+  }
+  const leaveTypeIcon = (opt) => {
+    const t = leaveTypes.find((x) => `id:${x.id}` === opt.value);
+    return (t ? t.kind : opt.value) === 'mission' ? '🚗' : '🏖';
+  };
+  const renderTypeChips = chipify(leaveForm.leaveType, $('#leave-type-chips'), leaveTypeIcon);
+  chipify(leaveForm.halfDayPart, $('#leave-part-chips'), (o) => (o.value === 'afternoon' ? '🌇' : '🌅'));
+
+  // تاریخ امروز/فردا/پس‌فردا (به وقت تهران) و مدت سریع ساعتی
+  const tehranIso = (addDays = 0) => {
+    const d = new Date(Date.now() + addDays * 86400000);
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  };
+  const qsa = (sel) => (typeof document.querySelectorAll === 'function' ? document.querySelectorAll(sel) : []);
+  qsa('#leave-date-quick [data-add]').forEach((btn) => btn.addEventListener('click', () => {
+    const addN = Number(btn.dataset && btn.dataset.add);
+    if (!Number.isFinite(addN)) return;
+    const iso = tehranIso(addN);
+    if (leaveDates.startDate) leaveDates.startDate.setValue(iso); else leaveForm.startDate.value = iso;
+    if (leaveDates.endDate && !leaveDates.endDate.getValue()) leaveDates.endDate.setValue(iso);
+  }));
+  qsa('#leave-hour-quick [data-h]').forEach((btn) => btn.addEventListener('click', () => {
+    const hours = Number(btn.dataset && btn.dataset.h);
+    if (!Number.isFinite(hours) || !leaveForm.startTime || !leaveForm.endTime) return;
+    const pad = (n) => String(n).padStart(2, '0');
+    const toMinL = (v) => { const m = /^(\d{1,2}):(\d{2})$/.exec(v || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+    let a = toMinL(leaveForm.startTime.value);
+    if (a == null) {
+      const now = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+      const n = toMinL(now); a = Math.ceil((n == null ? 600 : n) / 15) * 15;
+    }
+    const b = Math.min(a + hours * 60, 23 * 60 + 59);
+    leaveForm.startTime.value = `${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
+    leaveForm.endTime.value = `${pad(Math.floor(b / 60))}:${pad(b % 60)}`;
+    leaveForm.startTime.dispatchEvent(new Event('input', { bubbles: true }));
+    leaveForm.endTime.dispatchEvent(new Event('input', { bubbles: true }));
+  }));
+
+  // خلاصه‌ی مدت در حالت ساعتی («مدت: ۲ ساعت و ۳۰ دقیقه»)
+  function updateHourSum(form, unit) {
+    const el = $('#leave-hour-sum');
+    if (!el) return;
+    const toMin = (v) => { const m = /^(\d{1,2}):(\d{2})$/.exec(v || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+    const a = toMin(fieldValue(form, 'startTime')); const b = toMin(fieldValue(form, 'endTime'));
+    const ok = unit === 'hour' && a != null && b != null && b > a;
+    el.hidden = unit !== 'hour' || a == null || b == null;
+    el.classList.toggle('is-bad', !el.hidden && !ok);
+    el.textContent = el.hidden ? '' : (ok ? `مدت: ${fmtDuration(b - a)}` : 'ساعت پایان باید بعد از شروع باشد');
+  }
+
   function applyUnitUI(form) {
     const type = selectedType(form);
     const units = type ? type.allowedUnits : ['day'];
@@ -1469,6 +1709,9 @@
     const unit = units.length < 2 ? units[0] : fieldValue(form, 'unit', 'day');
     ALL_UNIT_ROWS.forEach((sel) => { const row = $(sel); if (row) row.hidden = !(UNIT_ROWS[unit] || []).includes(sel); });
     if (form.endDate) form.endDate.required = unit === 'day';
+    qsa('#leave-unit-seg [data-unit]').forEach((btn) => { btn.hidden = !units.includes(btn.dataset.unit); btn.setAttribute('aria-pressed', String(btn.dataset.unit === unit)); });
+    updateHourSum(form, unit);
+    const hq = $('#leave-hour-quick'); if (hq) hq.hidden = unit !== 'hour';
     const bal = $('#leave-balance');
     if (bal) bal.textContent = type && type.balance ? `مانده‌ی مرخصی شما: ${type.balance.remainingText}` : '';
     return unit;
@@ -1492,10 +1735,18 @@
         });
         sel.value = `id:${items[0].id}`;
       }
+      if (renderTypeChips) renderTypeChips();
       applyUnitUI(leaveForm);
     } catch (_) { /* بدون نوع‌های پویا: فرم قدیمی */ }
   }
 
+  qsa('#leave-unit-seg [data-unit]').forEach((btn) => btn.addEventListener('click', () => {
+    if (leaveForm.unit) { leaveForm.unit.value = btn.dataset.unit; applyUnitUI(leaveForm); }
+  }));
+  ['startTime', 'endTime'].forEach((name) => {
+    const el = leaveForm[name];
+    if (el && typeof el.addEventListener === 'function') ['change', 'input'].forEach((ev) => el.addEventListener(ev, () => applyUnitUI(leaveForm)));
+  });
   ['leaveType', 'unit'].forEach((name) => {
     const el = leaveForm[name];
     if (el && typeof el.addEventListener === 'function') el.addEventListener('change', () => applyUnitUI(leaveForm));
@@ -1541,6 +1792,7 @@
       msg.textContent = low ? 'درخواست ارسال شد؛ توجه: مانده‌ی مرخصی شما کافی نیست و ممکن است رد شود.' : 'درخواست با موفقیت ارسال شد.';
       msg.classList.add('ok');
       form.reset();
+      ['leaveType', 'halfDayPart'].forEach((n) => { if (form[n] && typeof form[n].dispatchEvent === 'function' && typeof Event === 'function') form[n].dispatchEvent(new Event('change', { bubbles: true })); });
       // reset فرم حالت داخلی datepicker را پاک نمی‌کند
       Object.values(leaveDates).forEach((dp) => { if (dp) dp.setValue(''); });
       leaveTypesLoaded = false; // مانده عوض شده؛ دفعه‌ی بعد دوباره بخوان
@@ -1581,6 +1833,11 @@
         const when = document.createElement('span');
         when.textContent = leaveWhenText(it);
         top.appendChild(kind); top.appendChild(badge); bottom.appendChild(when); el.appendChild(top); el.appendChild(bottom);
+        if (it.decidedBy && it.decidedBy.fullName) {
+          const by = document.createElement('div'); by.className = 'mission-note';
+          by.textContent = (it.status === 'approved' ? 'تأییدکننده: ' : 'ردکننده: ') + it.decidedBy.roleLabel + ' ' + it.decidedBy.fullName + (it.decidedBy.note ? ' — ' + it.decidedBy.note : '');
+          el.appendChild(by);
+        }
         list.appendChild(el);
       });
     } catch (err) {
@@ -1680,8 +1937,13 @@
         el.appendChild(top); el.appendChild(bottom);
         const reason = document.createElement('div'); reason.className = 'mission-note'; reason.textContent = m.reason || '';
         el.appendChild(reason);
+        if (m.decidedBy && m.decidedBy.fullName) {
+          const by = document.createElement('div'); by.className = 'mission-note';
+          by.textContent = (m.status === 'approved' ? 'تأییدکننده: ' : 'ردکننده: ') + m.decidedBy.roleLabel + ' ' + m.decidedBy.fullName;
+          el.appendChild(by);
+        }
         if (m.managerNote) {
-          const note = document.createElement('div'); note.className = 'mission-note'; note.textContent = 'یادداشت سرپرست: ' + m.managerNote;
+          const note = document.createElement('div'); note.className = 'mission-note'; note.textContent = 'یادداشت ' + (m.decidedBy ? m.decidedBy.roleLabel : 'سرپرست') + ': ' + m.managerNote;
           el.appendChild(note);
         }
         if (m.status === 'pending') {
@@ -1707,9 +1969,7 @@
       method: 'POST',
       headers: {
         'Content-Type': file.type,
-        'X-Telegram-Init-Data': initData,
-        ...(bale ? { 'X-Bale-Init-Data': initData } : {}),
-        ...(baleSession ? { 'X-MiniApp-Session': baleSession } : {}),
+        ...authHeaders(),
         'X-File-Name': encodeURIComponent(file.name || ''),
       },
       body: file,
@@ -1795,7 +2055,7 @@
   const PLAN_LOCKED_MSG = 'هفته شروع شده و برنامه‌اش قابل ویرایش نیست.';
   const PLAN_MONTH_CLOSED_MSG = 'این هفته در ماهِ بسته‌شده است و فقط قابل مشاهده است.';
   const planPrio = (p) => (PLAN_PRIORITY[p] ? p : 'normal');
-  const planUi = { data: null, tasks: [], carry: new Set(), step: 'tasks', week: 'next', msg: '', busy: false, drafts: {}, focus: null, focusTop: false, board: null, boardMsg: '', boardErr: false, boardBusy: new Set(), collapsed: new Map(), focusCheck: null, rowEls: new Map(), sheet: null, fresh: new Set(), shown: '', editing: null };
+  const planUi = { data: null, tasks: [], carry: new Set(), step: 'tasks', week: 'next', msg: '', busy: false, drafts: {}, focus: null, focusTop: false, board: null, boardMsg: '', boardErr: false, boardBusy: new Set(), collapsed: new Map(), focusCheck: null, rowEls: new Map(), sheet: null, fresh: new Set(), shown: '', editing: null, undo: null, undoTimer: null };
 
   function planEl(tag, props, ...kids) {
     const e = document.createElement(tag);
@@ -1868,7 +2128,9 @@
 
   // E2: تسک فوری — برچسب «⚡ فوری» (متن + نماد؛ فقط به رنگ متکی نیست)، تعیین‌کننده و مهلت. همه‌ی متن‌ها با textContent درج می‌شوند.
   const URGENT_LABEL = '⚡ فوری';
-  function urgentBadge() { return planEl('span', { class: 'urgent-badge', text: URGENT_LABEL }); }
+  const REMOTE_LABEL = '🏠 دورکاری';
+  const isRemoteTask = (t) => !!t && t.systemKey === 'remote_work'; // تسک ثبت‌شده از گزارش پایان دورکاری
+  function urgentBadge(t) { return isRemoteTask(t) ? planEl('span', { class: 'urgent-badge remote-badge', text: REMOTE_LABEL }) : planEl('span', { class: 'urgent-badge', text: URGENT_LABEL }); }
   function urgentMetaText(t) {
     const fa = (s) => (J ? J.toFaDigits(String(s)) : String(s));
     const parts = [t.assignedByName ? `از طرف ${t.assignedByName}` : 'از طرف مدیر'];
@@ -1903,7 +2165,7 @@
   // ردیف فقط‌خواندنیِ تسک فوری (کارمند نمی‌تواند ویرایش/حذف کند)
   function urgentRow(t) {
     return planEl('li', { class: 'day-task day-task-ro day-task-urgent' },
-      planEl('div', { class: 'day-task-main' }, urgentBadge(), planEl('span', { class: 'day-task-text', text: t.title }), planEl('span', { class: 'sr-only', text: 'فقط‌خواندنی' })),
+      planEl('div', { class: 'day-task-main' }, urgentBadge(t), planEl('span', { class: 'day-task-text', text: t.title }), planEl('span', { class: 'sr-only', text: 'فقط‌خواندنی' })),
       planEl('div', { class: 'plan-meta', text: urgentMetaText(t) }),
       t.urgentNote ? planEl('div', { class: 'plan-meta', text: t.urgentNote }) : null);
   }
@@ -1922,6 +2184,13 @@
   }
   // رفتن به صفحه‌ی «گزارش‌های تیم» پنل برای روزِ گزارش‌ها؛ ورود با همان initData (پنل از #tgWebAppData می‌خواند) — بدون دکمه‌ی آبی هم کار می‌کند
   function openTeamReportsPanel(reviewDate) {
+    // بله: پنل initData تلگرام ندارد؛ سرور لینک ورود یک‌بارمصرف می‌دهد
+    if (baleSession || baleInitData) {
+      api('/panel-link', { method: 'POST', body: { reviewDate: reviewDate || null } })
+        .then((r) => window.location.assign(r.url))
+        .catch((err) => showToast(err.message, true));
+      return;
+    }
     if (!initData) { showToast('برای باز کردن پنل از دکمه‌ی 📂 منو در بات استفاده کنید.'); return; }
     const go = reviewDate ? `teamreports/${reviewDate}` : 'teamreports';
     window.location.assign(`/admin/?go=${encodeURIComponent(go)}#tgWebAppData=${encodeURIComponent(initData)}`);
@@ -2461,7 +2730,7 @@
   const myDay = {
     model: null, seg: 'pending', otherOpen: false, lateOpen: false, backfill: [], hours: '', msg: '', err: false,
     busy: new Set(), noteBusy: new Set(), noteOpen: new Set(), drafts: new Map(), checkEls: new Map(), noteEls: new Map(),
-    focusKey: null, focusNote: null, liveEl: null, rendering: false,
+    focusKey: null, focusNote: null, liveEl: null, rendering: false, extraOpen: false, extraBusy: false,
   };
 
   function applyMyDay(d) {
@@ -2480,8 +2749,11 @@
     if (el) { el.textContent = text; el.className = 'pl-sheet-live' + (isErr ? ' is-err' : ''); el.setAttribute('role', isErr ? 'alert' : 'status'); }
   }
 
+  // «امروزِ من» هم صفحه‌ی خودش را دارد و هم داخل نمای دورکاری جاسازی می‌شود
+  const myDayBodyEl = () => (state.currentView === 'remote' ? $('#remote-tasks') : $('#myday-body'));
+
   async function loadMyDay() {
-    const body = $('#myday-body');
+    const body = myDayBodyEl();
     if (!body) return;
     if (!PL || !DR) { renderEmpty(body, 'این صفحه در این نسخه در دسترس نیست.'); return; }
     myDay.msg = ''; myDay.err = false; myDay.seg = 'pending'; myDay.lateOpen = false;
@@ -2504,6 +2776,45 @@
     if (!myDay.noteOpen.size && !myDay.busy.size) renderMyDay(); // وسط تایپ توضیح بازسازی نشود
   }
 
+  // «➕ کار خارج از برنامه»: POST /daily-report با extra (همان لحظه «انجام‌شده»)؛ ساعت شروع/پایان اختیاری و با هم
+  function myDayExtraBox() {
+    const wrap = planEl('div', { class: 'pl-extra-wrap' });
+    const open = planEl('button', { type: 'button', class: 'dr-extra-add pl-extra-open', text: myDay.extraOpen ? '✕ بستن' : '➕ افزودن کار خارج از برنامه' });
+    open.setAttribute('aria-expanded', myDay.extraOpen ? 'true' : 'false');
+    open.addEventListener('click', () => { myDay.extraOpen = !myDay.extraOpen; renderMyDay(); });
+    wrap.appendChild(open);
+    if (!myDay.extraOpen) return wrap;
+    const title = planEl('input', { type: 'text', class: 'dr-extra-input', maxLength: 120, autocomplete: 'off', placeholder: 'عنوان کار، مثلاً «پیگیری مشتری»' });
+    title.setAttribute('aria-label', 'عنوان کار');
+    const desc = planEl('textarea', { class: 'dr-extra-input', rows: 2, maxLength: 500, placeholder: 'توضیح (اختیاری)' });
+    const st = planEl('input', { type: 'time', class: 'dr-extra-input pl-extra-time' }); st.setAttribute('aria-label', 'ساعت شروع');
+    const en = planEl('input', { type: 'time', class: 'dr-extra-input pl-extra-time' }); en.setAttribute('aria-label', 'ساعت پایان');
+    const msg = planEl('div', { class: 'pl-sheet-live is-err', role: 'alert' });
+    const save = planEl('button', { type: 'button', class: 'btn primary pl-extra-save', text: 'ثبت به‌عنوان انجام‌شده' });
+    save.addEventListener('click', async () => {
+      const t = title.value.trim();
+      if (!t) { msg.textContent = 'عنوان کار را بنویسید.'; return; }
+      if (!!st.value !== !!en.value) { msg.textContent = 'ساعت شروع و پایان را با هم وارد کنید.'; return; }
+      if (st.value && en.value <= st.value) { msg.textContent = 'ساعت پایان باید بعد از شروع باشد.'; return; }
+      if (myDay.extraBusy) return;
+      myDay.extraBusy = true; save.disabled = true; msg.textContent = '';
+      try {
+        const item = { title: t, description: desc.value.trim() };
+        if (st.value) { item.startTime = st.value; item.endTime = en.value; }
+        const r = await api('/daily-report', { method: 'POST', body: { answers: [], extra: [item] } });
+        await freshMyDay(r);
+        myDay.extraOpen = false; myDay.seg = 'done';
+        setMyMsg('کار خارج از برنامه ثبت شد ✓', false);
+        renderMyDay();
+      } catch (err) { msg.textContent = (err && err.message) || 'ثبت نشد.'; save.disabled = false; } finally { myDay.extraBusy = false; }
+    });
+    const head = planEl('div', { class: 'dr-extra-head' }, planEl('span', { class: 'dr-extra-num', text: '＋' }), planEl('span', { class: 'dr-extra-label', text: 'کار خارج از برنامه' }));
+    wrap.appendChild(planEl('div', { class: 'dr-extra pl-extra-form is-entering' }, head, title,
+      planEl('div', { class: 'pl-extra-times' }, planEl('label', { class: 'pl-extra-lbl' }, planEl('span', { text: 'از ساعت (اختیاری)' }), st), planEl('label', { class: 'pl-extra-lbl' }, planEl('span', { text: 'تا ساعت (اختیاری)' }), en)),
+      desc, msg, save));
+    return wrap;
+  }
+
   async function myDayToggle(task) {
     if (myDay.busy.has(task.id)) return;
     const wasDone = task.status === 'done';
@@ -2517,7 +2828,7 @@
       else { r = await api('/daily-report', { method: 'POST', body: { answers: [{ taskId: task.id, status: 'done' }] } }); cheer(r); }
       await freshMyDay(r);
       if (!wasDone) { myDay.noteOpen.add(task.id); myDay.focusNote = task.id; }
-      setMyMsg(wasDone ? 'تیک برداشته شد.' : 'ثبت شد: انجام شد ✓ (اگر خواستید توضیح انجام را بنویسید)', false);
+      setMyMsg(wasDone ? 'تیک برداشته شد.' : 'ثبت شد: انجام شد ✓ (اگر خواستید ساعت و توضیح انجام را هم بنویسید)', false);
       ok = true;
     } catch (err) {
       if (err.data && err.data.code === 'ALREADY_ANSWERED') {
@@ -2555,6 +2866,26 @@
     renderMyDay();
   }
 
+  // ساعتِ انجام (اختیاری): هر دو یا هیچ؛ خالی‌کردن هر دو ⇒ پاک‌شدن. جدا از توضیح ذخیره می‌شود.
+  async function myDaySaveTimes(id, startTime, endTime) {
+    const cur = myDay.model ? PL.findInModel(myDay.model, id) : null;
+    if (!cur || cur.status !== 'done' || myDay.noteBusy.has(id)) return;
+    if (!!startTime !== !!endTime) { setMyMsg('ساعت شروع و پایان را با هم وارد کنید (یا هر دو را خالی بگذارید).', true); return; }
+    if (startTime && endTime <= startTime) { setMyMsg('ساعت پایان باید بعد از شروع باشد.', true); return; }
+    if ((startTime || '') === (cur.startTime || '') && (endTime || '') === (cur.endTime || '')) { setMyMsg('تغییری برای ذخیره نبود.', false); return; }
+    myDay.noteBusy.add(id);
+    setMyMsg('در حال ذخیره…', false);
+    try {
+      const r = await api('/daily-report/time', { method: 'PATCH', body: { taskId: id, startTime: startTime || '', endTime: endTime || '' } });
+      await freshMyDay(r);
+      setMyMsg(startTime ? 'ساعت انجام ثبت شد.' : 'ساعت پاک شد.', false);
+    } catch (err) {
+      if (err.data && (err.data.code === 'ALREADY_ANSWERED' || err.data.code === 'TASK_NOT_FOUND')) { try { await refreshMyDay(); } catch (_) { /* همان مدل قبلی */ } }
+      setMyMsg(err.message || 'ذخیره نشد.', true);
+    } finally { myDay.noteBusy.delete(id); }
+    renderMyDay();
+  }
+
   function myDayNoteBox(task) {
     const draft = myDay.drafts.has(task.id) ? myDay.drafts.get(task.id) : (task.note || '');
     const ta = planEl('textarea', { class: 'pl-field', dir: 'auto', rows: 2, maxLength: 500, id: `pl-dnote-${task.id}`, value: draft, placeholder: 'توضیح انجام (اختیاری)' });
@@ -2566,7 +2897,13 @@
     save.addEventListener('click', () => myDaySaveNote(task.id, ta.value, false));
     const close = planEl('button', { type: 'button', class: 'pl-btn', text: 'بستن' });
     close.addEventListener('click', () => { myDay.noteOpen.delete(task.id); myDay.drafts.delete(task.id); renderMyDay(); });
-    return planEl('div', { class: 'pl-note-box pl-row-extra' }, ta, save, close);
+    const mkTime = (val, text) => { const i = planEl('input', { type: 'time', class: 'pl-field pl-time-input', value: val || '' }); i.setAttribute('aria-label', `${text} «${task.title}»`); return i; };
+    const tStart = mkTime(task.startTime, 'ساعت شروع'); const tEnd = mkTime(task.endTime, 'ساعت پایان');
+    const tSave = planEl('button', { type: 'button', class: 'pl-btn', text: 'ثبت ساعت', disabled: myDay.noteBusy.has(task.id) });
+    tSave.addEventListener('click', () => myDaySaveTimes(task.id, tStart.value, tEnd.value));
+    const timeBox = planEl('div', { class: 'pl-time-box' }, planEl('div', { class: 'pl-time-ask', text: 'چقدر زمان گرفت؟ ساعت انجامش را مشخص کنید (اختیاری)' }),
+      planEl('div', { class: 'pl-time-row' }, planEl('label', { class: 'pl-time-field' }, planEl('span', { text: 'از ساعت' }), tStart), planEl('label', { class: 'pl-time-field' }, planEl('span', { text: 'تا ساعت' }), tEnd)), tSave);
+    return planEl('div', { class: 'pl-note-box pl-row-extra' }, timeBox, ta, save, close);
   }
 
   function myDayRow(task) {
@@ -2597,6 +2934,7 @@
     const main = planEl('button', { type: 'button', class: 'pl-row-main' },
       planEl('span', { class: 'pl-row-title', text: task.title }),
       statusText ? planEl('span', { class: `pl-row-status ${meta.cls}`, text: statusText }) : null,
+      isDone && (task.startTime || task.endTime) ? planEl('span', { class: 'pl-row-note', text: `⏱ ${task.startTime || '؟'} تا ${task.endTime || '؟'}` }) : null,
       isDone && task.note ? planEl('span', { class: 'pl-row-note', text: `توضیح: ${task.note}` }) : null,
       chips.length ? planEl('span', { class: 'pl-chips' }, chips) : null);
     main.dataset.taskId = String(task.id);
@@ -2611,12 +2949,22 @@
       moveBtn.title = limited ? 'به سقف انتقال رسیده؛ باید انجام شود یا حذف شود' : 'انتقال به روز بعد یا تاریخ مشخص';
       moveBtn.addEventListener('click', () => openTaskSheet(task.id, m.date, { src: 'myday', moving: true }));
     }
+    // تسکِ انجام‌شده: دکمه‌ی ⏱ برای باز کردن دوباره‌ی کادر «ساعت انجام + توضیح» (قبلاً فقط درست بعد از تیک‌زدن باز می‌شد و بعدش راهی برای افزودن/ویرایش ساعت نبود)
+    let editBtn = null;
+    if (isDone && !busy) {
+      const opened = myDay.noteOpen.has(task.id);
+      editBtn = planEl('button', { type: 'button', class: 'pl-move pl-edit-time', text: '⏱' });
+      editBtn.setAttribute('aria-label', `ساعت و توضیح انجام «${task.title}»`);
+      editBtn.setAttribute('aria-expanded', opened ? 'true' : 'false');
+      editBtn.title = 'ثبت یا ویرایش ساعت و توضیح انجام';
+      editBtn.addEventListener('click', () => { if (myDay.noteOpen.has(task.id)) { myDay.noteOpen.delete(task.id); myDay.drafts.delete(task.id); } else { myDay.noteOpen.add(task.id); myDay.focusNote = task.id; } renderMyDay(); });
+    }
     const extra = isDone && myDay.noteOpen.has(task.id) ? myDayNoteBox(task) : null;
-    return planEl('li', { class: `pl-row${isDone ? ' is-done' : ''}${extra ? ' has-extra' : ''}${limited ? ' is-carry-limit' : ''}` }, main, moveBtn, check, extra);
+    return planEl('li', { class: `pl-row${isDone ? ' is-done' : ''}${extra ? ' has-extra' : ''}${limited ? ' is-carry-limit' : ''}` }, main, moveBtn, editBtn, check, extra);
   }
 
   function renderMyDay() {
-    const body = $('#myday-body');
+    const body = myDayBodyEl();
     const m = myDay.model;
     if (!body || !m || !PL) return;
     myDay.rendering = true;
@@ -2650,8 +2998,10 @@
 
     if (m.fullDayOff) body.appendChild(planEl('p', { class: 'plan-meta', role: 'status', text: 'امروز مرخصی/ماموریتِ تمام‌روز دارید؛ برای تسک‌ها کاری لازم نیست.' }));
 
+    if (!m.fullDayOff && !myDay.model.lateMode) body.appendChild(myDayExtraBox());
+
     // چیپ ساکت «روزهای قبل (N)»؛ نه بنر، نه سؤال
-    if (myDay.backfill.length) {
+    if (myDay.backfill.length && !remoteUi.active) {
       const n = myDay.backfill.length;
       const chip = planEl('button', { type: 'button', class: 'pl-quiet-chip', text: `روزهای قبل (${faN(n)})` });
       if (n > 1) chip.setAttribute('aria-expanded', myDay.lateOpen ? 'true' : 'false');
@@ -2887,7 +3237,7 @@
       body.appendChild(tools);
       if (!mine().length) body.appendChild(planEl('div', { class: 'empty plan-empty', role: 'status', text: `هنوز تسکی برای این هفته ننوشته‌اید. از کارت هر روز شروع کنید${data.minTasks ? ` (حداقل ${data.minTasks} تسک لازم است)` : ''}.` }));
       if (lockedCount()) body.appendChild(planEl('div', { class: 'plan-note', role: 'note', text: `${MANAGER_LABEL}: تسک‌های سرپرست فقط‌خواندنی‌اند (ویرایش، حذف و جابه‌جایی‌شان با سرپرست است)${data.maxTasks != null ? ` و در سقف ${data.maxTasks} تسک حساب می‌شوند` : ''}.` }));
-      body.appendChild(planEl('div', { class: 'plan-note' }, planEl('strong', { text: 'اولویت تسک‌ها' }), planEl('div', { text: PLAN_PRIORITY_NOTE })));
+      body.appendChild(planEl('details', { class: 'plan-note plan-note-fold' }, planEl('summary', { text: 'راهنمای اولویت تسک‌ها' }), planEl('div', { text: PLAN_PRIORITY_NOTE })));
 
       // افزودن از فیلد بالای هر کارت؛ متن نیمه‌نوشته‌ی کارت‌ها بین رندرها در planUi.drafts می‌ماند
       const addFromDraft = (key, plannedDate) => {
@@ -2919,27 +3269,38 @@
           const opt = planEl('label', { class: `prio-opt prio-${v}${planPrio(t.priority) === v ? ' on' : ''}` }, input, planEl('span', { text: PLAN_PRIORITY[v] }));
           return { v, input, opt };
         });
-        opts.forEach(({ v, input }) => input.addEventListener('change', () => {
+        const choose = (v) => {
           t.priority = v;
-          opts.forEach((o) => { o.opt.className = `prio-opt prio-${o.v}${o.v === v ? ' on' : ''}`; });
+          opts.forEach((o) => { o.opt.className = `prio-opt prio-${o.v}${o.v === v ? ' on' : ''}`; o.input.checked = o.v === v; });
           badge.className = 'prio-badge prio-' + v;
           badge.textContent = PLAN_PRIORITY[v];
           help.textContent = PLAN_PRIORITY_HELP[v];
-        }));
+        };
+        opts.forEach(({ v, input }) => input.addEventListener('change', () => choose(v)));
+        // لمس نشان اولویت آن را می‌چرخاند (بالا ← عادی ← کم)؛ رادیوها برای کیبورد/خوانشگر و جزئیات می‌مانند
+        badge.setAttribute('role', 'button'); badge.setAttribute('tabindex', '0');
+        badge.setAttribute('aria-label', `اولویت ${where}: برای تغییر بزنید`);
+        const cycle = () => { const next = PLAN_PRIORITY_ORDER[(PLAN_PRIORITY_ORDER.indexOf(planPrio(t.priority)) + 1) % PLAN_PRIORITY_ORDER.length]; choose(next); };
+        badge.addEventListener('click', cycle);
+        badge.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cycle(); } });
         const group = planEl('fieldset', { class: 'prio-group' }, planEl('legend', { class: 'prio-legend', text: 'اولویت' }), planEl('div', { class: 'prio-opts' }, opts.map((o) => o.opt)), help);
         group.setAttribute('aria-label', `اولویت تسک ${where}`);
         const day = label(planEl('select', { on: { change: (e) => { t.plannedDate = e.target.value || null; renderPlan(); } } },
           [planEl('option', { value: '', text: '🔁 هر روز (روتین)', selected: !t.plannedDate }), ...days.map((d) => planEl('option', { value: d.date, text: fmtPlanDay(d.date), selected: t.plannedDate === d.date }))]), `روز تسک ${where}`);
-        const more = planEl('details', { class: 'day-task-more' }, planEl('summary', { text: 'توضیح و جابه‌جایی روز' }), desc, planEl('div', { class: 'row' }, day));
+        const more = planEl('details', { class: 'day-task-more' }, planEl('summary', { text: 'اولویت، توضیح و روز' }), group, desc, planEl('div', { class: 'row' }, day));
         const num = planEl('span', { class: 'day-task-num', text: faDigits(pos) });
         num.setAttribute('aria-hidden', 'true');
-        const row = planEl('li', { class: 'day-task day-task-edit' + (fresh ? ' is-entering' : '') }, planEl('div', { class: 'day-task-main day-task-head' }, num, badge, rm), title, group, more);
+        const row = planEl('li', { class: 'day-task day-task-edit' + (fresh ? ' is-entering' : '') }, planEl('div', { class: 'day-task-main day-task-head' }, num, title, badge, rm), more);
         return row;
       };
 
       // حذفِ نرم: اول انیمیشن خروج، بعد حذف از فهرست؛ بدون پشتیبانی انیمیشن یا با کاهش حرکت، همان لحظه
       const removeTask = (t, key, getRow, markLeaving, isLeaving) => {
-        const finish = () => { const at = planUi.tasks.indexOf(t); if (at >= 0) planUi.tasks.splice(at, 1); planUi.focus = key; renderPlan(); };
+        const finish = () => {
+          const at = planUi.tasks.indexOf(t);
+          if (at >= 0) { planUi.tasks.splice(at, 1); planUi.undo = { t, at, key }; clearTimeout(planUi.undoTimer); planUi.undoTimer = setTimeout(() => { planUi.undo = null; const bar = document.querySelector && document.querySelector('.plan-undo'); if (bar && bar.remove) bar.remove(); }, 7000); }
+          planUi.focus = key; renderPlan();
+        };
         const row = getRow();
         const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (still || !row || typeof row.getAnimations !== 'function') { finish(); return; }
@@ -2965,7 +3326,7 @@
         if (planUi.focus === key) { planUi.focus = null; setTimeout(() => { if (typeof add.focus === 'function') add.focus(); }, 0); }
         const head = planEl('div', { class: 'day-card-head' }, planEl('h4', { class: 'day-card-title pl-day-title', id: 'plan-card-' + key, text: titleText }), badge ? planEl('span', { class: 'day-badge', text: badge }) : null);
         const section = planEl('section', { class: `day-card pl-day ${dayHueCls(hue)}${pulse ? ' is-pulse' : ''}` }, head,
-          planEl('div', { class: 'day-add' }, add, planEl('button', { type: 'button', class: 'btn primary day-add-btn', text: '+ افزودن', on: { click: () => addFromDraft(key, plannedDate) } })),
+          planEl('div', { class: 'day-add' }, add, label(planEl('button', { type: 'button', class: 'btn primary day-add-btn', text: '+ افزودن', on: { click: () => addFromDraft(key, plannedDate) } }), `افزودن تسک به ${titleText}`)),
           items.length || urgentRows.length || (extra || []).length ? list : planEl('p', { class: 'day-empty', text: 'هنوز تسکی ندارد.' }));
         section.setAttribute('aria-labelledby', 'plan-card-' + key);
         return section;
@@ -2984,6 +3345,13 @@
       });
       planUi.fresh.clear(); // انیمیشن ورود فقط یک‌بار
       body.appendChild(planEl('div', { class: 'pl-board' }, cards));
+      if (planUi.undo) {
+        const u = planUi.undo;
+        body.appendChild(planEl('div', { class: 'plan-undo', role: 'status' }, planEl('span', { text: 'تسک حذف شد.' }), planEl('button', { type: 'button', text: 'بازگردانی', on: { click: () => {
+          clearTimeout(planUi.undoTimer); planUi.undo = null;
+          planUi.tasks.splice(Math.min(u.at, planUi.tasks.length), 0, u.t); planUi.fresh.add(u.t); planUi.focus = u.key; renderPlan();
+        } } })));
+      }
       body.appendChild(msg);
       body.appendChild(planEl('button', {
         type: 'button', class: 'btn primary', text: 'مرور',
@@ -3051,6 +3419,46 @@
   const DR = window.DailyReport;
   const reportUi = { mode: 'checkout', date: '', today: '', tasks: [], answers: new Map(), extras: [], step: 'q', idx: 0, allowLater: false, body: null, msg: '', busy: false, teamReview: null, team: null, reviewDraft: new Map(), reviewOnly: false, returnView: 'today' };
 
+  // ---- ذخیره‌ی خودکار پیش‌نویس گزارش: با رفتن به صفحه‌ی دیگر، بستن برنامه یا رفرش، پاسخ‌ها نمی‌پرند ----
+  const draftKey = () => `fh_dr_draft_${state.me && state.me.id != null ? state.me.id : '0'}_${reportUi.mode}_${reportUi.date}`;
+  function saveDraft() {
+    try {
+      if (reportUi.reviewOnly || !reportUi.date || !reportUi.tasks.length && !reportUi.extras.length) return;
+      const answers = [...reportUi.answers.entries()];
+      const has = answers.some(([, a]) => a && (a.status || a.reasonText)) || reportUi.extras.some((x) => (x.title || x.description));
+      if (!has) { localStorage.removeItem(draftKey()); return; }
+      localStorage.setItem(draftKey(), JSON.stringify({ answers, extras: reportUi.extras, step: reportUi.step, idx: reportUi.idx, at: Date.now() }));
+    } catch (_) { /* ذخیره‌سازی اختیاری است */ }
+  }
+  function loadDraft() {
+    try {
+      const raw = localStorage.getItem(draftKey());
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (!d || Date.now() - (d.at || 0) > 36 * 3600 * 1000) { localStorage.removeItem(draftKey()); return null; }
+      return d;
+    } catch (_) { return null; }
+  }
+  function clearDraft() { try { localStorage.removeItem(draftKey()); } catch (_) { /* نادیده */ } }
+  function guardClosing(on) { try { const tg = window.Telegram && window.Telegram.WebApp; if (!tg) return; if (on && tg.enableClosingConfirmation) tg.enableClosingConfirmation(); else if (!on && tg.disableClosingConfirmation) tg.disableClosingConfirmation(); } catch (_) { /* نادیده */ } }
+  try {
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('input', (e) => { if (e.target && e.target.closest && e.target.closest('#dreport-body')) saveDraft(); });
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveDraft(); });
+    }
+    if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', saveDraft);
+  } catch (_) { /* محیط بدون رویداد */ }
+
+  // دکمه‌ی بازگشتِ تلگرام/صفحه: یک مرحله عقب می‌رود (نه خروج کامل از ویزارد)؛ پاسخ‌ها حفظ می‌شوند
+  function reportBack() {
+    const ui = reportUi;
+    if (ui.reviewOnly || ui.step === 'team' || ui.step === 'confirm') { if (ui.step === 'team' && !ui.reviewOnly) { ui.step = 'q'; renderReport(); return; } leaveReportView(); return; }
+    if (ui.step === 'review') { ui.step = 'extra'; renderReport(); return; }
+    if (ui.step === 'extra' && ui.tasks.length) { ui.step = 'q'; ui.idx = ui.tasks.length - 1; renderReport(); return; }
+    if (ui.step === 'q' && ui.idx > 0) { ui.idx -= 1; ui.msg = ''; renderReport(); return; }
+    saveDraft(); leaveReportView();
+  }
+
   function leaveReportView() {
     const target = reportUi.reviewOnly ? reportUi.returnView : 'today';
     reportUi.reviewOnly = false;
@@ -3091,7 +3499,16 @@
     const optIdx = reportUi.tasks.findIndex((t) => DR.isOptional(t) && !reportUi.answers.has(t.id));
     const firstOpen = blockIdx >= 0 ? blockIdx : optIdx;
     reportUi.idx = firstOpen < 0 ? 0 : firstOpen;
+    reportUi.restored = false;
+    const draft = !body ? loadDraft() : null; // پیش‌نویسِ ذخیره‌شده (فقط وقتی پاسخی در حافظه نیست)
+    if (draft && !same) {
+      const ids = new Set(reportUi.tasks.map((t) => t.id));
+      (draft.answers || []).forEach(([id, a]) => { if (ids.has(id) && !reportUi.answers.has(id)) reportUi.answers.set(id, a); });
+      if (!reportUi.extras.length && Array.isArray(draft.extras)) reportUi.extras = draft.extras;
+      reportUi.restored = true;
+    }
     reportUi.step = !reportUi.tasks.length ? 'extra' : (firstOpen < 0 ? (mode === 'checkout' ? 'extra' : 'review') : 'q'); // خروج: وقتی همه پاسخ داده‌اند هم مرحله‌ی «کار خارج از برنامه» نشان داده شود
+    if (draft && reportUi.restored && ['q', 'extra', 'review'].includes(draft.step) && Number.isInteger(draft.idx) && draft.idx < Math.max(1, reportUi.tasks.length)) { reportUi.step = draft.step === 'q' && !reportUi.tasks.length ? 'extra' : draft.step; reportUi.idx = draft.idx; }
     switchView('dreport');
     renderReport();
   }
@@ -3231,8 +3648,22 @@
     $('#dreport-title').textContent = ui.reviewOnly ? 'بررسی گزارش تیم' : ui.mode === 'late' ? `تکمیل گزارش ${fmtDate(ui.date)}` : 'گزارش تسک‌های امروز';
     const focusHeading = () => { const h = $('#dr-heading'); if (h && h.focus) h.focus(); };
     const fail = (m) => { ui.msg = m; renderReport(); };
+    guardClosing(!ui.reviewOnly);
+    saveDraft();
+    if (!ui.reviewOnly && ['q', 'extra', 'review'].includes(ui.step)) {
+      const steps = ui.mode === 'checkout' ? ['تسک‌ها', 'کار اضافه', 'مرور و خروج'] : ['تسک‌ها', 'کار اضافه', 'مرور و ثبت'];
+      const cur = ui.step === 'q' ? 0 : ui.step === 'extra' ? 1 : 2;
+      const st = dEl('ol', { class: 'dr-steps', attrs: { 'aria-label': 'مراحل' } });
+      steps.forEach((label, i) => st.appendChild(dEl('li', { class: i < cur ? 'done' : i === cur ? 'now' : '', attrs: i === cur ? { 'aria-current': 'step' } : {} }, dEl('i', { text: i < cur ? '✓' : String(i + 1).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]) }), dEl('span', { text: label }))));
+      body.appendChild(st);
+      if (ui.restored) { body.appendChild(dEl('div', { class: 'dr-restored', text: '💾 پاسخ‌هایی که قبلاً وارد کرده بودید برگردانده شد.' })); ui.restored = false; }
+      if (ui.step === 'q' && ui.idx === 0) body.appendChild(dEl('div', { class: 'dr-intro' },
+        dEl('strong', { text: ui.mode === 'checkout' ? 'برای خروج چه کار کنم؟' : 'تکمیل گزارش' }),
+        dEl('p', { text: ui.mode === 'checkout' ? 'برای هر تسکِ امروز بگویید انجام شد یا نه. اگر انجام نشده، علتش را انتخاب کنید. آخرِ کار «ثبت گزارش و خروج» را بزنید؛ تا آن موقع خروجی ثبت نمی‌شود.' : 'برای هر تسک وضعیت را مشخص کنید و در پایان ثبت بزنید.' }),
+        dEl('p', { class: 'dr-intro-save', text: 'هر چه وارد می‌کنید خودکار ذخیره می‌شود؛ اگر صفحه بسته شد، دوباره که آمدید پاسخ‌ها سر جایشان است.' })));
+    }
     // R1: راهنمای صریح هنگام خروج (فقط در حالت checkout؛ در مرحله‌ی تأیید نهایی تکرار نمی‌شود)
-    if (ui.mode === 'checkout' && (ui.step === 'q' || ui.step === 'extra')) body.appendChild(dEl('div', { class: 'plan-meta', text: 'قبل از خروج، وضعیت تسک‌های امروزتان را مشخص کنید؛ اگر انجام نشده، علتش را بنویسید.' }));
+    if (ui.mode === 'checkout' && (ui.step === 'q' && ui.idx > 0 || ui.step === 'extra')) body.appendChild(dEl('div', { class: 'plan-meta', text: 'قبل از خروج، وضعیت تسک‌های امروزتان را مشخص کنید؛ اگر انجام نشده، علتش را بنویسید.' }));
     // soft: «بعداً پر می‌کنم» از هر مرحله؛ فقط پاسخ‌های معتبرِ تا اینجا همراه خروج می‌رود و بقیه تا ۲۴ ساعت قابل تکمیل است
     const laterBtn = () => {
       const b = dEl('button', { type: 'button', class: 'btn warning', text: 'بعداً پر می‌کنم' });
@@ -3251,7 +3682,7 @@
       if (optional && !(ui.idx > 0 && DR.isOptional(ui.tasks[ui.idx - 1]))) card.appendChild(dEl('div', { class: 'dr-sep', text: 'تسک‌های اختیاری (جدا از الزامی‌ها)' }));
       card.appendChild(heading(isReview ? 'گزارش روز قبلِ تیم را بررسی کرده‌اید؟' : (urgent ? `تسک فوری «${t.title}» انجام شد؟` : `امروز تسک «${t.title}» انجام شد؟`)));
       if (urgent) {
-        card.appendChild(urgentBadge());
+        card.appendChild(urgentBadge(t));
         card.appendChild(dEl('div', { class: 'urgent-meta', text: urgentMetaText(t) }));
         if (t.urgentNote) card.appendChild(dEl('div', { class: 'plan-meta', text: t.urgentNote }));
       } else if (t.priority === 'high') card.appendChild(dEl('span', { class: 'prio-badge prio-high', text: 'اولویت بالا' }));
@@ -3448,7 +3879,7 @@
       const s = a && DR.STATUS.find((x) => x.value === a.status);
       if (DR.isOptional(t) && !(i > 0 && DR.isOptional(ui.tasks[i - 1]))) card.appendChild(dEl('div', { class: 'dr-sep', text: 'اختیاری' })); // A2: جدا از الزامی‌ها
       const row = dEl('div', { class: 'list-item dr-review-row' });
-      row.appendChild(dEl('div', { text: `${s ? s.icon : '⚪'} ${DR.isUrgent(t) ? URGENT_LABEL + ' ' : ''}${t.title}${DR.isOptional(t) ? ' (اختیاری)' : ''}` }));
+      row.appendChild(dEl('div', { text: `${s ? s.icon : '⚪'} ${DR.isUrgent(t) ? (t.systemKey === 'remote_work' ? REMOTE_LABEL : URGENT_LABEL) + ' ' : ''}${t.title}${DR.isOptional(t) ? ' (اختیاری)' : ''}` }));
       if (a && a.status && a.status !== 'done') {
         const r = DR.REASONS.find((x) => x.value === a.reasonCode);
         row.appendChild(dEl('div', { class: 'plan-meta', text: [r ? r.label : '', String(a.reasonText || '').trim()].filter(Boolean).join(' — ') }));
@@ -3475,7 +3906,7 @@
           const cheer = DR.encouragementOf(res);
           const left = res && res.tasks ? res.tasks.filter((t) => !t.optional).length : 0; // A2: اختیاری‌ها «هنوز بدون پاسخ» حساب نمی‌شوند
           showToast([left ? `گزارش ثبت شد؛ ${left.toLocaleString('en-US')} تسک هنوز بدون پاسخ است.` : 'گزارش ثبت شد.', cheer].filter(Boolean).join(' '));
-          reportUi.answers = new Map(); reportUi.extras = [];
+          clearDraft(); guardClosing(false); reportUi.answers = new Map(); reportUi.extras = [];
           switchView('today');
           loadReportBanner();
         } catch (err) { ui.msg = err.message; renderReport(); }
@@ -3488,7 +3919,100 @@
   }
 
   const dreportBack = $('#dreport-back');
-  if (dreportBack && typeof dreportBack.addEventListener === 'function') dreportBack.addEventListener('click', leaveReportView);
+  if (dreportBack && typeof dreportBack.addEventListener === 'function') dreportBack.addEventListener('click', () => { saveDraft(); leaveReportView(); }); // addEventListener('click', leaveReportView)
+
+  // ---- فرم‌های دورکاری (خارج از بلوک اصلی: ساخت DOM با فیلدهای پویا) ----
+  const asciiDigits = (v) => String(v == null ? '' : v).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  // «۱۸:۳۰» / «1830» / «18.30» ⇒ «18:30»؛ نامعتبر ⇒ ''
+  function normClock(v) {
+    const m = /^(\d{1,2})\s*[:٫.]?\s*(\d{2})$/.exec(asciiDigits(v).trim());
+    if (!m) return '';
+    const h = Number(m[1]); const mi = Number(m[2]);
+    return h > 23 || mi > 59 ? '' : `${String(h).padStart(2, '0')}:${m[2]}`;
+  }
+
+  // گزارش تسک‌های پایان دورکاری: ردیف‌های «عنوان + مدت» ⇒ Promise<[{title, minutes}] | null>
+  function remoteTasksSheet({ netMin, prefill = [], note = '' }) {
+    return new Promise((resolve) => {
+      const backdrop = rEl('div', 'remote-backdrop');
+      const box = rEl('div', 'remote-dialog remote-report-dialog');
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+      box.appendChild(rEl('h2', 'remote-dialog-title', 'گزارش پایان دورکاری'));
+      box.appendChild(rEl('p', 'remote-dialog-text', `ساعت خالص دورکاری شما ${fmtDuration(netMin)} است. کارهایی را که انجام داده‌اید با مدت هرکدام بنویسید.`));
+      const rows = rEl('div', 'rr-rows');
+      const sum = rEl('div', 'rr-sum');
+      const msg = rEl('div', 'rr-msg', note); msg.setAttribute('role', 'alert');
+      // مدت فقط به شکل کامل «ساعت:دقیقه» (۰۱:۳۰) معتبر است؛ ورودی ناقص (مثل «۱۸:۳» یا «۱۸») ⇒ ۰
+      const parseMin = (v) => {
+        const m = /^(\d{2}):([0-5]\d)$/.exec(asciiDigits(v).trim());
+        return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+      };
+      const toHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+      const digitsOf = (s) => asciiDigits(s).replace(/\D/g, '');
+      // ماسک «ساعت:دقیقه»: کاربر فقط رقم می‌زند؛ با رسیدن به رقم سوم «:» خودکار می‌آید و رقم سوم و چهارم دقیقه‌اند
+      const maskDuration = (el, ev) => {
+        const prevDigits = digitsOf(el._prev || '');
+        const caret = el.selectionStart == null ? el.value.length : el.selectionStart;
+        let d = digitsOf(el.value);
+        let before = digitsOf(el.value.slice(0, caret)).length;
+        const type = ev && ev.inputType;
+        if (d.length === prevDigits.length && before > 0 && type === 'deleteContentBackward') { d = d.slice(0, before - 1) + d.slice(before); before -= 1; } // پاک‌کردنِ «:» ⇒ رقم قبل از آن حذف شود
+        else if (d.length === prevDigits.length && type === 'deleteContentForward') d = d.slice(0, before) + d.slice(before + 1);
+        else if (type === 'insertFromPaste') { // «1:30» یا «1.30» چسبانده‌شده ⇒ ساعتِ تک‌رقمی صفر پشتش می‌گیرد
+          const p = /^\s*(\d{1,2})\s*[:٫.]\s*(\d{1,2})\s*$/.exec(asciiDigits(el.value));
+          if (p) { d = p[1].padStart(2, '0') + p[2].padStart(2, '0'); before = d.length; }
+        } else if (ev && /^[:٫.]$/.test(ev.data || '') && d.length === 1) { d = `0${d}`; before = 2; } // «1» و بعد «:» ⇒ «01»
+        d = d.slice(0, 4);
+        before = Math.min(before, d.length);
+        const out = d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
+        if (out !== el.value) {
+          el.value = out;
+          const pos = before > 2 ? before + 1 : before;
+          try { el.setSelectionRange(pos, pos); } catch (_) { /* برخی کیبوردها */ }
+        }
+        el._prev = out;
+        el.setAttribute('aria-invalid', out.length === 5 && !parseMin(out) ? 'true' : 'false');
+      };
+      const refresh = () => {
+        const total = [...rows.querySelectorAll('.rr-min')].reduce((n, el) => n + parseMin(el.value), 0);
+        sum.textContent = `جمع مدت‌ها: ${fmtDuration(total)} از ${fmtDuration(netMin)}`;
+        sum.classList.toggle('is-over', total > netMin + 10);
+      };
+      const addRow = (title = '', minutes = '') => {
+        if (rows.children.length >= 20) return;
+        const row = rEl('div', 'rr-row');
+        const t = document.createElement('input'); t.type = 'text'; t.className = 'rr-title'; t.maxLength = 120; t.placeholder = 'عنوان کار'; t.value = title; t.setAttribute('aria-label', 'عنوان کار');
+        const m = document.createElement('input'); m.type = 'text'; m.className = 'rr-min'; m.setAttribute('inputmode', 'numeric'); m.maxLength = 5; m.placeholder = '00:00'; m.dir = 'ltr'; m.autocomplete = 'off';
+        m.setAttribute('aria-label', 'مدت (ساعت و دقیقه، مثل ۰۱:۳۰)');
+        m.value = typeof minutes === 'number' ? toHHMM(minutes) : String(minutes || ''); m._prev = m.value;
+        m.addEventListener('input', (ev) => { maskDuration(m, ev); refresh(); });
+        const x = rEl('button', 'rr-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'حذف ردیف');
+        x.addEventListener('click', () => { if (rows.children.length > 1) { row.remove(); refresh(); } else { t.value = ''; m.value = ''; m._prev = ''; m.setAttribute('aria-invalid', 'false'); refresh(); } });
+        row.append(t, m, x); rows.appendChild(row);
+      };
+      (prefill.length ? prefill : ['']).slice(0, 20).forEach((p) => addRow(typeof p === 'string' ? p : p.title, typeof p === 'string' ? '' : (p.minutes || '')));
+      const add = rEl('button', 'btn ghost rr-add', '＋ افزودن کار'); add.type = 'button'; add.addEventListener('click', () => { addRow(); const last = rows.lastChild; if (last) last.firstChild.focus(); });
+      const actions = rEl('div', 'remote-dialog-actions');
+      const finish = (answer) => { document.removeEventListener('keydown', onKey); if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); resolve(answer); };
+      const yes = rEl('button', 'btn primary', 'ثبت خروج دورکاری'); yes.type = 'button';
+      yes.addEventListener('click', () => {
+        const tasks = [...rows.children].map((r) => ({ title: r.querySelector('.rr-title').value.trim(), minutes: asciiDigits(r.querySelector('.rr-min').value).trim() })).filter((t) => t.title || t.minutes);
+        if (!tasks.length) { msg.textContent = 'دست‌کم یک کار را بنویسید.'; return; }
+        const bad = tasks.find((t) => !t.title || !parseMin(t.minutes));
+        if (bad) { msg.textContent = !bad.title ? 'عنوان هر کار را بنویسید.' : `مدت «${bad.title}» را کامل و به شکل ساعت:دقیقه بنویسید (مثلاً ۰۱:۳۰ یعنی یک ساعت و سی دقیقه).`; return; }
+        finish(tasks);
+      });
+      const no = rEl('button', 'btn secondary', 'انصراف'); no.type = 'button'; no.addEventListener('click', () => finish(null));
+      const onKey = (event) => { if (event.key === 'Escape') finish(null); }; document.addEventListener('keydown', onKey);
+      actions.append(no, yes);
+      box.append(rows, add, sum, msg, actions); backdrop.appendChild(box);
+      backdrop.addEventListener('click', (event) => { if (event.target === backdrop) finish(null); });
+      document.body.appendChild(backdrop); refresh();
+      const first = rows.querySelector('input'); if (first) first.focus();
+    });
+  }
+
+  function setRemoteRing(pct) { $('#remote-progress-bar').style.strokeDashoffset = String(100 - Math.max(0, Math.min(100, pct))); }
 
   // ---------- دورکاری (R4، فاز ۱۴) ----------
   // «داخل/خارج شبکه» را فقط سرور از req.ip تعیین می‌کند (GET /network-state)؛ کلاینت هیچ پرچمی نمی‌فرستد و فقط نتیجه را نشان می‌دهد.
@@ -3500,7 +4024,7 @@
   const REMOTE_MSG = 'شما در فرازهنر حضور ندارید. می‌توانید ساعت خود را به‌عنوان دورکار ثبت کنید و پس از بررسی سرپرست مربوطه، در آخر هفته ساعتتان لحاظ می‌شود.';
   const REMOTE_STATUS = { pending: 'در انتظار بررسی', approved: 'تأیید شده', rejected: 'رد شده' };
   const REMOTE_VIEWS = ['remote', 'remote-history'];
-  const OUT_OF_NETWORK_PATHS = ['/check-in', '/check-out', '/re-check-in', '/break/start', '/break/end'];
+  const OUT_OF_NETWORK_PATHS = ['/check-in', '/check-out', '/re-check-in', '/temp-check-out', '/break/start', '/break/end'];
 
   function rEl(tag, cls, text) {
     const e = document.createElement(tag);
@@ -3513,7 +4037,10 @@
   async function fetchNetworkState() {
     try {
       const s = await api('/network-state');
-      return { inNetwork: s.inNetwork === true, viaMission: s.viaMission === true, remoteAllowed: s.remoteAllowed === true };
+      const net = { inNetwork: s.inNetwork === true, viaMission: s.viaMission === true, remoteAllowed: s.remoteAllowed === true };
+      if (s.locationAvailable === true) net.locationAvailable = true;
+      if (s.viaLocation === true) net.viaLocation = true;
+      return net;
     } catch (_) {
       return { inNetwork: false, viaMission: false, remoteAllowed: false };
     }
@@ -3523,6 +4050,7 @@
     const d = remoteUi.dialog;
     if (!d) return;
     document.removeEventListener('keydown', onRemoteDialogKey, true);
+    remoteUi.onEscape = null;
     if (d.parentNode) d.parentNode.removeChild(d);
     remoteUi.dialog = null;
   }
@@ -3531,7 +4059,7 @@
   function onRemoteDialogKey(ev) {
     const root = remoteUi.dialog;
     if (!root) return;
-    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); exitRemoteFlow(); return; }
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (remoteUi.onEscape) remoteUi.onEscape(); else exitRemoteFlow(); return; }
     if (ev.key !== 'Tab') return;
     const items = Array.from(root.querySelectorAll('button:not([disabled])'));
     if (!items.length) return;
@@ -3618,18 +4146,193 @@
   // خطای OUT_OF_NETWORK یکی از چهار مسیر تردد: اگر سرور دورکاری را مجاز می‌داند دیالوگ/حالت دورکاری، وگرنه همان پیام خطای قبلی
   async function handleOutOfNetwork(fallbackMsg) {
     const net = await fetchNetworkState();
+    const failure = locationUi.failure;
+    locationUi.failure = null;
+    if (net.locationAvailable) {
+      state.network = net;
+      if (failure) showLocationFailed(failure, net);
+      else showLocationAsk(net);
+      return;
+    }
     if (!net.remoteAllowed) { showToast(fallbackMsg, true); return; }
     if (remoteUi.accepted) enterRemoteMode();
     else showRemoteDialog();
+  }
+
+  // ---------- ثبت با لوکیشن ----------
+  // وقتی سرور IP را در شبکه‌ی شرکت تشخیص نداد و ثبت با لوکیشن روشن است: اول می‌پرسیم، بعد موقعیت را برای سرور می‌فرستیم.
+  // داخل محدوده ⇒ پنل اصلی؛ خارج/نادقیق/بدون دسترسی ⇒ پیام و بعد پنل دورکاری.
+  const LOCATION_FAIL_MSG = 'شما در محدوده‌ی موردنظر نیستید یا لوکیشن شما موقعیت درستی نمی‌دهد.';
+
+  function showChoiceDialog(titleText, message, buttons, onEscape) {
+    closeRemoteDialog();
+    const backdrop = rEl('div', 'remote-backdrop');
+    const box = rEl('div', 'remote-dialog');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', 'remote-dialog-title');
+    box.setAttribute('aria-describedby', 'remote-dialog-text');
+    box.setAttribute('tabindex', '-1');
+    const title = rEl('h2', 'remote-dialog-title', titleText);
+    title.id = 'remote-dialog-title';
+    const text = rEl('p', 'remote-dialog-text', message);
+    text.id = 'remote-dialog-text';
+    text.setAttribute('aria-live', 'polite');
+    const actions = rEl('div', 'remote-dialog-actions');
+    const nodes = buttons.map((b) => {
+      const el = rEl('button', 'btn ' + b.cls, b.label);
+      el.type = 'button';
+      el.addEventListener('click', b.handler);
+      actions.appendChild(el);
+      return el;
+    });
+    box.appendChild(title);
+    box.appendChild(text);
+    box.appendChild(actions);
+    backdrop.appendChild(box);
+    document.body.appendChild(backdrop);
+    remoteUi.dialog = backdrop;
+    remoteUi.onEscape = onEscape;
+    document.addEventListener('keydown', onRemoteDialogKey, true);
+    if (nodes[0]) nodes[0].focus(); else box.focus();
+  }
+
+  // پنل اصلی، یا (اگر سرور دورکاری را مجاز بداند) دیالوگ/حالت دورکاری
+  async function openForNetwork(net) {
+    if (net.remoteAllowed) {
+      if (remoteUi.accepted) enterRemoteMode();
+      else showRemoteDialog();
+      return;
+    }
+    await openMainPanel();
+  }
+
+  async function openMainPanel() {
+    remoteUi.active = false;
+    $('#app').classList.remove('remote-mode');
+    $('#app').classList.remove('hidden');
+    if (REMOTE_VIEWS.includes(state.currentView)) switchView('today');
+    showTodaySkeleton(true);
+    try { await loadToday(); } finally { showTodaySkeleton(false); }
+    openDeepLink();
+  }
+
+  const openSafely = (promise) => promise.catch((err) => showToast(err.message, true));
+
+  function showLocationAsk(net) {
+    const decline = () => { closeRemoteDialog(); locationUi.accepted = false; openSafely(openForNetwork(net)); };
+    showChoiceDialog(
+      'حضور شما از روی شبکه تشخیص داده نشد',
+      'می‌خواهید از طریق لوکیشن اقدام کنید؟',
+      [{ label: 'بله، با لوکیشن', cls: 'primary', handler: () => openSafely(runLocationFlow(net)) }, { label: 'نه', cls: 'secondary', handler: decline }],
+      decline,
+    );
+  }
+
+  function showLocationFailed(failure, net) {
+    const proceed = () => {
+      closeRemoteDialog();
+      locationUi.accepted = false;
+      if (net.remoteAllowed) { remoteUi.accepted = true; enterRemoteMode(); } else openSafely(openMainPanel());
+    };
+    const buttons = [
+      { label: 'تلاش دوباره', cls: 'secondary', handler: () => openSafely(runLocationFlow(net)) },
+      { label: net.remoteAllowed ? 'ورود به پنل دورکاری' : 'ادامه', cls: 'primary', handler: proceed },
+    ];
+    const lm = tg && tg.LocationManager;
+    if (failure.denied && failure.viaTelegram && lm && typeof lm.openSettings === 'function') {
+      buttons.push({ label: 'تنظیمات دسترسی لوکیشن', cls: 'secondary wide', handler: () => { try { lm.openSettings(); } catch (_) { /* ignore */ } } });
+    }
+    showChoiceDialog('لوکیشن تأیید نشد', failure.message, buttons, proceed);
+  }
+
+  async function runLocationFlow(net) {
+    if (locationUi.busy) return;
+    locationUi.busy = true;
+    showChoiceDialog('در حال دریافت موقعیت…', 'اگر گوشی اجازه‌ی دسترسی به لوکیشن خواست، تأیید کنید. بهتر است GPS روشن باشد.', [], () => {});
+    let result;
+    try { result = await verifyLocation(); } finally { locationUi.busy = false; }
+    closeRemoteDialog();
+    if (!result.ok) { showLocationFailed(result, net); return; }
+    locationUi.accepted = true;
+    remoteUi.accepted = false;
+    state.network = { ...net, viaLocation: true, remoteAllowed: false };
+    showToast(result.locationName ? `موقعیت تأیید شد: ${result.locationName}` : 'موقعیت تأیید شد.');
+    await openMainPanel();
+  }
+
+  // { ok: true, locationName } | { ok: false, message, denied?, viaTelegram? } — هرگز throw نمی‌کند
+  async function verifyLocation() {
+    const position = await readPosition();
+    if (!position.coords) {
+      const why = position.denied ? 'دسترسی لوکیشن داده نشده است.' : 'موقعیت دریافت نشد؛ GPS و دسترسی لوکیشن را بررسی کنید.';
+      return { ok: false, message: `${LOCATION_FAIL_MSG} ${why}`, denied: position.denied, viaTelegram: position.viaTelegram };
+    }
+    try {
+      const res = await api('/location/verify', { method: 'POST', body: position.coords });
+      return { ok: true, locationName: res.locationName };
+    } catch (err) {
+      return { ok: false, message: err.message || LOCATION_FAIL_MSG };
+    }
+  }
+
+  // اول LocationManager تلگرام (Bot API 8.0)؛ اگر نبود یا دقت نداد، geolocation خود مرورگر
+  async function readPosition() {
+    const fromTelegram = await telegramPosition();
+    if (fromTelegram.coords && fromTelegram.coords.accuracy != null) return fromTelegram;
+    const fromBrowser = await browserPosition();
+    if (fromBrowser.coords) return fromBrowser;
+    if (fromTelegram.coords) return fromTelegram;
+    return fromTelegram.denied ? fromTelegram : fromBrowser;
+  }
+
+  function telegramPosition() {
+    return new Promise((resolve) => {
+      const lm = tg && tg.LocationManager;
+      if (!lm || typeof tg.isVersionAtLeast !== 'function' || !tg.isVersionAtLeast('8.0')) { resolve({}); return; }
+      let done = false;
+      const finish = (value) => { if (!done) { done = true; clearTimeout(timer); resolve(value); } };
+      const timer = setTimeout(() => finish({}), 30000);
+      const ask = () => {
+        try {
+          if (!lm.isLocationAvailable) { finish({}); return; }
+          lm.getLocation((data) => {
+            if (data) finish({ coords: { latitude: data.latitude, longitude: data.longitude, accuracy: data.horizontal_accuracy }, viaTelegram: true });
+            else finish({ denied: Boolean(lm.isAccessRequested && !lm.isAccessGranted), viaTelegram: true });
+          });
+        } catch (_) { finish({}); }
+      };
+      // init بعد از مقداردهیِ قبلی callback را صدا نمی‌زند
+      try { if (lm.isInited) ask(); else lm.init(ask); } catch (_) { finish({}); }
+    });
+  }
+
+  function browserPosition() {
+    return new Promise((resolve) => {
+      const geo = typeof navigator !== 'undefined' ? navigator.geolocation : null;
+      if (!geo) { resolve({}); return; }
+      let done = false;
+      const finish = (value) => { if (!done) { done = true; clearTimeout(timer); resolve(value); } };
+      const timer = setTimeout(() => finish({}), 30000);
+      geo.getCurrentPosition(
+        (p) => finish({ coords: { latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy } }),
+        (e) => finish({ denied: Boolean(e && e.code === 1) }),
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+      );
+    });
   }
 
   const minutesBetween = (a, b) => (Date.parse(b) - Date.parse(a)) / 60000;
   function remoteBreakMinutes(s) {
     return (s.breaks || []).reduce((sum, b) => (b.end_at ? sum + Math.max(0, minutesBetween(b.start_at, b.end_at)) : sum), 0);
   }
+  // ساعت دورکاری = (پایان − شروع) منهای کل استراحت‌ها؛ برای جلسه‌ی تأییدشده با ساعت اصلاح‌شده، همان بازه‌ی لحاظ‌شده و فقط استراحت‌های داخل آن (مثل محاسبه‌ی سرور)
   function remoteEffectiveMinutes(s) {
     if (!s.end_at) return null;
-    return Math.max(0, minutesBetween(s.start_at, s.end_at) - remoteBreakMinutes(s));
+    let a = Date.parse(s.start_at); let b = Date.parse(s.end_at);
+    if (s.status === 'approved' && s.approved_start_at && s.approved_end_at) { a = Date.parse(s.approved_start_at); b = Date.parse(s.approved_end_at); }
+    const inside = (s.breaks || []).reduce((sum, x) => (x.end_at ? sum + Math.max(0, Math.min(b, Date.parse(x.end_at)) - Math.max(a, Date.parse(x.start_at))) / 60000 : sum), 0);
+    return Math.max(0, (b - a) / 60000 - inside);
   }
 
   function setRemoteStatus(label, cls) {
@@ -3654,15 +4357,83 @@
   }
 
   // سه عمل: ثبت ورود، ثبت استراحت (شروع/پایان)، ثبت خروج؛ مثل نمای عادی با استراحت باز فقط «پایان استراحت» دیده می‌شود
+  // خروج دورکاری با گزارش تسک‌ها (سرور وقتی remoteEndTasksRequired روشن است بدون گزارش نمی‌پذیرد)
+  function remoteNetMinutes() {
+    const open = remoteUi.today && remoteUi.today.openSession;
+    if (!open) return 0;
+    const now = Date.now();
+    const gross = Math.max(0, (now - Date.parse(open.start_at)) / 60000);
+    const brk = (open.breaks || []).reduce((n, b) => n + Math.max(0, ((b.end_at ? Date.parse(b.end_at) : now) - Date.parse(b.start_at)) / 60000), 0);
+    return Math.max(1, Math.round(gross - Math.min(brk, gross)));
+  }
+
+  async function remoteEndFlow() {
+    if (remoteUi.busy) return;
+    const done = (myDay.model && myDay.model.done ? myDay.model.done : []).map((t) => t.title).filter(Boolean);
+    let prefill = done.length ? done : [];
+    let note = '';
+    for (;;) {
+      const tasks = await remoteTasksSheet({ netMin: remoteNetMinutes(), prefill, note });
+      if (!tasks) return;
+      prefill = tasks; // اگر سرور رد کرد، همان‌ها برای اصلاح دوباره نشان داده می‌شود
+      remoteUi.busy = true;
+      $all('#remote-actions button').forEach((b) => { b.disabled = true; });
+      try {
+        await api('/remote/end', { method: 'POST', body: { tasks } });
+        showToast('خروج دورکاری ثبت شد؛ پس از بررسی سرپرست لحاظ می‌شود.');
+        break;
+      } catch (err) {
+        if (isRemoteRefused(err)) { remoteUi.busy = false; await leaveRemoteMode(err.message); return; }
+        const code = err && err.data && err.data.code;
+        if (code === 'REMOTE_NOT_STARTED') { showToast(err.message, true); break; }
+        note = err.message; // خطای اعتبارسنجی ⇒ فرم با پیام دوباره باز می‌شود
+      } finally {
+        remoteUi.busy = false;
+        $all('#remote-actions button').forEach((b) => { b.disabled = false; });
+      }
+    }
+    await loadRemoteToday();
+    loadMyDay();
+  }
+
+  // درخواست اصلاح ساعت خروج (فقط درخواست؛ سرپرست تصمیم می‌گیرد)
+  async function remoteCorrection(s) {
+    const cur = s.req_end_at || s.end_at;
+    const r = await formSheet({
+      title: 'اصلاح ساعت خروج',
+      message: 'ساعت خروج واقعی و دلیل را بنویسید. این فقط یک درخواست است و سرپرست درباره‌ی آن تصمیم می‌گیرد.',
+      fields: [{ name: 'time', label: 'ساعت خروج (مثلاً ۱۸:۳۰)', value: normClock(fmtClock(cur)), ltr: true, inputmode: 'numeric' }, { name: 'note', label: 'دلیل' }],
+      confirmLabel: 'ارسال درخواست',
+    });
+    if (!r) return;
+    const time = normClock(r.time);
+    if (!time) { showToast('ساعت را به شکل ۱۸:۳۰ بنویسید.', true); return; }
+    try {
+      await api('/remote/correction', { method: 'POST', body: { sessionId: s.id, time, note: r.note } });
+      showToast('درخواست اصلاح برای سرپرست ارسال شد.');
+    } catch (err) {
+      if (isRemoteRefused(err)) { await leaveRemoteMode(err.message); return; }
+      showToast(err.message, true);
+    }
+    if (state.currentView === 'remote') await loadRemoteToday(); else await loadRemoteHistory();
+  }
+
   function renderRemoteActions(open, openBreak) {
     const box = $('#remote-actions');
     box.innerHTML = '';
     box.className = 'actions';
+    const noteBox = $('#remote-note-box');
+    if (noteBox) noteBox.classList.toggle('hidden', !!open);
     if (!open) {
       box.classList.add('single');
       remoteTile(box, {
         title: 'ثبت ورود دورکاری', sub: 'شروع ساعت دورکاری (تأییدنشده)', color: 'green', icon: 'in', wide: true,
-        handler: () => remoteAction('/remote/start', 'ورود دورکاری ثبت شد؛ پس از بررسی سرپرست لحاظ می‌شود.'),
+        handler: async () => {
+          const noteEl = $('#remote-start-note');
+          const note = noteEl ? noteEl.value.trim() : '';
+          await remoteAction('/remote/start', 'ورود دورکاری ثبت شد؛ پس از بررسی سرپرست لحاظ می‌شود.', note ? { note } : {});
+          if (noteEl) noteEl.value = '';
+        },
       });
       return;
     }
@@ -3680,8 +4451,25 @@
     });
     remoteTile(box, {
       title: 'ثبت خروج دورکاری', sub: 'پایان ساعت دورکاری', color: 'red', icon: 'out',
-      handler: () => remoteAction('/remote/end', 'خروج دورکاری ثبت شد؛ پس از بررسی سرپرست لحاظ می‌شود.'),
+      handler: () => remoteEndFlow(),
     });
+  }
+
+  // کارت جمع تاریخچه: مجموع ساعت دورکاری به تفکیک وضعیت (بدون ثبت‌های باز)
+  function remoteSummaryCard(items) {
+    const sums = { approved: 0, pending: 0, rejected: 0 };
+    items.forEach((s) => { const m = remoteEffectiveMinutes(s); if (m != null && sums[s.status] != null) sums[s.status] += m; });
+    const card = rEl('div', 'card remote-summary');
+    card.appendChild(rEl('div', 'remote-summary-title', 'جمع ۳۰ روز اخیر'));
+    const grid = rEl('div', 'remote-summary-grid');
+    [['approved', 'تأییدشده'], ['pending', 'در انتظار'], ['rejected', 'ردشده']].forEach(([k, label]) => {
+      const cell = rEl('div', `remote-sum-cell is-${k}`);
+      cell.appendChild(rEl('b', null, fmtDuration(Math.round(sums[k]))));
+      cell.appendChild(rEl('span', null, label));
+      grid.appendChild(cell);
+    });
+    card.appendChild(grid);
+    return card;
   }
 
   // یک ثبت دورکاری با نشان وضعیت؛ withDate در تاریخچه (تاریخ روز کاری بالای ردیف)
@@ -3712,6 +4500,13 @@
       el.appendChild(rEl('div', 'remote-note', `ساعت لحاظ‌شده: ${fmtClock(s.approved_start_at)} — ${fmtClock(s.approved_end_at)}`));
     }
     if (s.status === 'rejected' && s.review_note) el.appendChild(rEl('div', 'remote-note', `دلیل رد: ${s.review_note}`));
+    if (s.start_note) el.appendChild(rEl('div', 'remote-note', `📝 ${s.start_note}`));
+    if (s.status === 'pending' && s.end_at) {
+      if (s.req_end_at) el.appendChild(rEl('div', 'remote-note', `⏰ درخواست اصلاح خروج (${fmtClock(s.req_end_at)}) برای سرپرست ارسال شده است.`));
+      const fix = rEl('button', 'btn ghost small remote-fix', s.req_end_at ? 'ویرایش درخواست' : 'اصلاح ساعت خروج'); fix.type = 'button';
+      fix.addEventListener('click', () => remoteCorrection(s));
+      el.appendChild(fix);
+    }
     return el;
   }
 
@@ -3749,6 +4544,19 @@
       $('#remote-summary').textContent = 'مدت دورکاری از لحظه ورود';
     }
 
+    // حلقه‌ی پیشرفت (هدف ۸ ساعت) و چیپ‌های ورود/استراحت
+    const doneMin = sessions.filter((s) => s.status !== 'rejected').reduce((sum, s) => sum + (remoteEffectiveMinutes(s) || 0), 0);
+    const liveMin = open ? Math.max(0, Math.round((Date.now() - new Date(open.start_at).getTime()) / 60000)) : 0;
+    setRemoteRing(((doneMin + liveMin) / 480) * 100);
+    const chips = $('#remote-chips');
+    chips.replaceChildren();
+    if (sessions.length) {
+      const first = sessions.map((s) => s.start_at).filter(Boolean).sort()[0];
+      const brkCount = sessions.reduce((n, s) => n + (s.breaks || []).length, 0);
+      if (first) chips.appendChild(rEl('span', 'remote-chip', `ورود ${fmtClock(first)}`));
+      chips.appendChild(rEl('span', 'remote-chip', brkCount ? `استراحت ${faDigits(brkCount)} بار` : 'بدون استراحت'));
+      chips.appendChild(rEl('span', 'remote-chip is-soft', 'تأییدنشده تا بررسی سرپرست'));
+    }
     renderRemoteActions(open, openBreak);
     const list = $('#remote-list');
     list.removeAttribute('aria-busy');
@@ -3781,6 +4589,7 @@
       if (!items.length) { renderEmpty(list, 'ثبت دورکاری‌ای در ۳۰ روز اخیر نیست.'); return; }
       list.removeAttribute('aria-busy');
       list.innerHTML = '';
+      list.appendChild(remoteSummaryCard(items));
       items.forEach((s) => list.appendChild(remoteSessionItem(s, true)));
     } catch (err) {
       if (isRemoteRefused(err)) { await leaveRemoteMode(err.message); return; }
@@ -3789,12 +4598,12 @@
   }
 
   // خطای وضعیتی (ورود تکراری، خروج بی‌ورود و …) هم بعد از پیام، نما را با سرور هم‌گام می‌کند
-  async function remoteAction(path, okMsg) {
+  async function remoteAction(path, okMsg, body = {}) {
     if (remoteUi.busy) return;
     remoteUi.busy = true;
     $all('#remote-actions button').forEach((b) => { b.disabled = true; });
     try {
-      await api(path, { method: 'POST', body: {} });
+      await api(path, { method: 'POST', body });
       showToast(okMsg);
     } catch (err) {
       if (isRemoteRefused(err)) { remoteUi.busy = false; await leaveRemoteMode(err.message); return; }
@@ -3941,7 +4750,7 @@
       const blob = await openCropper(file);
       if (!blob) return;
       box.classList.add('is-busy');
-      const res = await fetch('/api/miniapp/avatar', { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'X-Telegram-Init-Data': initData }, body: blob });
+      const res = await fetch('/api/miniapp/avatar', { method: 'POST', headers: { 'Content-Type': 'image/jpeg', ...authHeaders() }, body: blob });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'ذخیره‌ی عکس ناموفق بود.');
       paintAvatar(data.dataUrl);
@@ -4340,6 +5149,9 @@
       // R4: اول وضعیت شبکه (قبل از رندر کارت ثبت تردد). بیرون از شبکه و بدون ماموریت ⇒ دیالوگ دورکاری؛ در غیر این صورت رفتار فعلی
       const net = await fetchNetworkState();
       state.network = net;
+      // IP تشخیص داده نشد و لوکیشن روشن است ⇒ اول بپرس (اگر مجوز معتبر دارد مستقیم پنل اصلی)
+      if (net.locationAvailable && !net.viaLocation) { showLocationAsk(net); return; }
+      if (net.viaLocation) locationUi.accepted = true;
       if (net.remoteAllowed) {
         if (remoteUi.accepted) enterRemoteMode();
         else showRemoteDialog();

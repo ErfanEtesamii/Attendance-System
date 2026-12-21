@@ -39,6 +39,9 @@ describe('منطق خالصِ Planner (C1)', () => {
     assert.deepEqual(labels({ isSystem: true, systemKey: 'review_team_reports' }), ['🔒 واجب']);
     assert.deepEqual(labels({ priority: 'low' }), ['اولویت پایین', 'اختیاری']);
     assert.deepEqual(labels({ outOfPlan: true, priority: 'normal' }), ['خارج از برنامه', 'اولویت معمولی']);
+    assert.deepEqual(labels({ outOfPlan: true, status: 'done', startTime: '09:00', endTime: '10:30', priority: 'normal' }), ['🕒 ۰۹:۰۰–۱۰:۳۰', 'اولویت معمولی'], 'ساعت جای «خارج از برنامه» می‌نشیند');
+    assert.deepEqual(labels({ status: 'done', startTime: '09:00', endTime: '10:30', priority: 'normal' }), ['🕒 ۰۹:۰۰–۱۰:۳۰', 'اولویت معمولی']);
+    assert.deepEqual(labels({ status: 'pending', startTime: '09:00', endTime: '10:30', priority: 'normal' }), ['اولویت معمولی'], 'بدون انجام ساعتی نیست');
     assert.deepEqual(labels({ source: 'rescheduled', rescheduledFrom: '2026-08-01', priority: 'normal' }, { today: '2026-08-02' }), ['اولویت معمولی', '↪ از دیروز']);
     assert.deepEqual(labels({ source: 'rescheduled', rescheduledFrom: '2026-07-30', priority: 'normal' }, { today: '2026-08-02', fmtDate: (d) => `«${d}»` }), ['اولویت معمولی', '↪ از «2026-07-30»']);
     assert.deepEqual(labels({ carryCount: 2, priority: 'normal' }), ['اولویت معمولی', '↪ منتقل‌شده']);

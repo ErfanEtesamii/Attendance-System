@@ -60,3 +60,35 @@ describe('BaleBot.normalizeMarkup / sendChatAction', () => {
     assert.equal(await bot.sendChatAction(111), true);
   });
 });
+
+describe('BaleBot: متن HTML و ارسال فایل', () => {
+  const BaleBot = require('../src/bot/baleBot');
+  let realFetch, calls, bot;
+  before(() => {
+    bot = new BaleBot('tok');
+    realFetch = global.fetch;
+    global.fetch = async (url, opts) => { calls.push({ url, body: opts.body }); return { ok: true, json: async () => ({ ok: true, result: {} }) }; };
+  });
+  after(() => { global.fetch = realFetch; });
+
+  test('htmlToBale: bold به * و حذف بقیه‌ی تگ‌ها', () => {
+    assert.equal(BaleBot.htmlToBale('<b>سلام</b> <i>x</i> &lt;5&gt; &amp;'), '*سلام* x <5> &');
+  });
+  test('sendMessage با parse_mode=HTML بدون parse_mode ارسال می‌شود', async () => {
+    calls = [];
+    await bot.sendMessage(1, '<b>a</b>', { parse_mode: 'HTML' });
+    const body = JSON.parse(calls[0].body);
+    assert.equal(body.text, '*a*');
+    assert.equal(body.parse_mode, undefined);
+  });
+  test('sendDocument/sendPhoto: Buffer و مسیر محلی به multipart تبدیل می‌شوند', async () => {
+    calls = [];
+    await bot.sendDocument(1, Buffer.from('x'), { caption: '<b>c</b>', parse_mode: 'HTML' }, { filename: 'r.xlsx' });
+    await bot.sendPhoto(1, path.resolve(__filename));
+    assert.match(calls[0].url, /sendDocument$/);
+    assert.equal(calls[0].body.get('document').name, 'r.xlsx');
+    assert.equal(calls[0].body.get('caption'), '*c*');
+    assert.equal(calls[0].body.get('parse_mode'), null);
+    assert.equal(calls[1].body.get('photo').name, 'baleBot.test.js');
+  });
+});

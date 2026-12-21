@@ -7,7 +7,7 @@
   const AP = (window.AP = window.AP || {}); // دموی مستقل (nb-demo.html) core.js را بارگذاری نمی‌کند
 
   const TAPE_TONES = ['rose', 'sage', 'sand', 'lilac', 'sky'];
-  const CHIP_TONES = ['work', 'half', 'off', 'holiday', 'leave', 'mission', 'warn', 'urgent', 'locked'];
+  const CHIP_TONES = ['work', 'half', 'off', 'holiday', 'leave', 'mission', 'warn', 'urgent', 'locked', 'remote'];
 
   /** h('div', { class: 'x', text: '…', attrs: { role: 'list' }, on: { click: fn } }, child, 'text', …) */
   function h(tag, props = {}, ...children) {
@@ -179,7 +179,7 @@
     return svg;
   }
 
-  function taskRow(t, edit, group = [], zone = null, num = 0, inMgr = false, view = false) {
+  function taskRow(t, edit, group = [], zone = null, num = 0, inMgr = false, view = false, times = null) {
     const pr = PRIORITY[t.priority];
     // E2-ج: دستگیره‌ی لمسی (فقط با لمس/قلم کار می‌کند؛ CSS فقط روی نشانگر درشت/عرض کم نشانش می‌دهد؛ aria-hidden چون جایگزین کیبوردی دارد)
     const handle = edit && edit.dnd && edit.dnd.pStart && t.canEdit ? h('span', { class: 'nb-task__handle', attrs: { 'aria-hidden': 'true' }, text: '⠿' }) : null;
@@ -189,7 +189,8 @@
       h('span', { class: 'nb-task__main' },
         pr ? h('span', { class: `nb-task__prio nb-task__prio--${t.priority}` }, h('span', { attrs: { 'aria-hidden': 'true' }, text: pr.icon }), h('span', { class: 'nb-sr-only', text: pr.text })) : null,
         h('span', { class: 'nb-task__title', text: t.title }),
-        t.isUrgent ? chip('فوری', { tone: 'urgent', icon: '⚡' }) : null,
+        times ? h('span', { class: 'nb-task__time', attrs: { title: 'ساعت انجام' } }, h('bdi', { attrs: { dir: 'ltr' }, text: `${fa(times.startTime)} – ${fa(times.endTime)}` })) : null,
+        t.isUrgent ? (t.systemKey === 'remote_work' ? chip('دورکاری', { tone: 'remote', icon: '🏠' }) : chip('فوری', { tone: 'urgent', icon: '⚡' })) : null,
         t.isSystem ? chip('سیستمی', { tone: 'locked', icon: '🔒' }) : (t.managerLocked && !inMgr ? chip('از طرف سرپرست', { tone: 'locked', icon: '🔒' }) : null)));
     if (edit) {
       if (edit.dnd && t.canEdit) { // E2-ب: drag & drop بومی (رویدادهای dragstart/dragover/drop)؛ فقط تسک قابل‌ویرایش؛ جایگزین کیبوردی همان منوی «انتقال…» و ▲▼ است
@@ -217,8 +218,8 @@
         const wrapAction = (fn) => (e) => { closeMenu(false); return fn(e); };
         const addItem = (b, kind) => { b.className += ` nb-menu__item${kind ? ` nb-menu__item--${kind}` : ''}`; items.push(b); return b; };
         if (edit.onShift && movable.length > 1 && idx >= 0) {
-          ctrls.up = addItem(btn('▲ بردن بالا', { variant: 'ghost', small: true, label: `بردن تسک «${t.title}» یک جایگاه بالاتر`, disabled: idx === 0, onClick: wrapAction(() => edit.onShift(t, -1, row)) }), 'up');
-          ctrls.down = addItem(btn('▼ بردن پایین', { variant: 'ghost', small: true, label: `بردن تسک «${t.title}» یک جایگاه پایین‌تر`, disabled: idx === movable.length - 1, onClick: wrapAction(() => edit.onShift(t, 1, row)) }), 'down');
+          ctrls.up = addItem(btn('بردن بالا', { variant: 'ghost', small: true, label: `بردن تسک «${t.title}» یک جایگاه بالاتر`, disabled: idx === 0, onClick: wrapAction(() => edit.onShift(t, -1, row)) }), 'up');
+          ctrls.down = addItem(btn('بردن پایین', { variant: 'ghost', small: true, label: `بردن تسک «${t.title}» یک جایگاه پایین‌تر`, disabled: idx === movable.length - 1, onClick: wrapAction(() => edit.onShift(t, 1, row)) }), 'down');
         }
         let menu = null;
         if (edit.onMove && edit.days && edit.days.length) {
@@ -278,12 +279,13 @@
     const sys = all.filter((t) => t.isSystem);
     const ord = all.filter((t) => !(t.managerLocked && !t.isSystem) && !t.isSystem);
     let n = 0;
-    const rowsOf = (list, inMgr) => list.map((t) => taskRow(t, edit, list, d.date, (n += 1), inMgr));
+    const dt = d.doneTimes || {}; // ساعتِ انجامِ همین روز (اگر کارمند هنگام تیک ثبت کرده)
+    const rowsOf = (list, inMgr) => list.map((t) => taskRow(t, edit, list, d.date, (n += 1), inMgr, false, dt[t.id] || null));
     const out = [];
     if (mgr.length) out.push(box('mgr', 'تسک‌های سرپرست', '🔒', lines(rowsOf(mgr, true))));
     if (ord.length || (!mgr.length && !sys.length)) out.push(box('ord', 'تسک‌ها', '📝', lines(rowsOf(ord, false), { emptyText: 'تسکی ثبت نشده' })));
     if (sys.length) out.push(box('sys', 'تسک‌های سیستمی', '⚙', lines(rowsOf(sys, false))));
-    const rt = (routines || []).map((t, i) => taskRow(t, null, [], null, i + 1, false, true)); // نمای تکراریِ فقط‌خواندنی؛ شناسه‌ی تسک فقط روی ردیف اصلی (کارت «هر روز») می‌ماند
+    const rt = (routines || []).map((t, i) => taskRow(t, null, [], null, i + 1, false, true, dt[t.id] || null)); // نمای تکراریِ فقط‌خواندنی؛ شناسه‌ی تسک فقط روی ردیف اصلی (کارت «هر روز») می‌ماند
     if (d.kind === 'working' || d.kind === 'half') out.push(box('routine', 'روتین‌های روزانه', '🔁', rt.length ? lines(rt) : h('p', { class: 'nb-box__empty', text: 'روتینی ثبت نشده' }))); // افزودن روتین فقط یک‌جا: کارت «هر روز» // تسک بدون تاریخ = روتین روزانه (همان «هر روز»)
     return out;
   }

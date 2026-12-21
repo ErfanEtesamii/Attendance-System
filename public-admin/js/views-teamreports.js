@@ -169,8 +169,13 @@
       const expParams = () => ({ from: ui.expFrom || fmt.daysAgo(29), to: ui.expTo || fmt.today(), managerId: ui.expManager, userId: ui.expUser });
       const expBar = () => AP.exportBar({ path: '/api/admin/task-report/export', params: expParams(), print: false });
       const html = `
-        <div class="view-header"><div><h2>گزارش‌های تیم</h2><div class="sub">برنامه‌ی هفتگی و گزارش روزانه‌ی تسک‌ها؛ پیش‌فرض «روز کاریِ قبل».</div></div>
-          <div class="header-actions">${AP.exportBar({ path: '/api/admin/team-reports/export', params: { userId: ui.userId }, print: false })}</div></div>
+        ${AP.glance({
+          hero: {
+            title: 'گزارش‌های تیم', icon: 'reports',
+            metaHtml: 'برنامه‌ی هفتگی و گزارش روزانه‌ی تسک‌ها؛ پیش‌فرض «روز کاریِ قبل».',
+            actionsHtml: `<span class="header-actions">${AP.exportBar({ path: '/api/admin/team-reports/export', params: { userId: ui.userId }, print: false })}</span>`,
+          },
+        })}
         <div class="tr-page">
           ${AP.can('analytics.read') ? '<div id="tr-kpis" aria-live="polite"></div>' : ''}
           <section class="tr-section tr-report">

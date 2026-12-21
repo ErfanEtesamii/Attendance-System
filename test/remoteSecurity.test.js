@@ -52,7 +52,13 @@ describe('امنیت دورکاری (R8)', () => {
     const src = read('src/api/routes/miniapp.js');
     const block = src.slice(src.indexOf('دورکاری: مسیرها'), src.indexOf('تاریخچه شخصی'));
     assert.ok(block.length > 200);
-    assert.equal(/req\.body|req\.params/.test(block), false);
+    // ورودی‌های مجاز بدنه: لیست تسک‌های گزارش پایان، یادداشت ورود، و «درخواست اصلاح خروج» (فقط پیشنهاد؛ ساعت‌های ثبت‌شده را عوض نمی‌کند
+    // و سرویس مالکیت نشست را با هویت امضاشده می‌سنجد). زمان/تاریخ ورود و خروج و شناسه‌ی کاربر هرگز از بدنه نمی‌آیند.
+    const stripped = block
+      .replace(/req\.body && req\.body\.tasks/g, '')
+      .replace(/req\.body && req\.body\.note/g, '')
+      .replace(/const b = req\.body \|\| \{\};/g, '');
+    assert.equal(/req\.body|req\.params/.test(stripped), false);
     assert.equal(/req\.query\.(?!days)/.test(block), false);
   });
 

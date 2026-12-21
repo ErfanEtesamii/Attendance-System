@@ -1,0 +1,93 @@
+/* ===== ۶۲) «وضعیت من»: لایه‌ی خوشگل‌سازیِ تکمیلی =====
+   روی لایه‌ی ۶۱ (فشرده‌سازی) می‌نشیند و فقط داخل صفحه‌ی «وضعیت من» اثر دارد (#page:has(#ms-live)).
+   هدف: عمق و درخشش بیشتر برای کارت‌ها، هدر و کاشی‌های آمار، بدون تغییر چیدمان/فاصله‌های لایه‌ی ۶۱.
+   فقط از توکن‌های مشترک رنگ/شعاع استفاده می‌شود؛ پنل مدیر/تیم و سایر صفحه‌ها دست‌نخورده می‌مانند. */
+
+/* ---------- کارت هیرو: درخشش عبوری + حلقه‌ی آواتار پویا ---------- */
+#page:has(#ms-live) .pfx { position: relative; overflow: hidden; }
+#page:has(#ms-live) .pfx-hero { position: relative; isolation: isolate; }
+#page:has(#ms-live) .pfx-hero::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: linear-gradient(115deg, transparent 20%, color-mix(in srgb, #fff 22%, transparent) 42%, transparent 60%);
+  background-size: 220% 220%; background-position: 120% 0%;
+  animation: ms-sheen 7s ease-in-out infinite;
+}
+@keyframes ms-sheen {
+  0%, 60%, 100% { background-position: 120% 0%; }
+  30% { background-position: -20% 100%; }
+}
+#page:has(#ms-live) .pfx-id .avatar {
+  position: relative;
+  animation: ms-avatar-pulse 3.2s ease-in-out infinite;
+}
+@keyframes ms-avatar-pulse {
+  0%, 100% { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px color-mix(in srgb, var(--accent) 85%, transparent); }
+  50% { box-shadow: 0 0 0 2px var(--card), 0 0 0 5px color-mix(in srgb, var(--accent) 55%, transparent); }
+}
+
+/* ---------- کاشی‌های آمار: برق‌زدنِ ملایم روی عدد + کمی عمق بیشتر روی هاور ---------- */
+#page:has(#ms-live) .pfx-t { transition: transform .2s ease, box-shadow .2s ease; }
+#page:has(#ms-live) .pfx-t:not(.is-zero):hover { transform: translateY(-2px); box-shadow: 0 14px 24px -14px var(--tone); }
+#page:has(#ms-live) .pfx-tv .prk-v {
+  background: linear-gradient(180deg, var(--text), color-mix(in srgb, var(--tone) 65%, var(--text)));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+/* ---------- کارت «امروز»: نوارِ بالا متحرک + نشان وضعیت درخشان ---------- */
+#page:has(#ms-live) .ms-today::before { background-size: 200% 100%; animation: ms-topbar 6s linear infinite; }
+@keyframes ms-topbar { 0% { background-position: 0% 0; } 100% { background-position: 200% 0; } }
+#page:has(#ms-live) .ms-today .ms-row:first-child .badge { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 14%, transparent); }
+#page:has(#ms-live) .ms-row { transition: transform .18s ease, box-shadow .18s ease; }
+#page:has(#ms-live) .ms-row:hover { transform: translateY(-1px); box-shadow: 0 10px 18px -14px var(--rt); }
+
+/* ---------- نوار پیشرفت تسک‌ها: گرادیانِ برند + درخشش نرم ---------- */
+#page:has(#ms-live) .hbar-track { overflow: hidden; background: color-mix(in srgb, var(--hint) 14%, var(--card-2)); }
+#page:has(#ms-live) .hbar-fill {
+  background: linear-gradient(90deg, var(--accent), var(--brand) 60%, var(--accent-2));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--brand) 55%, transparent);
+  transition: width .5s cubic-bezier(.22, 1, .36, 1);
+}
+
+/* ---------- ردیف‌های تسک: برجسته‌شدن ملایم روی هاور، تیک‌خورده‌ها کمی کم‌رنگ‌تر ---------- */
+#page:has(#ms-live) .ms-task { transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
+#page:has(#ms-live) .ms-task:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--brand) 22%, var(--border)); box-shadow: 0 8px 16px -14px color-mix(in srgb, var(--brand) 60%, transparent); }
+#page:has(#ms-live) .ms-task:has(> .badge.green) { opacity: .82; }
+#page:has(#ms-live) .ms-task:has(> .badge.green):hover { opacity: 1; }
+#page:has(#ms-live) .ms-task-actions .btn.success:hover { background: var(--green); color: var(--on-brand); }
+#page:has(#ms-live) .ms-task-actions .btn.danger:hover { background: var(--red-solid); color: #fff; }
+
+/* ---------- «هفته در یک نگاه»: حلقه با سایه‌ی رنگی و ضربان آرام روی امروز ---------- */
+#page:has(#ms-live) .gl-ring-fg { transition: stroke-dasharray .6s cubic-bezier(.22, 1, .36, 1); }
+#page:has(#ms-live) .gl-day.today .gl-bar-wrap { position: relative; }
+#page:has(#ms-live) .gl-day.today .gl-bar-wrap::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 10px; border: 1.5px solid color-mix(in srgb, var(--brand) 55%, transparent);
+  animation: ms-today-ring 2.4s ease-in-out infinite;
+}
+@keyframes ms-today-ring {
+  0%, 100% { opacity: .55; transform: scale(1); }
+  50% { opacity: 0; transform: scale(1.12); }
+}
+
+/* ---------- کارت‌های روز: سایه‌ی رنگی هنگام هاور قوی‌تر، شمارنده‌ها پررنگ‌تر ---------- */
+#page:has(#ms-live) .day-card .tk-count { font-weight: 800; }
+#page:has(#ms-live) .card.day-card.is-today { animation: ms-today-card 3.6s ease-in-out infinite; }
+@keyframes ms-today-card {
+  0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 22%, transparent), 0 18px 32px -22px var(--brand); }
+  50% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 32%, transparent), 0 20px 36px -20px var(--brand); }
+}
+
+/* ---------- کارت کارکرد ماه: برق روی مبلغ هنگام تغییر ---------- */
+#page:has(#ms-live) .earn-amount { position: relative; }
+#page:has(#ms-live) .earn-gain { color: var(--green); font-weight: 800; }
+
+/* حرکت کم‌تر برای کاربرانی که آن را نمی‌خواهند */
+@media (prefers-reduced-motion: reduce) {
+  #page:has(#ms-live) .pfx-hero::after,
+  #page:has(#ms-live) .pfx-id .avatar,
+  #page:has(#ms-live) .ms-today::before,
+  #page:has(#ms-live) .gl-day.today .gl-bar-wrap::after,
+  #page:has(#ms-live) .card.day-card.is-today { animation: none; }
+  #page:has(#ms-live) .pfx-t:hover,
+  #page:has(#ms-live) .ms-row:hover,
+  #page:has(#ms-live) .ms-task:hover { transform: none; }
+}

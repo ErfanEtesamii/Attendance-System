@@ -9,6 +9,7 @@
 //
 // timezone از تنظیمات (settings.timezone) می‌آید، نه ساعت سیستم‌عامل. now قابل تزریق است (رکورد باز تا now حساب می‌شود).
 
+const settingsHistory = require('../utils/settingsHistory');
 const settingsRepository = require('../repositories/settingsRepository');
 const breakRepository = require('../repositories/breakRepository');
 const attendanceRepository = require('../repositories/attendanceRepository');
@@ -18,6 +19,7 @@ const usersRepository = require('../repositories/usersRepository');
 const holidaysRepository = require('../repositories/holidaysRepository');
 const userDayScheduleRepository = require('../repositories/userDayScheduleRepository');
 const leaveRepository = require('../repositories/leaveRepository');
+const remoteWorkRepository = require('../repositories/remoteWorkRepository');
 const { dayNumber } = require('../utils/shiftDay');
 const { leaveWindowsOnDate, requestRowToValue } = require('../utils/leaveUnits');
 const { computeDay } = require('./computeDay');
@@ -27,7 +29,7 @@ const { getCalendarDay, virtualShiftFor } = require('./calendarService');
 // تا هر رکورد دوباره DB نخواند. context ساخته‌شده‌ی دستی (فقط { settings, timezone }) هم معتبر است؛ فقط کش نخواهد داشت.
 function loadContext() {
   const settings = settingsRepository.getAll();
-  return { settings, timezone: settings.timezone, shiftCache: new Map(), userCache: new Map(), holidayCache: new Map(), leaveCache: new Map(), overrideCache: new Map(), segmentCache: new Map() };
+  return { settings, timezone: settings.timezone, shiftCache: new Map(), userCache: new Map(), holidayCache: new Map(), leaveCache: new Map(), overrideCache: new Map(), segmentCache: new Map(), remoteCache: new Map() };
 }
 
 // شیفت کاربر رکورد (S3-6b): opts.shift صریح (null = «بدون شیفت») اولویت دارد؛ وگرنه از users.shift_id. بدون شیفت ⇒ null ⇒ تنظیمات سراسری.
@@ -53,7 +55,7 @@ function shiftForRecord(record, ctx, opts) {
   const shift = date ? shiftsRepository.shiftOn(record.user_id, date) : shiftsRepository.findByUserId(record.user_id);
   if (cache) cache.set(key, shift);
   // B2: اولویت override روز ← شیفت مؤثر ← تنظیمات سراسری (override work ⇒ شیفتِ مجازی با ساعت همان روز)
-  return virtualShiftFor(shift, overrideForRecord(record, ctx, opts), ctx.settings);
+  return virtualShiftFor(shift, overrideForRecord(record, ctx, opts), settingsHistory.settingsAt(ctx.settings, record.record_date));
 }
 
 // تقویم روزِ رکورد (S3-7c): getCalendarDay برای کاربر رکورد در record_date (دپارتمان ⇒ تعطیلی دپارتمانی؛ شیفت ⇒ روزهای کاری/نیم‌روز شیفت).
@@ -76,7 +78,7 @@ function calendarForRecord(record, ctx, opts, shift) {
     holidays = holidaysRepository.listByDate(record.record_date);
     if (hc) hc.set(record.record_date, holidays);
   }
-  return getCalendarDay(user, record.record_date, { shift, settings: ctx.settings, holidays, override: overrideForRecord(record, ctx, opts) });
+  return getCalendarDay(user, record.record_date, { shift, settings: settingsHistory.settingsAt(ctx.settings, record.record_date), holidays, override: overrideForRecord(record, ctx, opts) });
 }
 
 // پنجره‌های مرخصی/مأموریتِ «تأییدشده» روزِ رکورد (S4-8b-2) برای computeDay({ approvedLeaves }).
@@ -99,6 +101,21 @@ function leavesForRecord(record, ctx, opts, calendar) {
   return windows.length ? windows : null;
 }
 
+// پنجره‌های دورکاریِ تأییدشده‌ی روزِ رکورد (میلی‌ثانیه‌ی مطلق) برای computeDay({ remoteWindows }). opts.remoteWindows صریح اولویت دارد.
+function remoteWindowsForRecord(record, ctx, opts) {
+  if (opts.remoteWindows !== undefined) return opts.remoteWindows;
+  if (!record || record.user_id === undefined || record.user_id === null || !record.record_date) return null;
+  const key = `${record.user_id}|${record.record_date}`;
+  const rc = ctx.remoteCache;
+  let rows = rc ? rc.get(key) : undefined;
+  if (rows === undefined) {
+    rows = remoteWorkRepository.listApprovedForDay(record.user_id, record.record_date);
+    if (rc) rc.set(key, rows);
+  }
+  const wins = remoteWorkRepository.toWindows ? remoteWorkRepository.toWindows(rows) : rows.map((x) => ({ start: Date.parse(x.approved_start_at || x.start_at), end: Date.parse(x.approved_end_at || x.end_at) }));
+  return wins.length ? wins : null;
+}
+
 // خروجی کامل computeDay برای یک رکورد attendance_records (یا null).
 // opts: { now, context, shift, calendar } — now پیش‌فرض الان؛ context خروجی loadContext()؛ shift (اختیاری) شیفت صریح به‌جای شیفت منتسب به کاربر؛
 // calendar (اختیاری، S3-7c) تقویم صریح به‌جای خواندن از getCalendarDay (null = بدون تقویم)؛
@@ -118,18 +135,25 @@ function computeRecordDay(record, opts = {}) {
       if (ctx.segmentCache) ctx.segmentCache.set(record.id, segments);
     }
   }
-  return computeDay({ record, breaks, settings: ctx.settings, now: opts.now, timezone: ctx.timezone, shift, calendar, approvedLeaves, segments });
+  return computeDay({ record, breaks, settings: settingsHistory.settingsAt(ctx.settings, record && record.record_date), now: opts.now, timezone: ctx.timezone, shift, calendar, approvedLeaves, segments, remoteWindows: remoteWindowsForRecord(record, ctx, opts) });
 }
 
 // تبدیل خروجی computeDay به شکل قدیمی summarizeRecord (ترتیب کلیدها هم همان است ⇒ JSON یکسان)
 function toLegacySummary(day) {
-  return {
+  const out = {
     effectiveMinutes: day.effective,
     lateMinutes: day.late,
     earlyLeaveMinutes: day.earlyLeave,
     overtimeMinutes: day.overtime,
     isOpen: day.isOpen,
   };
+  // روز دارای دورکاری: تفکیکِ حضوری و دورکاری (effectiveMinutes همان جمع کل است)
+  if (day.remoteDetail) {
+    out.remoteMinutes = day.remoteMinutes || 0;
+    out.onsiteEffectiveMinutes = day.remoteDetail.onsiteEffective;
+    out.idleMinutes = day.remoteDetail.idle || 0;
+  }
+  return out;
 }
 
 function emptySummary() {

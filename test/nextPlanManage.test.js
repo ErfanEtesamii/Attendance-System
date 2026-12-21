@@ -198,11 +198,11 @@ describe('plan-manage.js: مجوزها و اتصال به مسیرهای موج�
 });
 
 describe('ساختار فایل‌ها', () => {
-  test('index.html: plan-manage.js بعد از plan-editor.js و قبل از views-nextplan.js؛ views-nextplan.js از AP.planManage فقط با گارد استفاده می‌کند', () => {
+  test('index.html: plan-manage.js بعد از plan-editor.js و قبل از views-nextplan.js؛ views-nextplan.js اکشن‌ها را از تابلوی مشترک (AP.weekUi.mountBoard) می‌گیرد', () => {
     const idx = read('public-admin/index.html');
     assert.ok(idx.indexOf('/admin/js/plan-editor.js') < idx.indexOf('/admin/js/plan-manage.js'));
     assert.ok(idx.indexOf('/admin/js/plan-manage.js') < idx.indexOf('/admin/js/views-nextplan.js'));
-    assert.match(read('public-admin/js/views-nextplan.js'), /if \(AP\.planManage\) manage = AP\.planManage\.create/);
+    assert.match(read('public-admin/js/views-nextplan.js'), /AP\.weekUi\.mountBoard\(/);
     assert.ok(!/innerHTML/.test(read('public-admin/js/plan-manage.js').replace(/\/\/.*$/gm, '')), 'بدون innerHTML');
   });
 });

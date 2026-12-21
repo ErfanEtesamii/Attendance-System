@@ -1,0 +1,134 @@
+/* ===== ۶۳) «وضعیت من»: بازطراحیِ شبکه‌ی «روزهای هفته» =====
+   فقط داخل صفحه‌ی «وضعیت من» اثر دارد (#page:has(#ms-live) .week-grid) و فقط با CSS (بدون تغییر HTML/JS مشترک با
+   نمای هفتگیِ تیم/پروفایل کارمند که همین کارت را می‌سازند). بعد از لایه‌های ۶۱/۶۲ لود می‌شود.
+
+   اشکالِ طرحِ قبلی: چون کارتِ «امروز» (با چند گروه تسک) خیلی بلندتر از بقیه‌ی کارت‌های کوتاهِ هفته بود و
+   .week-grid با align-items:start کار می‌کند (لایه‌ی ۶۱)، همان ردیفی که کارتِ امروز در آن قرار می‌گرفت خیلی
+   بلند می‌شد و زیرِ کارت‌های کوتاهِ کنارش یک فضای خالیِ زشت می‌ماند. راه‌حل: کارتِ امروز را با order/grid-column
+   از ردیفِ بقیه بیرون می‌کشیم و تمام عرض، به‌صورت یک نوارِ برجسته‌ی مستقل در بالای شبکه نشان می‌دهیم؛ بقیه‌ی
+   روزها (که معمولاً کوتاه و هم‌قدند) زیرش می‌مانند — بدون فضای خالیِ بی‌دلیل.
+
+   رنگ‌ها فقط از پالتِ رسمیِ پنل (tokens.css) و همان قراردادِ رنگیِ بقیه‌ی پنل می‌آیند: مرخصی/مأموریت مثل
+   badge.leave/mission، تعطیل مثل badge.holiday (خنثی)، غایب مثل badge.absent؛ امروز = برند+نارنجیِ هیروی بالای صفحه. */
+
+#page:has(#ms-live) .week-grid {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+/* ---------- کارتِ امروز: نوارِ مستقل و تمام‌عرض در بالای شبکه ---------- */
+#page:has(#ms-live) .day-card.is-today {
+  order: -1;
+  grid-column: 1 / -1;
+}
+@media (min-width: 640px) {
+  #page:has(#ms-live) .day-card.is-today .day-card-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 12px; align-items: start; }
+  #page:has(#ms-live) .day-card.is-today .day-att { grid-column: 1 / -1; }
+  #page:has(#ms-live) .day-card.is-today .day-card-actions { grid-column: 1 / -1; }
+}
+
+/* ---------- کارت پایه: خنثی، شیک و فشرده (روز عادیِ کاری) ---------- */
+#page:has(#ms-live) .card.day-card {
+  --dk: var(--hint); --dk-soft: var(--card-2); --dk-strong: var(--text);
+  position: relative; display: flex; flex-direction: column; border-radius: 16px; border-width: 1px;
+  border-color: var(--border);
+  background: var(--card);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent), 0 10px 20px -20px color-mix(in srgb, var(--text) 35%, transparent);
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+  animation: ms-day-in .35s ease both;
+}
+#page:has(#ms-live) .week-grid .card.day-card:nth-child(1) { animation-delay: .02s; }
+#page:has(#ms-live) .week-grid .card.day-card:nth-child(2) { animation-delay: .05s; }
+#page:has(#ms-live) .week-grid .card.day-card:nth-child(3) { animation-delay: .08s; }
+#page:has(#ms-live) .week-grid .card.day-card:nth-child(4) { animation-delay: .11s; }
+#page:has(#ms-live) .week-grid .card.day-card:nth-child(5) { animation-delay: .14s; }
+#page:has(#ms-live) .week-grid .card.day-card:nth-child(6) { animation-delay: .17s; }
+#page:has(#ms-live) .week-grid .card.day-card:nth-child(7) { animation-delay: .2s; }
+@keyframes ms-day-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+#page:has(#ms-live) .card.day-card:hover { transform: translateY(-2px); box-shadow: 0 16px 26px -20px color-mix(in srgb, var(--dk-strong) 45%, transparent); }
+
+/* نوع روز: همان جفت‌رنگِ معنایی که در بقیه‌ی پنل برای این نشان‌ها استفاده می‌شود (46/16/17-polish) */
+#page:has(#ms-live) .card.day-card:has(.day-chips .badge.leave) { --dk: var(--purple); --dk-soft: var(--purple-soft); --dk-strong: var(--purple-text); }
+#page:has(#ms-live) .card.day-card:has(.day-chips .badge.mission) { --dk: var(--blue); --dk-soft: var(--blue-soft); --dk-strong: var(--blue); }
+#page:has(#ms-live) .card.day-card:has(.day-chips .badge.holiday) { --dk: var(--hint); --dk-soft: var(--ov-08); --dk-strong: var(--hint); }
+#page:has(#ms-live) .card.day-card:has(.day-chips .badge.absent) { --dk: var(--red); --dk-soft: var(--red-soft); --dk-strong: var(--red-text); }
+
+/* ---------- سربرگ: ردیفِ فشرده، نقطه‌ی رنگیِ کوچک به‌جای نوار/بنر ---------- */
+#page:has(#ms-live) .day-card > summary {
+  flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 9px 12px; cursor: default;
+  background: var(--card); border-bottom: 1px solid var(--border);
+}
+#page:has(#ms-live) .day-card > summary::after { display: none; } /* نشانِ باز/بسته‌ی قدیمی حذف می‌شود؛ کارت‌ها همیشه باز می‌مانند */
+#page:has(#ms-live) .day-card-date { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; color: var(--text); }
+#page:has(#ms-live) .day-card-date::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--dk); flex: none; }
+#page:has(#ms-live) .day-card.is-today .day-card-date::after { content: "امروز"; font-size: 10px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: var(--brand); color: var(--on-brand); }
+#page:has(#ms-live) .day-chips { gap: 4px; margin-inline-start: auto; }
+#page:has(#ms-live) .day-chips .badge { font-size: 10px; padding: 1px 8px; border-radius: 999px; }
+
+/* امروز: تنها کارتی که گرادیانِ توپر می‌گیرد — دقیقاً همان جفت‌رنگِ هدرِ هیروی بالای صفحه (برند + نارنجیِ accent) */
+#page:has(#ms-live) .day-card.is-today {
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--border));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 20%, transparent), 0 18px 30px -20px var(--brand);
+}
+#page:has(#ms-live) .day-card.is-today > summary {
+  background:
+    radial-gradient(220px 90px at 100% -40%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 75%),
+    linear-gradient(120deg, var(--brand), color-mix(in srgb, var(--brand) 72%, var(--accent-2)));
+  border-bottom: 0;
+}
+#page:has(#ms-live) .day-card.is-today .day-card-date { color: var(--on-brand); font-size: 14px; }
+#page:has(#ms-live) .day-card.is-today .day-card-date::before { background: var(--on-brand); }
+#page:has(#ms-live) .day-card.is-today .day-card-date::after { background: color-mix(in srgb, #fff 30%, transparent); color: var(--on-brand); }
+#page:has(#ms-live) .day-card.is-today .day-chips .badge:not(.leave):not(.mission):not(.holiday):not(.absent):not(.late):not(.red):not(.blue):not(.purple) {
+  background: color-mix(in srgb, #fff 22%, transparent); color: var(--on-brand);
+}
+
+/* ---------- بدنه ---------- */
+#page:has(#ms-live) .day-card-body { padding: 9px 11px 11px; gap: 7px; }
+#page:has(#ms-live) .day-att {
+  flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 9px; border-radius: 10px;
+  background: var(--card-2); font-weight: 600; font-size: 11px;
+}
+#page:has(#ms-live) .day-att > span:first-child { font-size: 12px; font-weight: 800; color: var(--text); }
+
+/* گروه‌های تسک: همان --tk که بقیه‌ی پنل برای نوعِ تسک تعریف کرده، فقط گردتر/فشرده‌تر */
+#page:has(#ms-live) .day-card .tk-group {
+  margin-top: 0; padding: 0; overflow: hidden; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--tk) 24%, var(--border));
+  background: color-mix(in srgb, var(--tk) 4%, var(--card));
+}
+#page:has(#ms-live) .day-card .tk-head {
+  margin: 0; padding: 5px 9px; background: color-mix(in srgb, var(--tk) 12%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--tk) 18%, transparent);
+}
+#page:has(#ms-live) .day-card .tk-name { font-size: 11px; }
+#page:has(#ms-live) .day-card .tk-count { background: color-mix(in srgb, var(--tk) 20%, transparent); }
+#page:has(#ms-live) .day-card .tk-group .day-tasks { padding: 1px 0; }
+#page:has(#ms-live) .day-card .tk-group .day-task.dt-row {
+  margin: 0; padding: 5px 9px; border-top: 1px dashed color-mix(in srgb, var(--tk) 20%, var(--border));
+  transition: background-color .15s ease;
+}
+#page:has(#ms-live) .day-card .tk-group .day-task.dt-row:first-child { border-top: 0; }
+#page:has(#ms-live) .day-card .tk-group .day-task.dt-row:hover { background: color-mix(in srgb, var(--tk) 7%, transparent); }
+#page:has(#ms-live) .day-card .dt-mark { width: 18px; height: 18px; font-size: 14px; border-width: 1.5px; }
+
+/* خالی: یک ردیفِ کوتاه و کم‌رنگ به‌جای جعبه‌ی بزرگِ بی‌دلیل */
+#page:has(#ms-live) .day-card .tk-empty {
+  justify-content: flex-start; padding: 2px 1px; border: 0; background: none;
+  font-size: 10.5px; color: var(--hint); opacity: .8; gap: 5px;
+}
+#page:has(#ms-live) .day-card .tk-empty span { font-size: 13px; }
+
+/* اقدامات پایین کارت: دکمه‌ی کوچک، نه نواری تمام‌عرض و چشمگیر */
+#page:has(#ms-live) .day-card-actions { padding-top: 7px; margin-top: 0; border-top: 1px dashed var(--border); justify-content: flex-start; }
+#page:has(#ms-live) .day-card-actions .btn {
+  width: auto; min-height: 24px; padding: 0 10px; font-size: 10.5px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--brand) 28%, var(--border));
+  color: var(--brand); background: color-mix(in srgb, var(--brand) 5%, var(--card)); font-weight: 700;
+}
+#page:has(#ms-live) .day-card-actions .btn:hover { background: var(--brand-soft); }
+
+@media (prefers-reduced-motion: reduce) {
+  #page:has(#ms-live) .card.day-card { animation: none; }
+  #page:has(#ms-live) .card.day-card:hover { transform: none; }
+}

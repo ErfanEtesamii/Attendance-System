@@ -19,7 +19,8 @@ const { getCalendarDay } = require('../../../engine/calendarService');
 const { todayDateString } = require('../../../utils/serverTime');
 const { isoDateToJalaliString } = require('../../../utils/jalali');
 const { sendMessage } = require('../../../bot/notifier');
-const { sendTable, exportAuditFields } = require('../../../utils/xlsx'); // S5-1a: پیش‌فرض CSV؛ ?format=xlsx ⇒ xlsx (بدون exceljs ⇒ CSV + اعلام fallback)
+const { sendSheets, exportAuditFields } = require('../../../utils/xlsx');
+const { withCard } = require('../../../utils/exportCards'); // S5-1a: پیش‌فرض CSV؛ ?format=xlsx ⇒ xlsx (بدون exceljs ⇒ CSV + اعلام fallback)
 const { buildClearCookie } = require('../../../utils/sessionCookie');
 const { scopedUserIds, canAccessUser, parseRange, userBrief, enrichRecord, audit, auditChange, aggregateRecords, requireReason } = require('./common');
 const { userView } = require('../../../utils/auditViews');
@@ -84,6 +85,8 @@ router.get('/admin/users', requirePermission('users.read'), (req, res) => {
       shiftName: effShift ? effShift.name : null,
       shiftTime: effShift ? `${effShift.startTime}–${effShift.endTime}` : null,
       todayStatus,
+      todayCheckIn: record ? record.check_in_time || null : null,
+      todayCheckOut: record ? record.check_out_time || null : null,
     };
   });
 
@@ -162,15 +165,20 @@ router.get('/admin/users/export', requirePermission('users.read'), (req, res) =>
     u.created_at ? (() => { try { return isoDateToJalaliString(String(u.created_at).slice(0, 10)); } catch (_) { return ''; } })() : '',
   ]);
 
-  return sendTable(
-    req,
-    res,
-    'employees.csv',
-    ['نام کارمند', 'کد پرسنلی', 'دپارتمان', 'نقش', 'آیدی تلگرام', 'وضعیت', 'شناسه‌ی سیستمی', 'مدیر مستقیم', 'زمان ایجاد', 'تاریخ ایجاد (شمسی)'],
-    rows,
+  // CSV: جدول تخت قبلی. xlsx (کارتکس): کادر اطلاعاتی (تعداد کل/فعال/غیرفعال و نقش‌ها) + جدول؛ زمان ایجاد میلادی حذف (شمسی کافی است)
+  const CSV_HEADERS = ['نام کارمند', 'کد پرسنلی', 'دپارتمان', 'نقش', 'آیدی تلگرام', 'وضعیت', 'شناسه‌ی سیستمی', 'مدیر مستقیم', 'زمان ایجاد', 'تاریخ ایجاد (شمسی)'];
+  const sheets = () => {
+    const keep = [0, 1, 2, 3, 4, 5, 6, 7, 9];
+    const count = (fn) => rows.filter(fn).length;
+    const roles = [...new Set(rows.map((r) => r[3]))].map((role) => `${role}:  ${count((r) => r[3] === role)}`);
+    return [withCard({ name: 'کارمندان', headers: keep.map((i) => CSV_HEADERS[i]), rows: rows.map((r) => keep.map((i) => r[i])) },
+      { title: 'فهرست کارمندان', lines: [`تعداد کل:  ${rows.length}`, `فعال:  ${count((r) => r[5] === 'فعال')}`, `غیرفعال:  ${count((r) => r[5] === 'غیرفعال')}`, ...roles], footer: false })];
+  };
+  return sendSheets(req, res, 'employees.csv', sheets, {
+    csv: { headers: CSV_HEADERS, rows },
     // S5-1c: خروجی فهرست کارمندان (شامل آیدی تلگرام) تا حالا audit نداشت
-    { onExport: (info) => audit(req, 'users_exported', { count: rows.length, ...exportAuditFields(info) }) }
-  );
+    onExport: (info) => audit(req, 'users_exported', { count: rows.length, ...exportAuditFields(info) }),
+  });
 });
 
 // ---------- پروفایل یک کارمند ----------
@@ -222,11 +230,33 @@ function parseHourlyRateKt(raw) {
   return { value: n };
 }
 
+// تاریخ شروع اعمال نرخ/بیمه (میلادی YYYY-MM-DD، اختیاری). پیش‌فرض برای «تغییرِ نرخِ موجود»: روز اول ماه شمسیِ جاری؛ یعنی ماه‌های قبل با
+// مقدار قبلی می‌مانند و ماه جاری کامل با مقدار تازه حساب می‌شود. تعیین «اولین نرخ» (قبلاً تعریف نشده) پیش‌فرض ندارد: برای همه‌ی ماه‌ها اعمال می‌شود.
+function parseRateEffectiveFrom(raw) {
+  if (raw === undefined || raw === null || raw === '') return { value: undefined };
+  if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(Date.parse(`${raw}T00:00:00Z`))) return { error: 'تاریخ شروع اعمال باید میلادی و به شکل YYYY-MM-DD باشد.' };
+  return { value: raw };
+}
+function rateFromFor(before, explicit) {
+  if (explicit) return explicit;
+  if (before === undefined || before === null) return undefined;
+  return require('../../../utils/jalali').jalaliMonthRange({ date: new Date() }).from;
+}
+
+const MAX_INSURANCE_TOMAN = 1000000000;
+function parseInsuranceToman(raw) {
+  if (raw === undefined) return { skip: true };
+  if (raw === null || (typeof raw === 'string' && raw.trim() === '')) return { value: null };
+  const n = typeof raw === 'number' ? raw : (typeof raw === 'string' && /^\d{1,10}$/.test(raw.trim()) ? Number(raw.trim()) : NaN);
+  if (!Number.isInteger(n) || n < 0 || n > MAX_INSURANCE_TOMAN) return { error: 'کسر بیمه باید عدد صحیح نامنفی (تومان) باشد.' };
+  return { value: n };
+}
+
 router.get('/admin/users/:id/hourly-rate', requirePermission('users.write'), (req, res) => {
   const id = parseInt(req.params.id, 10);
   const rate = usersRepository.getHourlyRateKt(id);
   if (rate === undefined) return res.status(404).json({ error: 'کارمند یافت نشد.' });
-  res.json({ hourlyRateKt: rate });
+  res.json({ hourlyRateKt: rate, insuranceDeductionToman: usersRepository.getInsuranceDeductionToman(id) ?? null });
 });
 
 // ---------- ویرایش پروفایل کارمند (فقط ادمین کل) ----------
@@ -240,6 +270,10 @@ router.patch('/admin/users/:id', requirePermission('users.write'), (req, res) =>
     req.body || {};
   const rateIn = parseHourlyRateKt((req.body || {}).hourlyRateKt);
   if (rateIn.error) return res.status(400).json({ error: rateIn.error });
+  const insIn = parseInsuranceToman((req.body || {}).insuranceDeductionToman);
+  if (insIn.error) return res.status(400).json({ error: insIn.error });
+  const rateFromIn = parseRateEffectiveFrom((req.body || {}).rateEffectiveFrom);
+  if (rateFromIn.error) return res.status(400).json({ error: rateFromIn.error });
   const nextRole = role !== undefined && ROLES.includes(role) ? role : undefined;
   const selfNoRoleChange = id === req.adminUser.id && (nextRole === undefined || nextRole === user.role);
   const denied = selfNoRoleChange ? null : adminManagementDenied(req, user.role, nextRole);
@@ -288,14 +322,31 @@ router.patch('/admin/users/:id', requirePermission('users.write'), (req, res) =>
   // Phase 20: نرخ ساعتی جدا از بقیه‌ی فیلدها ذخیره و ممیزی می‌شود (مقدار قبل/بعد فقط در before/after ساختاریافته؛ نه در meta/متن آزاد و نه در پاسخ)
   if (!rateIn.skip) {
     const beforeRate = usersRepository.getHourlyRateKt(id);
-    if ((beforeRate === undefined ? null : beforeRate) !== rateIn.value) {
-      usersRepository.setHourlyRateKt(id, rateIn.value);
+    // اگر تاریخ اعمال صریح داده شده، مقدارِ مؤثر «در همان تاریخ» هم مقایسه می‌شود (نرخ فعلی ممکن است قبلاً از ماه جاری عوض شده باشد و برای ماه‌های قبل هنوز قدیمی بماند)
+    const effectiveAtFrom = rateFromIn.value ? usersRepository.rateOn(usersRepository.getRateTimeline(id, 'rate'), rateFromIn.value) : undefined;
+    if ((beforeRate === undefined ? null : beforeRate) !== rateIn.value || (rateFromIn.value && effectiveAtFrom !== rateIn.value)) {
+      usersRepository.setHourlyRateKt(id, rateIn.value, { effectiveFrom: rateFromFor(beforeRate, rateFromIn.value) });
       auditChange(req, {
         action: 'employee_hourly_rate_changed',
         entityType: 'user',
         entityId: id,
         before: { hourly_rate_kt: beforeRate === undefined ? null : beforeRate },
         after: { hourly_rate_kt: rateIn.value },
+        meta: { targetUserId: id },
+      });
+    }
+  }
+
+  if (!insIn.skip) {
+    const beforeIns = usersRepository.getInsuranceDeductionToman(id);
+    if ((beforeIns === undefined ? null : beforeIns) !== insIn.value) {
+      usersRepository.setInsuranceDeductionToman(id, insIn.value, { effectiveFrom: rateFromFor(beforeIns, rateFromIn.value) });
+      auditChange(req, {
+        action: 'employee_insurance_deduction_changed',
+        entityType: 'user',
+        entityId: id,
+        before: { insurance_deduction_toman: beforeIns === undefined ? null : beforeIns },
+        after: { insurance_deduction_toman: insIn.value },
         meta: { targetUserId: id },
       });
     }
@@ -382,7 +433,7 @@ router.delete('/admin/users/:id', requirePermission('users.write'), (req, res) =
 router.get('/admin/users/:id/details', requirePermission('users.details.read'), (req, res) => {
   const user = usersRepository.findById(parseInt(req.params.id, 10));
   if (!user) return res.status(404).json({ error: 'کارمند یافت نشد.' });
-  if (!canAccessUser(req.adminUser, user.id)) {
+  if (user.id !== req.adminUser.id && !canAccessUser(req.adminUser, user.id)) {
     return res.status(403).json({ error: 'به این کارمند دسترسی ندارید.' });
   }
   const { from, to } = parseRange(req.query, 30);
@@ -417,6 +468,7 @@ router.get('/admin/users/:id/details', requirePermission('users.details.read'), 
     todayState: todayRecord ? enrichRecord(todayRecord) : null,
     stats: aggregateRecords(records),
     records: records.map((r) => enrichRecord(r)),
+    remoteDays: (() => { try { return require('../../../services/remoteDayDetailService').buildRemoteDays(user.id, from, to); } catch (err) { console.error('[remoteDays]', err.message); return []; } })(),
     leaves: leaveRepository.listByUser(user.id),
     disputes: disputeRepository.listByUser(user.id),
     team,

@@ -45,6 +45,7 @@ function view(task, source, log, ownerId) {
     answeredLate: answered ? !!log.answered_late : false,
     answeredAt: answered ? log.answered_at : null,
     note: answered ? log.note || null : null, // B1 (فاز ۱۵): توضیحِ انجام (A1)
+    startTime: answered ? log.start_time || null : null, endTime: answered ? log.end_time || null : null, // ساعت انجامِ اختیاری (هنگام تیک)
   };
 }
 

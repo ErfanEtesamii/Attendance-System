@@ -3,7 +3,7 @@
 // قرارداد:
 //   • exceljs «اختیاری» است (optionalDependencies با نسخه‌ی دقیق در package.json) و فقط هنگام اولین خروجی xlsx، با require تنبل، بارگذاری می‌شود؛
 //     پس نبودِ ماژول (یا خرابی نصب) هرگز مانع بالا آمدن سرور نیست.
-//   • buildWorkbook: یک یا چند شیت، همه RTL، سرستون فریز (ردیف ۱)، فیلتر خودکار روی سرستون، سرستون پررنگ. بدون ماژول ⇒ XlsxUnavailableError.
+//   • buildWorkbook: یک یا چند شیت، همه RTL، ردیف اول «هوالناظر» + لوگو (xlsxBrand)، سرستون فریز (ردیف ۲؛ در کارتکس بعد از مشخصات)، فیلتر خودکار روی سرستون، سرستون پررنگ. بدون ماژول ⇒ XlsxUnavailableError.
 //   • sendTable: همان امضای ساده‌ی sendCsv + req. پیش‌فرض CSV (رفتار قبلی routeها بدون تغییر)؛ فقط با ?format=xlsx فایل xlsx می‌دهد.
 //     اگر exceljs در دسترس نباشد، همان داده را CSV می‌دهد و با هدر X-Export-Fallback / X-Export-Notice (متن فارسیِ URL-encoded) و یک warning در لاگ اعلام می‌کند.
 //   • S5-1b: sendSheets — خروجی چندشیتی (شیت‌ها را سرویس گزارش می‌سازد)؛ CSV همان قالب قدیمی را نگه می‌دارد.
@@ -11,9 +11,10 @@
 //     و streaming: وقتی مجموع ردیف‌ها از آستانه (XLSX_STREAM_ROWS، پیش‌فرض ۵۰۰۰) بیشتر باشد، فایل با WorkbookWriter مستقیم روی پاسخ نوشته می‌شود
 //     (بدون ساخت کل workbook/buffer در حافظه).
 
-const { sendCsv } = require('./csv');
+const { sendCsv, contentDisposition } = require('./csv');
 const { neutralizeCell, neutralizeRow } = require('./exportSafety');
 const style = require('./xlsxStyle');
+const brand = require('./xlsxBrand');
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const FALLBACK_NOTICE = 'کتابخانه‌ی exceljs روی سرور نصب نیست؛ به‌جای xlsx فایل CSV داده شد. برای فعال‌شدن xlsx دستور npm install را اجرا و سرویس را ری‌استارت کنید.';
@@ -69,16 +70,111 @@ function sanitizeSheetName(name, used = []) {
   return out;
 }
 
-const SHEET_VIEWS = () => [{ rightToLeft: true, state: 'frozen', xSplit: 0, ySplit: 1 }];
+// ردیف سرستون جدول: ردیف ۱ همیشه «هوالناظر» است؛ شیت عادی ⇒ ۲؛ شیت کارتکس (s.card) بعد از ردیف عنوان و ردیف‌های مشخصات
+const headerRowOf = (s) => (s.card ? 3 + (s.card.lines || []).length : 2);
+const SHEET_VIEWS = (headerRow = 2) => [{ rightToLeft: true, state: 'frozen', xSplit: 0, ySplit: headerRow }];
 
-function columnWidth(headers, rows, index) {
+// آخرین بازه‌ی هر ردیف مشخصات یک ستون کم می‌شود تا ستون آخر برای لوگو آزاد بماند؛ اگر نشد (بازه‌ی آخر تک‌ستونی) ⇒ null
+function shrinkLine(line) {
+  const out = line.map(([text, span]) => [text, span]);
+  const last = out[out.length - 1];
+  if (!last || last[1] < 2) return null;
+  last[1] -= 1;
+  return out;
+}
+
+/**
+ * پر کردن یک شیت (مشترک بین نسخه‌ی buffer و streaming). commit=true ⇒ هر ردیف بلافاصله commit می‌شود.
+ * ردیف اول همه‌ی شیت‌ها «هوالناظر» است (xlsxBrand)؛ لوگو (b.logoId) در شیت کارتکس کنار مشخصات (ستون آخر، ادغام عمودی) و در بقیه در همان ردیف اول می‌نشیند.
+ * شیت کارتکس: s.card = { title, lines: [[[متن، تعدادستون], …], …] } (مستطیل مشخصات)، s.rowTones (رنگ هر ردیف: absent|holiday|incomplete)،
+ * s.footer = { label, labelSpan, values: [...] } (ردیف «جمع کل» که ستون‌های اول آن ادغام می‌شود)،
+ * s.numFmts = { ایندکس ستون (از صفر): قالب } مثل '[h]:mm' برای ستون مدت‌زمان (مقدار سلول کسری از شبانه است).
+ */
+function fillSheet(ws, s, commit, b = {}) {
+  const rows = Array.isArray(s.rows) ? s.rows : [];
+  const ncols = s.headers.length;
+  const done = (row) => { if (commit && typeof row.commit === 'function') row.commit(); };
+  const merge = typeof ws.mergeCells === 'function';
+  const logoId = b.logoId === undefined ? null : b.logoId;
+  const lastColWidth = columnWidth(s.headers, rows, ncols - 1, s.extra || [], s.numFmts);
+
+  const cardLines = s.card ? (s.card.lines || []) : [];
+  const shrunk = s.card && logoId !== null && ncols >= 4 && cardLines.length ? cardLines.map(shrinkLine) : null;
+  const logoInCard = !!shrunk && shrunk.every(Boolean);
+
+  done(brand.addBanner(ws, ncols, { logoId, withLogo: !logoInCard, lastColWidthChars: lastColWidth }));
+
+  if (s.card) {
+    const t = ws.addRow([neutralizeCell(s.card.title)]);
+    style.styleCardTitle(t, ncols);
+    if (ncols > 1 && merge) ws.mergeCells(t.number, 1, t.number, ncols);
+    done(t);
+    const lineRows = [];
+    for (const line of logoInCard ? shrunk : cardLines) {
+      const vals = []; const spans = [];
+      let col = 1;
+      for (const [text, span] of line) { vals[col - 1] = neutralizeCell(text); spans.push([col, col + span - 1]); col += span; }
+      const r = ws.addRow(vals);
+      style.styleCardFields(r, ncols, logoInCard ? brand.CARD_LOGO_ROW_PT : 28);
+      for (const [a, z] of spans) if (z > a && merge) ws.mergeCells(r.number, a, r.number, z);
+      lineRows.push(r);
+    }
+    if (logoInCard) { // ستون آخرِ ردیف‌های مشخصات یک خانه‌ی ادغام‌شده برای لوگو (مثل نمونه)
+      const first = lineRows[0].number; const last = lineRows[lineRows.length - 1].number;
+      if (last > first && merge) ws.mergeCells(first, ncols, last, ncols);
+      brand.placeLogo(ws, logoId, { col: ncols, row: first, areaPt: lineRows.length * brand.CARD_LOGO_ROW_PT, firstRowPt: brand.CARD_LOGO_ROW_PT, colWidthChars: lastColWidth, maxHeightPx: 96 });
+    }
+    lineRows.forEach(done); // commit بعد از ادغام عمودی (در حالت streaming ردیف‌های ادغام‌شونده تا آن لحظه باز می‌مانند)
+  }
+  const kinds = style.columnKinds(s.headers, rows);
+  const head = ws.addRow(s.headers.map(neutralizeCell));
+  style.styleHeader(head);
+  done(head);
+  rows.forEach((r, ri) => {
+    const row = ws.addRow(neutralizeRow(r).map((v) => (v === undefined ? null : v)));
+    style.styleBodyRow(row, ri, kinds);
+    if (s.rowTones && s.rowTones[ri]) style.applyTone(row, s.rowTones[ri]);
+    style.applyNumFmts(row, s.numFmts);
+    done(row);
+  });
+  if (s.footer) {
+    const span = s.footer.labelSpan || 1;
+    const vals = [neutralizeCell(s.footer.label)];
+    for (let i = 1; i < span; i += 1) vals.push(null);
+    for (const v of s.footer.values || []) vals.push(neutralizeCell(v));
+    const f = ws.addRow(vals);
+    style.styleTotalRow(f, ncols);
+    style.applyNumFmts(f, s.numFmts);
+    if (span > 1 && merge) ws.mergeCells(f.number, 1, f.number, span);
+    done(f);
+  }
+  // بخش‌های زیرین (جدول‌های دیگرِ همان کارمند): ردیف خالی، عنوان بخش، سرستون، ردیف‌ها
+  for (const sec of s.extra || []) {
+    const gap = ws.addRow([]); done(gap);
+    const w = Math.max(ncols, sec.headers.length);
+    const t = ws.addRow([neutralizeCell(sec.title)]);
+    style.styleCardTitle(t, w);
+    if (w > 1 && typeof ws.mergeCells === 'function') ws.mergeCells(t.number, 1, t.number, w);
+    done(t);
+    const h = ws.addRow(sec.headers.map(neutralizeCell)); style.styleHeader(h); done(h);
+    sec.rows.forEach((r, ri) => { const row = ws.addRow(neutralizeRow(r).map((v) => (v === undefined ? null : v))); style.styleBodyRow(row, ri, []); done(row); });
+  }
+  return head.number;
+}
+
+function columnWidth(headers, rows, index, extra = [], numFmts = null) {
   // فونت B Nazanin 12/14 پهن‌تر از پیش‌فرض است: ضریب ۱٫۲ برای داده و ۱٫۵ برای سرستون پررنگ ۱۴
   let max = Math.ceil(String(headers[index] == null ? '' : headers[index]).length * 1.5);
+  const fmt = numFmts && numFmts[index]; // عددِ دارای قالب (مثل [h]:mm) به‌صورت «۱۷۲:۱۴» دیده می‌شود، نه کسر اعشاری
   for (const r of rows) {
     const v = r[index];
     if (v === null || v === undefined) continue;
-    const len = Math.ceil((v instanceof Date ? 16 : String(v).length) * 1.2);
+    const len = Math.ceil((v instanceof Date ? 16 : (fmt && typeof v === 'number' ? 6 : String(v).length)) * 1.2);
     if (len > max) max = len;
+  }
+  for (const sec of extra) { // جدول‌های زیرینِ شیت کارتکس
+    const hv = sec.headers[index]; if (hv !== undefined) max = Math.max(max, Math.ceil(String(hv).length * 1.5));
+    for (const r of sec.rows) { const v = r[index]; if (v !== null && v !== undefined) max = Math.max(max, Math.ceil(String(v).length * 1.2)); }
   }
   return Math.min(60, Math.max(14, max + 2));
 }
@@ -97,6 +193,7 @@ function buildWorkbook(spec) {
   wb.creator = spec.creator || 'Attendance System';
   wb.created = new Date();
   const usedNames = [];
+  const logoId = brand.registerLogo(wb); // لوگوی فرازهنر یک‌بار برای کل فایل ثبت می‌شود
 
   for (const s of spec.sheets) {
     if (!Array.isArray(s.headers) || !s.headers.length) throw new TypeError('هر شیت باید سرستون داشته باشد.');
@@ -104,13 +201,12 @@ function buildWorkbook(spec) {
     const name = sanitizeSheetName(s.name, usedNames);
     usedNames.push(name);
 
-    // RTL + فریز ردیف اول
-    const ws = wb.addWorksheet(name, { views: SHEET_VIEWS(), ...style.sheetOptions(usedNames.length - 1) });
-    const kinds = style.columnKinds(s.headers, rows);
-    style.styleHeader(ws.addRow(s.headers.map(neutralizeCell)));
-    rows.forEach((r, ri) => style.styleBodyRow(ws.addRow(neutralizeRow(r).map((v) => (v === undefined ? null : v))), ri, kinds));
-    s.headers.forEach((_, i) => { ws.getColumn(i + 1).width = columnWidth(s.headers, rows, i); });
-    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: s.headers.length } };
+    // RTL + فریز تا ردیف سرستون
+    const ws = wb.addWorksheet(name, { views: SHEET_VIEWS(headerRowOf(s)), ...style.sheetOptions(usedNames.length - 1) });
+    const headerRow = fillSheet(ws, s, false, { logoId });
+    const wCols = Math.max(s.headers.length, ...(s.extra || []).map((e) => e.headers.length));
+    for (let i = 0; i < wCols; i += 1) ws.getColumn(i + 1).width = columnWidth(s.headers, rows, i, s.extra || [], s.numFmts);
+    ws.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: headerRow, column: s.headers.length } };
   }
   return wb;
 }
@@ -157,22 +253,15 @@ async function writeWorkbookStream(out, spec) {
   wb.creator = spec.creator || 'Attendance System';
   wb.created = new Date();
   const usedNames = [];
+  const logoId = brand.registerLogo(wb);
   for (const s of spec.sheets) {
     const rows = Array.isArray(s.rows) ? s.rows : [];
     const name = sanitizeSheetName(s.name, usedNames);
     usedNames.push(name);
-    const ws = wb.addWorksheet(name, { views: SHEET_VIEWS(), ...style.sheetOptions(usedNames.length - 1) });
-    ws.columns = s.headers.map((_, i) => ({ width: columnWidth(s.headers, rows, i) }));
-    const kinds = style.columnKinds(s.headers, rows);
-    const head = ws.addRow(s.headers.map(neutralizeCell));
-    style.styleHeader(head);
-    head.commit();
-    rows.forEach((r, ri) => {
-      const row = ws.addRow(neutralizeRow(r).map((v) => (v === undefined ? null : v)));
-      style.styleBodyRow(row, ri, kinds);
-      row.commit();
-    });
-    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: s.headers.length } };
+    const ws = wb.addWorksheet(name, { views: SHEET_VIEWS(headerRowOf(s)), ...style.sheetOptions(usedNames.length - 1) });
+    ws.columns = Array.from({ length: Math.max(s.headers.length, ...(s.extra || []).map((e) => e.headers.length)) }, (_, i) => ({ width: columnWidth(s.headers, rows, i, s.extra || [], s.numFmts) }));
+    const headerRow = fillSheet(ws, s, true, { logoId });
+    ws.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: headerRow, column: s.headers.length } };
     await ws.commit();
   }
   await wb.commit();
@@ -196,7 +285,7 @@ function exportAuditFields(info) {
   return out;
 }
 
-const countRows = (sheets) => sheets.reduce((t, s) => t + (Array.isArray(s.rows) ? s.rows.length : 0), 0);
+const countRows = (sheets) => sheets.reduce((t, s) => t + (Array.isArray(s.rows) ? s.rows.length : 0) + (s.extra || []).reduce((n, e) => n + e.rows.length, 0), 0);
 
 /**
  * خروجی چندشیتی. پیش‌فرض CSV (همان قالب قدیمی routeها از opts.csv)؛ با ?format=xlsx فایل xlsx با همه‌ی شیت‌ها.
@@ -223,7 +312,7 @@ async function sendSheets(req, res, filename, sheets, opts = {}) {
     return sendCsvFallback(res, filename, csv.headers, csv.rows);
   }
 
-  const safe = `${base}.xlsx`.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const disposition = contentDisposition(`${base}.xlsx`); // نام فارسی (نام کارمند و بازه) با filename* می‌رود؛ نام لاتین مثل قبل
   let streamed = false;
   try {
     const list = typeof sheets === 'function' ? sheets() : sheets;
@@ -234,12 +323,12 @@ async function sendSheets(req, res, filename, sheets, opts = {}) {
       const buf = await workbookToBuffer(buildWorkbook({ sheets: list }));
       safeOnExport(opts.onExport, xinfo);
       res.setHeader('Content-Type', XLSX_MIME);
-      res.setHeader('Content-Disposition', `attachment; filename="${safe}"`);
+      res.setHeader('Content-Disposition', disposition);
       return res.send(buf);
     }
     safeOnExport(opts.onExport, xinfo);
     res.setHeader('Content-Type', XLSX_MIME);
-    res.setHeader('Content-Disposition', `attachment; filename="${safe}"`);
+    res.setHeader('Content-Disposition', disposition);
     await writeWorkbookStream(res, { sheets: list });
     return undefined;
   } catch (err) {

@@ -12,10 +12,12 @@ const config = require('../../config');
 const { checkLateCheckins, checkRepeatedLateness } = require('./lateCheckinReminder');
 const { checkCheckoutReminders } = require('./checkoutReminder');
 const { runBreakOverrunReminder } = require('./breakOverrunReminder');
+const { runScheduledBreakNotice } = require('./scheduledBreakNotice');
 const { autoCloseIncompleteRecords } = require('./autoCloseIncomplete');
 const { markNonWorkingDays } = require('./markNonWorkingDays');
 const { sendDailyReport, sendWeeklyReport, sendMonthlyReport } = require('./reports');
 const { sendMonthlyXlsxReports } = require('./reportDocuments');
+const { sendEmployeeZipReports } = require('./employeeZip');
 const { sendNightlyReview } = require('./nightlyReview');
 const { sendMorningDigest } = require('./morningDigest');
 const { sendAiDigest } = require('./aiDigest');
@@ -41,6 +43,8 @@ function buildJobs(bot) {
     { name: 'checkoutReminderCheck', run: () => checkCheckoutReminders(bot) },
     // یادآوری استراحتِ باز (هر دقیقه ⇒ فقط شکست‌ها در job_runs ثبت می‌شود)؛ هر استراحت فقط یک‌بار پیام می‌گیرد
     { name: 'breakOverrunReminder', opts: { recordSuccess: false }, run: () => runBreakOverrunReminder() },
+    // پیام خودکار شروع/پایان استراحت و ناهار سر ساعت (هر دقیقه؛ تنظیمات خاموش ⇒ بی‌اثر؛ هر پیام برای هر کاربر/روز یک‌بار با dedupe)
+    { name: 'scheduledBreakNotice', opts: { recordSuccess: false }, run: () => runScheduledBreakNotice() },
     { name: 'dailyReport', run: () => sendDailyReport(bot) },
     { name: 'nightlyReview', run: () => sendNightlyReview(bot) },
     // D12: خلاصه‌ی صبحگاهیِ گزارش تسک‌ها (دیرهنگام‌ها + مشاهده‌نشده‌ها)؛ نتیجه‌اش در job_runs ثبت می‌شود
@@ -52,14 +56,14 @@ function buildJobs(bot) {
     // گزارش ماهانه بر اساس تقویم شمسی: چون روز شروع ماه شمسی روی تقویم میلادی هر سال جابه‌جا می‌شود،
     // این Job هر روز اجرا می‌شود ولی فقط وقتی «امروز روز اول یک ماه شمسی است» گزارش ماه شمسی قبلی را ارسال می‌کند.
     // (روزهای دیگر هم در job_runs به‌صورت «موفق» ثبت می‌شود: یعنی Job اجرا شد و کاری لازم نبود.)
-    { name: 'monthlyReport', run: () => (isFirstDayOfJalaliMonth() ? runAll(() => sendMonthlyReport(bot), () => sendMonthlyXlsxReports(bot)) : undefined) },
+    { name: 'monthlyReport', run: () => (isFirstDayOfJalaliMonth() ? runAll(() => sendMonthlyReport(bot), () => sendMonthlyXlsxReports(bot), () => sendEmployeeZipReports(bot)) : undefined) },
     { name: 'autoCloseIncomplete', run: () => autoCloseIncompleteRecords() },
     { name: 'markNonWorkingDays', run: () => markNonWorkingDays() },
     // بک‌آپ روزانه (S2-1a): db.backup() به BACKUP_DIR/daily-YYYYMMDD-HHmm.db
     { name: 'dailyBackup', run: () => runDailyBackup() },
     // آرشیو ماهانه‌ی audit (S2-6b/6c): تنظیم auditArchiveEnabled خاموش ⇒ dry-run (شمارش + لاگ)، روشن ⇒ انتقال واقعی با batch
     { name: 'auditArchive', run: () => runAuditArchive() },
-    // یادآوری/ارجاع تأیید مرخصی (S4-11c): تنظیمات leaveApprovalReminderHours/leaveApprovalEscalateHours/leaveEscalateWhenApproverOnLeave؛ همه خاموش ⇒ بی‌اثر
+    // یادآوری تأیید مرخصی/ماموریت (بدون ارجاع خودکار): تنظیم leaveApprovalReminderHours؛ خاموش ⇒ فقط یادآوری ثابت ماموریت
     { name: 'leaveApprovalReminder', run: () => runLeaveApprovalReminder() },
     // یادآوری مهلت ساعتیِ تسک فوری (E1): فقط تسک‌های فوریِ امروزِ بی‌پاسخ؛ بدون تسک فوری ⇒ بی‌اثر
     { name: 'urgentTaskReminder', run: () => runUrgentTaskReminder() },

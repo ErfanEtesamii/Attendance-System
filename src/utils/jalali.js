@@ -116,6 +116,17 @@ function jalaliPartsOfDateString(iso) {
   return { jy: j.jy, jm: j.jm, jd: j.jd };
 }
 
+// برچسب بازه برای نام فایل خروجی: ماه کامل شمسی ⇒ «آبان 1405»؛ یک روز ⇒ «1405-08-12»؛ بازه‌ی دیگر ⇒ «1405-08-01 تا 1405-08-15» (ارقام لاتین، بدون «/»).
+// ورودی نامعتبر ⇒ «from تا to» میلادی.
+function jalaliRangeLabel(from, to) {
+  const a = jalaliPartsOfDateString(from);
+  const b = jalaliPartsOfDateString(to);
+  if (!a || !b) return `${from} تا ${to}`;
+  const dash = (p) => `${p.jy}-${pad2(p.jm)}-${pad2(p.jd)}`;
+  if (a.jy === b.jy && a.jm === b.jm && a.jd === 1 && b.jd === jalaali.jalaaliMonthLength(b.jy, b.jm)) return `${MONTH_NAMES[a.jm - 1]} ${a.jy}`;
+  return from === to ? dash(a) : `${dash(a)} تا ${dash(b)}`;
+}
+
 // S4-9a: اولین و آخرین روز (میلادی، YYYY-MM-DD) یک سال شمسی؛ jy باید عدد صحیح باشد.
 function jalaliYearToDateRange(jy) {
   if (!Number.isInteger(jy)) throw new RangeError('سال شمسی باید عدد صحیح باشد.');
@@ -165,4 +176,5 @@ module.exports = {
   jalaliYearOfDateString,
   jalaliYearToDateRange,
   jalaliPartsOfDateString,
+  jalaliRangeLabel,
 };

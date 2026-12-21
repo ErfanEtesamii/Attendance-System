@@ -1,0 +1,53 @@
+/* ظاهر جدید ویزارد «گزارش تسک‌ها و خروج» — فقط روی #view-dreport اثر دارد */
+#view-dreport .dr-steps { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; align-items: flex-start; gap: 0; counter-reset: s; }
+#view-dreport .dr-steps li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; font-size: var(--fs-xs); color: var(--hint); text-align: center; }
+#view-dreport .dr-steps li::before { content: ""; position: absolute; top: 15px; inset-inline-start: 50%; width: 100%; height: 3px; background: var(--border); z-index: 0; }
+#view-dreport .dr-steps li:last-child::before { display: none; }
+#view-dreport .dr-steps li.done::before { background: var(--green-deco, var(--green)); }
+#view-dreport .dr-steps i { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: var(--fs-sm); background: var(--card); color: var(--hint); border: 2px solid var(--border); transition: all var(--motion-normal) var(--ease-out); }
+#view-dreport .dr-steps li.now i { background: linear-gradient(135deg, var(--brand), var(--accent)); color: #fff; border-color: transparent; box-shadow: 0 6px 16px -6px var(--brand); transform: scale(1.08); }
+#view-dreport .dr-steps li.now { color: var(--text); font-weight: 700; }
+#view-dreport .dr-steps li.done i { background: var(--green-deco, var(--green)); border-color: transparent; color: #fff; }
+
+#view-dreport .dr-intro { display: flex; flex-direction: column; gap: 6px; padding: var(--space-4); margin-bottom: var(--space-3); border-radius: var(--radius-md); background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 14%, var(--card)), color-mix(in srgb, var(--accent) 10%, var(--card))); border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent); }
+#view-dreport .dr-intro strong { font-size: var(--fs-md); }
+#view-dreport .dr-intro p { margin: 0; font-size: var(--fs-sm); line-height: 1.9; }
+#view-dreport .dr-intro .dr-intro-save { color: var(--hint); font-size: var(--fs-xs); }
+#view-dreport .dr-restored { margin-bottom: var(--space-3); padding: 10px var(--space-3); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--green) 14%, var(--card)); color: var(--text); font-size: var(--fs-sm); }
+
+#view-dreport .dr-card { gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); animation: dr-in var(--motion-enter) var(--ease-out) both; }
+@keyframes dr-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+#view-dreport .dr-progress { align-self: flex-start; padding: 3px 12px; border-radius: 999px; background: var(--brand-soft, var(--ov-08)); color: var(--text); font-weight: 600; }
+#view-dreport .dr-q { font-size: var(--fs-lg); line-height: 1.7; font-weight: var(--fw-heading); }
+
+/* وضعیت: سه کاشی بزرگ */
+#view-dreport .dr-status { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+#view-dreport .dr-status .dr-opt { flex: none; flex-direction: column; gap: 6px; min-height: 92px; padding: var(--space-3) var(--space-2); border-radius: var(--radius-md); border: 2px solid var(--border); background: var(--card); font-size: var(--fs-sm); font-weight: 600; transition: transform var(--motion-fast) var(--ease-out), background var(--motion-fast), border-color var(--motion-fast); }
+#view-dreport .dr-status .dr-opt span { font-size: var(--fs-sm); line-height: 1.5; }
+#view-dreport .dr-status .dr-opt:active { transform: scale(.96); }
+#view-dreport .dr-status .dr-opt.on { color: #fff; border-color: transparent; box-shadow: 0 10px 22px -12px currentColor; transform: translateY(-2px); }
+#view-dreport .dr-status .dr-opt-done.on { background: linear-gradient(135deg, #12a073, #0e7c5a); }
+#view-dreport .dr-status .dr-opt-partial.on { background: linear-gradient(135deg, #f0a43a, #d9822b); }
+#view-dreport .dr-status .dr-opt-not_done.on { background: linear-gradient(135deg, #ee6b6b, #d64545); }
+
+#view-dreport .dr-fieldset legend { font-weight: 700; color: var(--text); margin-bottom: var(--space-2); }
+#view-dreport .dr-chips .dr-opt { border-radius: 999px; padding: 9px 16px; border: 1.5px solid var(--border); background: var(--card); font-size: var(--fs-sm); }
+#view-dreport .dr-chips .dr-opt.on { background: var(--brand); color: #fff; border-color: transparent; box-shadow: none; }
+#view-dreport textarea, #view-dreport select { width: 100%; box-sizing: border-box; padding: 12px var(--space-3); border-radius: var(--radius-sm); border: 1.5px solid var(--border); background: var(--card); color: var(--text); font: inherit; }
+#view-dreport textarea:focus, #view-dreport select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* نوار دکمه‌ها: همیشه پایین صفحه، دکمه‌ی اصلی بزرگ */
+#view-dreport .dr-nav { position: sticky; bottom: 0; z-index: 5; margin: var(--space-2) calc(var(--space-4) * -1) calc(var(--space-4) * -1); padding: var(--space-3) var(--space-4); border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--border); flex-wrap: nowrap; }
+#view-dreport .dr-nav .btn { min-height: 50px; border-radius: var(--radius-md); font-weight: 700; flex: 1 1 0; }
+#view-dreport .dr-nav .btn.primary { flex: 2 1 0; background: linear-gradient(135deg, var(--brand), var(--accent)); color: #fff; box-shadow: 0 10px 22px -12px var(--brand); }
+#view-dreport .dr-nav .btn.primary:disabled { opacity: .45; box-shadow: none; }
+#view-dreport .dr-nav .btn.warning { flex: 1 1 100%; order: 3; }
+#view-dreport .dr-nav:has(.btn.warning) { flex-wrap: wrap; }
+
+/* مرور نهایی */
+#view-dreport .dr-review-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--bg-2); border: 1px solid var(--border); }
+#view-dreport .dr-review-row > div:first-child { flex: 1 1 100%; font-weight: 600; }
+#view-dreport .dr-review-row .btn { padding: 6px 14px; min-height: 36px; }
+#view-dreport .dr-card > .plan-meta:first-of-type { font-weight: 600; color: var(--text); }
+#view-dreport .dr-extra-card .dr-extra { border-radius: var(--radius-md); }
+@media (prefers-reduced-motion: reduce) { #view-dreport .dr-card, #view-dreport .dr-steps i { animation: none; transition: none; } }

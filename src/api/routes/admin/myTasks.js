@@ -4,6 +4,7 @@
 //   GET   /admin/me/tasks/backfill         روزهای قابل تکمیل دیرهنگام
 //   GET   /admin/me/tasks/pending-count    M4: تعداد تسک‌های بی‌پاسخ امروز (برای نشان منو)
 //   POST  /admin/me/tasks/answer           { taskId, status: done|partial|not_done, reasonCode?, reasonText?, note?, date? }
+//   POST  /admin/me/tasks/extra            { title, description?, date? } کار انجام‌شده‌ی خارج از برنامه (همان لحظه done)
 //   POST  /admin/me/tasks/undo             { taskId, date? }
 //   PATCH /admin/me/tasks/note             { taskId, date?, note }
 // audit: همان رویدادهای Mini App با source: 'panel'. تسک سیستمی/واجب فقط‌خواندنی است (SYSTEM_TASK_READONLY ⇒ ۴۰۳).
@@ -44,10 +45,24 @@ router.post('/admin/me/tasks/answer', requirePermission('me.read'), (req, res) =
   return res.json(r);
 });
 
+router.post('/admin/me/tasks/extra', requirePermission('me.read'), (req, res) => {
+  const r = service.addExtra(req.adminUser, req.body);
+  if (!r.ok) return send(res, r);
+  auditRepository.logEvent({ userId: req.adminUser.id, action: 'daily_report_submitted', ipAddress: req.ip, details: { source: 'panel', mode: r.source, date: r.date, late: !!r.late, answers: 0, extra: r.saved.extra } });
+  return res.json(r);
+});
+
 router.post('/admin/me/tasks/undo', requirePermission('me.read'), (req, res) => {
   const r = service.undo(req.adminUser, req.body);
   if (!r.ok) return send(res, r);
   auditRepository.logEvent({ userId: req.adminUser.id, action: 'task_answer_undone', ipAddress: req.ip, details: { source: 'panel', taskId: r.undone.taskId, date: r.undone.date, previousStatus: r.undone.previousStatus, outOfPlan: r.undone.outOfPlan } });
+  return res.json(r);
+});
+
+router.patch('/admin/me/tasks/time', requirePermission('me.read'), (req, res) => {
+  const r = service.time(req.adminUser, req.body);
+  if (!r.ok) return send(res, r);
+  auditRepository.logEvent({ userId: req.adminUser.id, action: 'task_done_time_set', ipAddress: req.ip, details: { source: 'panel', taskId: r.taskId, date: r.date, cleared: r.cleared } });
   return res.json(r);
 });
 

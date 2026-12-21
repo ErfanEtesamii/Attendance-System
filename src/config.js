@@ -81,10 +81,20 @@ const config = {
     copyDir: process.env.BACKUP_COPY_DIR ? path.resolve(process.env.BACKUP_COPY_DIR) : '',
   },
 
+  // ===== پورسانت فروش: اتصال به دیدار (فقط‌خواندنی: جستجوی معامله‌های موفق) =====
+  didar: {
+    baseUrl: String(process.env.DIDAR_BASE_URL || 'https://app.didar.me/api').replace(/\/+$/, ''),
+    apiKey: String(process.env.DIDAR_API_KEY || '').trim(), // هرگز لاگ/پاسخ نمی‌شود
+    salesPipelineId: String(process.env.DIDAR_SALES_PIPELINE_ID || 'a6e51c17-6205-4576-9013-80af67b3e9b0').trim(), // «تیم فروش فرازهنر»
+    syncTtlSeconds: positiveIntEnv(process.env.DIDAR_SYNC_TTL_SECONDS, 300),
+  },
+
   // ===== بخش ۲-د: تشخیص موارد مشکوک (S2-4) =====
   fraud: {
     // قاعده‌ی ب: دو کاربر با یک IP که ثبتشان با فاصله‌ی کمتر از این‌قدر ثانیه باشد «نشانه» حساب می‌شود (پیش‌فرض ۶۰)
     sameIpWindowSeconds: positiveIntEnv(process.env.FRAUD_SAME_IP_WINDOW_SECONDS, 60),
+    // IPهای مشترک شرکت که قاعده‌ی ب نادیده می‌گیرد (جداشده با ویرگول؛ مثلاً IP گیت‌وی). پیش‌فرض: خالی = هیچ‌کدام
+    ignoreIps: String(process.env.FRAUD_IGNORE_IPS || '').split(',').map((x) => x.trim()).filter(Boolean),
     // قاعده‌ی ج: تغییر ناگهانی دستگاه. الگو = device‌های چند روز تقویمیِ اخیر (پیش‌فرض ۷) و حداقل چند روزِ
     // دارای device لازم است تا «الگو» حساب شود (پیش‌فرض ۳)
     deviceChangeLookbackDays: positiveIntEnv(process.env.FRAUD_DEVICE_CHANGE_LOOKBACK_DAYS, 7),
@@ -104,6 +114,9 @@ const config = {
   // ===== فاز ۸: پنل مدیریتی وب (ورود با Telegram Login Widget) =====
 
   // یوزرنیم بات (بدون @)، لازم برای ویجت «ورود با تلگرام» در صفحه لاگین پنل ادمین.
+  reportBotToken: process.env.REPORT_BOT_TOKEN || '',
+  reportBotCity: process.env.REPORT_BOT_CITY || 'اصفهان',
+  reportBotHeader: process.env.REPORT_BOT_HEADER || 'هوالرزاق',
   telegramBotUsername: process.env.TELEGRAM_BOT_USERNAME || '',
 
   // کلید امضای session پنل ادمین. حتماً در production یک مقدار تصادفی و طولانی در .env بگذارید؛
@@ -171,6 +184,8 @@ const config = {
     checkoutReminderCheck: process.env.CRON_CHECKOUT_REMINDER_CHECK || '*/5 9-18 * * *',
     // یادآوری استراحتِ فراموش‌شده (هر دقیقه؛ آستانه‌ی دقیقه از تنظیمات breakOverrunReminderMinutes، پیش‌فرض ۱۵)
     breakOverrunReminder: process.env.CRON_BREAK_OVERRUN_REMINDER || '* * * * *',
+    // پیام خودکار شروع/پایان استراحت و ناهار (هر دقیقه؛ ساعت‌ها از تنظیمات scheduledBreak*/scheduledLunch*)
+    scheduledBreakNotice: process.env.CRON_SCHEDULED_BREAK_NOTICE || '* * * * *',
     // گزارش پایان روز برای مدیران/ادمین (S3-8b: هر روز؛ کارمندِ روز غیرکاری را خود Job از getCalendarDay کنار می‌گذارد)
     dailyReport: process.env.CRON_DAILY_REPORT || '0 17 * * *',
     // گزارش هفتگی (شروع هفته کاری - شنبه صبح)
@@ -193,7 +208,7 @@ const config = {
     // نگهداری ماهانه‌ی دیتابیس (S2-7b: cleanup جدول‌های فرعی + ANALYZE/optimize + VACUUM)؛ پیش‌فرض روز دوم هر ماه میلادی ساعت ۰۴:۰۰
     // (بعد از بک‌آپ ۰۲:۳۰ و آرشیو audit ۰۳:۰۰، کم‌ترافیک‌ترین ساعت؛ VACUUM قفل نوشتن می‌گیرد)
     dbMaintenance: process.env.CRON_DB_MAINTENANCE || '0 4 2 * *',
-    // یادآوری/ارجاع تأیید مرخصی (S4-11c): هر ساعت (دقیقه‌ی ۱۵)؛ تا وقتی تنظیمات leaveApprovalReminderHours/leaveEscalate* صفرند کاری نمی‌کند
+    // یادآوری تأیید مرخصی/ماموریت: هر ساعت (دقیقه‌ی ۱۵)؛ تا وقتی leaveApprovalReminderHours صفر است فقط یادآوری ثابت ماموریت اجرا می‌شود
     leaveApprovalReminder: process.env.CRON_LEAVE_APPROVAL_REMINDER || '15 * * * *',
     // یادآوری مهلتِ ساعتیِ «تسک فوری» (E1): هر ۱۰ دقیقه؛ فقط برای تسک‌های فوریِ امروز که مهلت ساعتی دارند و هنوز پاسخ ندارند
     urgentTaskReminder: process.env.CRON_URGENT_TASK_REMINDER || '*/10 * * * *',

@@ -3,15 +3,18 @@
 // سبک و جدا فقط برای ارسال می‌سازیم. استفاده در: تأیید/رد مرخصی و اصلاح دستی رکورد از پنل وب.
 
 const config = require('../config');
+// سقف انتظار هر درخواست بله: روی شبکه‌ی «سیاه‌چاله» (قطعی DNS/فیلتر) درخواست تا timeout سیستم‌عامل معلق نمی‌ماند و job ها نمی‌ایستند.
+const REQUEST_TIMEOUT_MS = 30000;
 
 let botInstance;
 let BaleBot;
 
 function getNotifierBot() {
+  if (process.env.NODE_ENV === 'test' && !process.env.NOTIFIER_ALLOW_IN_TEST) return null; // تست‌ها هرگز پیام واقعی نمی‌فرستند
   if (!config.baleBotToken) return null;
   if (!botInstance) {
     BaleBot = BaleBot || require('./baleBot');
-    botInstance = new BaleBot(config.baleBotToken, { polling: false });
+    botInstance = new BaleBot(config.baleBotToken, { polling: false, requestTimeoutMs: REQUEST_TIMEOUT_MS });
   }
   return botInstance;
 }

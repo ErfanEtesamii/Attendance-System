@@ -2,7 +2,7 @@
 //
 // رویدادها و گیرنده‌ها:
 //   leaveRequested(request)          درخواست مرخصی/مأموریت جدید   ⇒ تأییدکننده‌ها (مدیر مستقیم‌ِ فعال؛ وگرنه همه‌ی ادمین‌های فعال)
-//   leaveStepAdvanced(request)       تأیید مرحله‌ی میانی زنجیره       ⇒ تأییدکننده‌های «مرحله‌ی بعد» (admin‌ها / hr‌های فعال)؛ تلگرام هم می‌رود (S4-11b)
+//   (حذف شد) leaveStepAdvanced — تأیید تک‌مرحله‌ای است؛ leaveDecided به ادمین‌ها هم خبر می‌دهد اگر سرپرست تصمیم گرفت
 //   leaveDecided(request, {note})    تأیید/رد درخواست              ⇒ خودِ کارمند (+ در تأیید: جانشین، اگر ثبت شده)
 //   disputeOpened(dispute)           اعتراض جدید به رکورد          ⇒ همان تأییدکننده‌ها
 //   disputeResolved(dispute, {note}) بسته‌شدن اعتراض               ⇒ خودِ کارمند
@@ -33,6 +33,8 @@ const { notify } = require('./notificationService');
 const { sendMessage } = require('../bot/notifier');
 const panelLinks = require('../bot/panelLinks');
 const leaveApprovalService = require('./leaveApprovalService');
+const deputyService = require('./supervisorDeputyService');
+const { hasPermission } = require('../middleware/permissions');
 const { sanitizeText } = require('../utils/sanitize');
 const { isoDateToJalaliString } = require('../utils/jalali');
 const crypto = require('crypto');
@@ -57,14 +59,26 @@ function activeAdmins() {
 }
 
 // مدیر مستقیم‌ِ فعال اگر هست، وگرنه ادمین‌های فعال (همان قاعده‌ی notifyApprovers بات). خودِ درخواست‌دهنده حذف می‌شود.
-function handlersOf(employee) {
+// perm (اختیاری، فاز B): اگر سرپرستِ مستقیم نقش manager است و این قابلیت برایش خاموش شده، مثل «بدون سرپرست» رفتار می‌شود ⇒ ادمین‌ها.
+function handlersOf(employee, perm) {
   let list = [];
   if (employee.manager_id) {
     const manager = usersRepository.findById(employee.manager_id);
-    if (manager && manager.is_active) list = [manager];
+    const allowed = !perm || !manager || manager.role !== 'manager' || hasPermission(manager.role, perm);
+    if (manager && manager.is_active && allowed) list = [manager];
   }
   if (list.length === 0) list = activeAdmins();
+  // فاز D (بخش ۲): جانشینِ فعالِ سرپرست «علاوه بر» گیرنده‌های بالا (بدون جانشین ⇒ دقیقاً رفتار قبلی)
+  const deputy = deputyOfEmployee(employee, perm);
+  if (deputy && !list.some((u) => u.id === deputy.id)) list = [...list, deputy];
   return list.filter((u) => u.id !== employee.id);
+}
+
+function deputyOfEmployee(employee, perm) {
+  if (!employee.manager_id) return null;
+  const manager = usersRepository.findById(employee.manager_id);
+  const deputy = manager ? deputyService.activeDeputyOf(manager) : null;
+  return deputy && (!perm || hasPermission(deputy.role, perm)) ? deputy : null;
 }
 
 /** ثبت یک اعلان بدون شکستن فراخواننده. @returns {Promise<object|null>} */
@@ -92,12 +106,14 @@ function period(request) {
   return request.start_date === request.end_date ? request.start_date : `${request.start_date} تا ${request.end_date}`;
 }
 
-// تأییدکننده‌های «مرحله‌ی فعال» درخواست (S4-11b): manager ⇒ همان قاعده‌ی handlersOf؛ admin ⇒ ادمین‌های فعال؛ hr ⇒ hrهای فعال
-function approversOf(request, employee) {
-  const role = leaveApprovalService.awaitingRole(request);
-  if (role === 'admin') return activeAdmins().filter((u) => u.id !== employee.id);
-  if (role === 'hr') return usersRepository.listUsers({ onlyActive: true }).filter((u) => u.role === 'hr' && u.id !== employee.id);
-  return handlersOf(employee);
+// تأییدکننده‌های یک درخواست مرخصی/ماموریت: سرپرست مستقیمِ فعال + همه‌ی ادمین‌های فعال (هر دو می‌توانند تصمیم بگیرند)؛
+// بدون خودِ کارمند و بدون تکرار. کارمندِ بدون سرپرست ⇒ فقط ادمین‌ها.
+function approversOf(employee) {
+  const manager = leaveApprovalService.decidingSupervisorOf(employee); // فاز B: بدون leave.approve ⇒ فقط ادمین‌ها
+  const deputy = leaveApprovalService.decidingDeputyOf(employee); // فاز D (بخش ۲)
+  const list = [...(manager ? [manager] : []), ...(deputy ? [deputy] : []), ...activeAdmins()];
+  const seen = new Set();
+  return list.filter((u) => u.id !== employee.id && !seen.has(u.id) && seen.add(u.id));
 }
 
 function leaveRequested(request) {
@@ -105,7 +121,7 @@ function leaveRequested(request) {
     const employee = usersRepository.findById(request.user_id);
     if (!employee) return [];
     const label = leaveLabel(request.kind);
-    return approversOf(request, employee).map((h) =>
+    return approversOf(employee).map((h) =>
       send('leaveRequested', h.id, {
         type: 'leave_requested',
         title: `درخواست ${label} جدید`,
@@ -118,22 +134,50 @@ function leaveRequested(request) {
   });
 }
 
-/** @param {object} request ردیف «پس از تصمیم» (status = approved|rejected). غیر از این دو ⇒ بی‌اثر. */
+/**
+ * @param {object} request ردیف «پس از تصمیم» (status = approved|rejected). غیر از این دو ⇒ بی‌اثر.
+ * اعلان کارمند شامل «چه کسی» (نقش + نام تصمیم‌گیرنده) است. اگر تصمیم‌گیرنده سرپرست بود (نه ادمین)، به همه‌ی ادمین‌های فعال
+ * هم اعلان می‌رود: «سرپرست X درخواست کارمند Y را تأیید/رد کرد، به این علت: …».
+ */
+// تنظیم supervisorDecisionNotifyAdmins (پیش‌فرض روشن)؛ خطای خواندن ⇒ رفتار قبلی (اعلان می‌رود)
+function notifyAdminsOfSupervisorDecision() {
+  try { return settingsRepository.getAll().supervisorDecisionNotifyAdmins !== false; } catch (_) { return true; }
+}
+
 function leaveDecided(request, { note = null } = {}) {
   return guard('leaveDecided', () => {
     if (!request || !['approved', 'rejected'].includes(request.status)) return [];
     const label = leaveLabel(request.kind);
     const approved = request.status === 'approved';
+    const decider = leaveApprovalService.decisionInfo(request);
+    const byLine = decider ? `${decider.roleLabel}: ${decider.fullName}` : null;
     const jobs = [
       send('leaveDecided', request.user_id, {
         type: approved ? 'leave_approved' : 'leave_rejected',
         title: `درخواست ${label} شما ${approved ? 'تأیید شد' : 'رد شد'}`,
-        body: `${period(request)}${note ? `\nپاسخ: ${sanitizeText(note, 300)}` : ''}`,
+        body: `${period(request)}${byLine ? `\n${approved ? 'تأییدکننده' : 'ردکننده'} — ${byLine}` : ''}${note ? `\nپاسخ: ${sanitizeText(note, 300)}` : ''}`,
         link: '#/leave',
-        data: { requestId: request.id, status: request.status },
+        data: { requestId: request.id, status: request.status, decidedBy: decider ? { id: decider.id, fullName: decider.fullName, role: decider.role } : null },
         dedupeKey: `leave_decided:${request.id}:${request.status}:${request.updated_at || ''}`,
       }),
     ];
+    if (decider && decider.role === 'manager' && notifyAdminsOfSupervisorDecision()) {
+      const employee = usersRepository.findById(request.user_id);
+      for (const a of activeAdmins()) {
+        if (a.id === decider.id || (employee && a.id === employee.id)) continue;
+        jobs.push(
+          notify(a.id, {
+            type: 'leave_supervisor_decided',
+            title: `سرپرست ${decider.fullName} درخواست ${label} را ${approved ? 'تأیید' : 'رد'} کرد`,
+            body: `${employee ? employee.full_name : `کاربر ${request.user_id}`} — ${period(request)}\nعلت/توضیح: ${note ? sanitizeText(note, 300) : 'بدون توضیح'}`,
+            link: '#/leave',
+            data: { requestId: request.id, status: request.status, supervisorId: decider.id, employeeId: request.user_id },
+            dedupeKey: `leave_supervisor_decided:${request.id}:${request.status}:${request.updated_at || ''}`,
+            telegram: true,
+          }).catch((err) => { logError('leaveSupervisorDecided', err); return null; })
+        );
+      }
+    }
     // جانشین فقط وقتی مرخصی «قطعی» شد خبردار می‌شود (S4-11b)
     if (approved && request.substitute_user_id) {
       const employee = usersRepository.findById(request.user_id);
@@ -152,32 +196,11 @@ function leaveDecided(request, { note = null } = {}) {
   });
 }
 
-/** پس از تأیید مرحله‌ی میانی؛ request = ردیف «پس از تصمیم» (هنوز pending با current_step بعدی). */
-function leaveStepAdvanced(request) {
-  return guard('leaveStepAdvanced', () => {
-    if (!request || request.status !== 'pending' || !request.current_step) return [];
-    const employee = usersRepository.findById(request.user_id);
-    if (!employee) return [];
-    const label = leaveLabel(request.kind);
-    return approversOf(request, employee).map((a) =>
-      notify(a.id, {
-        type: 'leave_requested',
-        title: `درخواست ${label} منتظر تأیید شماست`,
-        body: `${employee.full_name} — ${period(request)} (مرحله ${request.current_step})`,
-        link: '#/leave',
-        data: { requestId: request.id, employeeId: employee.id, step: request.current_step },
-        dedupeKey: `leave_step:${request.id}:${request.current_step}`,
-        telegram: true,
-      }).catch((err) => { logError('leaveStepAdvanced', err); return null; })
-    );
-  });
-}
-
 function disputeOpened(dispute) {
   return guard('disputeOpened', () => {
     const employee = usersRepository.findById(dispute.user_id);
     if (!employee) return [];
-    return handlersOf(employee).map((h) =>
+    return handlersOf(employee, 'disputes.resolve').map((h) =>
       send('disputeOpened', h.id, {
         type: 'dispute_opened',
         title: 'اعتراض جدید به رکورد',
@@ -191,19 +214,39 @@ function disputeOpened(dispute) {
 }
 
 /** @param {object} dispute ردیف «پس از بسته‌شدن» (status = resolved). غیر از آن ⇒ بی‌اثر. */
-function disputeResolved(dispute, { note = null } = {}) {
+function disputeResolved(dispute, { note = null, actor = null } = {}) {
   return guard('disputeResolved', () => {
     if (!dispute || dispute.status !== 'resolved') return [];
-    return [
+    const byLine = actor ? `${isAdmin(actor) ? 'ادمین' : 'سرپرست'}: ${actor.full_name}` : null;
+    const jobs = [
       send('disputeResolved', dispute.user_id, {
         type: 'dispute_resolved',
         title: 'اعتراض شما بررسی و بسته شد',
-        body: note ? `پاسخ: ${sanitizeText(note, 300)}` : null,
+        body: [byLine ? `بررسی‌کننده — ${byLine}` : null, note ? `پاسخ: ${sanitizeText(note, 300)}` : null].filter(Boolean).join('\n') || null,
         link: '#/disputes',
-        data: { disputeId: dispute.id },
+        data: { disputeId: dispute.id, resolvedBy: actor ? { id: actor.id, fullName: actor.full_name } : null },
         dedupeKey: `dispute_resolved:${dispute.id}:${dispute.updated_at || ''}`,
       }),
     ];
+    // سرپرست (نه ادمین) اعتراض تیمش را بست ⇒ اعلان به همه‌ی ادمین‌ها
+    if (actor && !isAdmin(actor) && notifyAdminsOfSupervisorDecision()) {
+      const employee = usersRepository.findById(dispute.user_id);
+      for (const a of activeAdmins()) {
+        if (a.id === actor.id || (employee && a.id === employee.id)) continue;
+        jobs.push(
+          notify(a.id, {
+            type: 'dispute_supervisor_resolved',
+            title: `سرپرست ${actor.full_name} اعتراض را بست`,
+            body: `${employee ? employee.full_name : `کاربر ${dispute.user_id}`}\nعلت/توضیح: ${note ? sanitizeText(note, 300) : 'بدون توضیح'}`,
+            link: '#/disputes',
+            data: { disputeId: dispute.id, supervisorId: actor.id, employeeId: dispute.user_id },
+            dedupeKey: `dispute_supervisor_resolved:${dispute.id}:${dispute.updated_at || ''}`,
+            telegram: true,
+          }).catch((err) => { logError('disputeSupervisorResolved', err); return null; })
+        );
+      }
+    }
+    return jobs;
   });
 }
 
@@ -211,14 +254,14 @@ function disputeResolved(dispute, { note = null } = {}) {
  * پیام تلگرامِ «اعتراض شما بسته شد» به کارمند (مسیر مشترکِ پنل و بات؛ همان متن قبلی) + دکمه‌ی باز کردن مستقیم همان گفت‌وگو.
  * خطا هرگز استثنا نمی‌دهد. اعلان درون‌پنلی جدا با disputeResolved است.
  * @param {{id: number, user_id: number}} dispute
- * @param {{note?: string|null, actor?: {role?: string}}} [opts]
+ * @param {{note?: string|null, actor?: {role?: string, full_name?: string}}} [opts]
  */
 function disputeResolvedTelegram(dispute, { note = null, actor = null } = {}) {
   return guard('disputeResolvedTelegram', () => {
     const employee = dispute ? usersRepository.findById(dispute.user_id) : null;
     if (!employee || !employee.telegram_user_id) return [];
     const who = actor && isAdmin(actor) ? 'ادمین' : 'سرپرست';
-    const text = `اعتراض شما بررسی و بسته شد ✅${note ? `\nپاسخ ${who}: ${note}` : ''}`;
+    const text = `اعتراض شما بررسی و بسته شد ✅${actor && actor.full_name ? `\nبررسی‌کننده — ${who}: ${actor.full_name}` : ''}${note ? `\nپاسخ ${who}: ${note}` : ''}`;
     const btn = panelLinks.disputeButton(dispute.id);
     const options = btn ? { reply_markup: { inline_keyboard: [[btn]] } } : undefined;
     return [Promise.resolve(sendMessage(employee.telegram_user_id, text, options)).catch((err) => { logError('disputeResolvedTelegram', err); return null; })];
@@ -263,7 +306,7 @@ function disputeUserMessage(dispute, message, { reopened = false } = {}) {
     if (!dispute || !message || message.id == null) return [];
     const employee = usersRepository.findById(dispute.user_id);
     if (!employee) return [];
-    return handlersOf(employee).map((h) =>
+    return handlersOf(employee, 'disputes.resolve').map((h) =>
       send('disputeUserMessage', h.id, {
         type: 'dispute_user_message',
         title: reopened ? 'کارمند اعتراض را ادامه داد' : 'پیام تازه در اعتراض',
@@ -277,9 +320,9 @@ function disputeUserMessage(dispute, message, { reopened = false } = {}) {
 }
 
 /** firstSeenAt شروع «همین دوره‌ی» هشدار است؛ بازگشت/ادامه‌ی همان دوره اعلان دوباره نمی‌سازد. */
-function systemAlert({ key, title, detail = null, firstSeenAt }) {
+function systemAlert({ key, title, detail = null, firstSeenAt, ownerOnly = false }) {
   return guard('systemAlert', () =>
-    activeAdmins().map((a) =>
+    activeAdmins().filter((a) => !ownerOnly || a.role === 'owner').map((a) =>
       send('systemAlert', a.id, {
         type: 'system_alert',
         title: `هشدار سیستم: ${title}`,
@@ -445,6 +488,36 @@ function breakOverrun({ employeeId, breakId, breakType, minutes }) {
   });
 }
 
+// ---------- پیام خودکار استراحت/ناهار سر ساعت ----------
+const SCHEDULED_BREAK_TEXT = {
+  break_start: (m, end) => ({ title: '☕ وقت استراحته!', body: `یه نفس عمیق بکشید و کمی استراحت کنید 🌿 ${faNum(m)} دقیقه وقت دارید، تا ساعت ${faNum(end)}.` }),
+  break_warn: (m, end, warn) => ({ title: `⏳ ${faNum(warn)} دقیقه‌ی دیگه استراحت تموم میشه`, body: `هنوز یه‌کم وقت دارید؛ از این لحظه‌ها لذت ببرید 😊 ساعت ${faNum(end)} با انرژی برمی‌گردیم سر کار.` }),
+  break_end: () => ({ title: '⏰ استراحت تموم شد', body: 'امیدوارم کمی انرژی گرفته باشید 💪 بریم سراغ ادامه‌ی کار. ممنون از همراهی‌تون!' }),
+  lunch_start: (m, end) => ({ title: '🍽 وقت ناهاره!', body: `نوش جان! 😋 ${faNum(m)} دقیقه وقت دارید، تا ساعت ${faNum(end)}. با خیال راحت ناهارتون رو بخورید.` }),
+  lunch_warn: (m, end, warn) => ({ title: `⏳ ${faNum(warn)} دقیقه‌ی دیگه ناهار تموم میشه`, body: `اگه هنوز مشغول ناهارید، آروم و با آرامش بخورید 🙂 ساعت ${faNum(end)} برمی‌گردیم سر کار.` }),
+  lunch_end: () => ({ title: '⏰ ناهار تموم شد', body: 'امیدوارم سیر شده باشید 😊 بریم سراغ ادامه‌ی کار. ممنون از همراهی‌تون!' }),
+};
+/**
+ * kind: break_start | break_warn | break_end | lunch_start | lunch_warn | lunch_end (job: scheduledBreakNotice) ⇒ پنل + تلگرام.
+ * dedupeKey = کاربر + تاریخ + نوع ⇒ هر پیام در هر روز برای هر کاربر فقط یک‌بار (حتی بعد از ری‌استارت پروسه).
+ */
+function scheduledBreak({ employeeId, kind, date, minutes, endHHMM, warn }) {
+  return guard('scheduledBreak', () => {
+    const build = SCHEDULED_BREAK_TEXT[kind];
+    if (!employeeId || !build || !date) return [];
+    const text = build(minutes, endHHMM, warn);
+    return [send('scheduledBreak', employeeId, {
+      type: `scheduled_${kind}`,
+      title: text.title,
+      body: text.body,
+      link: '#/today',
+      data: { kind, date },
+      dedupeKey: `scheduled_${kind}:${employeeId}:${date}`,
+      telegram: true,
+    })];
+  });
+}
+
 // ---------- ویرایش برنامه‌ی هفتگی توسط مدیر (فاز ۱۳، A2-۵) ----------
 /**
  * اعلان تجمیعی تغییرهای مدیر در برنامه‌ی یک هفته ⇒ پنل + تلگرام (با دکمه‌ی باز کردن برنامه‌ی هفتگی در Mini App) به خودِ کارمند.
@@ -512,7 +585,7 @@ function checkinPermissionRequested(permission) {
       { text: '✅ اجازه می‌دهم', callback_data: `cp_ok:${permission.id}` },
       { text: '❌ رد', callback_data: `cp_no:${permission.id}` },
     ]];
-    return handlersOf(employee).map((h) =>
+    return handlersOf(employee, 'checkin_permissions.decide').map((h) =>
       send('checkinPermissionRequested', h.id, {
         type: 'checkin_permission_requested',
         title: 'درخواست اجازه‌ی ورود',
@@ -595,7 +668,7 @@ const roleWho = (actor) => (actor && isAdmin(actor) ? 'ادمین' : 'سرپرس
  * پایان یک نشست دورکاری ثبت شد (کارمند خودش، یا job شبانه بسته است) ⇒ پیام «برای بررسی» برای تأییدکننده‌ها.
  * فقط نشستِ بسته‌ی pending؛ غیر آن بی‌اثر. dedupe روی شناسه‌ی نشست ⇒ دوباره‌خوانی پیام تکراری نمی‌سازد.
  */
-function remoteWorkSubmitted(sessionId) {
+function remoteWorkSubmitted(sessionId, { resubmit = false, previousNote = null, trimmed = null } = {}) {
   return guard('remoteWorkSubmitted', () => {
     const s = remoteRepo.findSessionFull(sessionId);
     if (!s || s.status !== 'pending' || !s.end_at) return [];
@@ -604,6 +677,7 @@ function remoteWorkSubmitted(sessionId) {
     const m = remoteMinutes(s);
     const lines = [
       REMOTE_LINE,
+      ...(resubmit ? ['🔁 کارمند پس از رد شدن، تسک‌ها را اصلاح/تأیید کرد و دوباره فرستاد.', ...(previousNote ? [`💬 دلیل رد قبلی: ${sanitizeText(previousNote, 200)}`] : []), ...(trimmed ? [`⏱ ساعت مفید از ${faDuration(trimmed.from)} به ${faDuration(trimmed.to)} کاهش یافت (برابر جمع تسک‌ها).`] : [])] : []),
       `👤 ${sanitizeText(employee.full_name, 100)}`,
       `📅 ${faDate(s.work_date)}`,
       `🕘 ${remoteRange(s, false)}`,
@@ -611,16 +685,65 @@ function remoteWorkSubmitted(sessionId) {
       `✅ ساعت خالص: ${faDuration(m.net)}`,
       `📲 ثبت از: ${s.source === 'bot' ? 'بات تلگرام' : 'Mini App'}`,
     ];
+    const tasks = remoteRepo.listSessionTasks(s.id);
+    if (tasks.length) {
+      lines.push('📋 تسک‌های گزارش‌شده:', ...tasks.slice(0, 15).map((t, i) => `${(i + 1).toLocaleString('fa-IR')}) ${sanitizeText(t.title, 120)} — ${faDuration(t.minutes)}`),
+        `Σ جمع تسک‌ها: ${faDuration(tasks.reduce((n, t) => n + t.minutes, 0))}`);
+    } else if (!s.auto_closed) lines.push('📋 گزارش تسکی ثبت نشده است.');
     if (s.auto_closed) lines.push('⚠️ این ثبت را سیستم خودکار بسته است؛ ساعت پایان را با دقت بررسی کنید.');
     lines.push(REMOTE_LINE, '⏳ تا تأیید شما در حضور و غیاب و حقوق حساب نمی‌شود.');
     const button = panelLinks.panelWebAppButton({ view: 'remote', text: '🖥 بررسی در صف دورکاری' });
-    return handlersOf(employee).map((h) => send('remoteWorkSubmitted', h.id, {
+    return handlersOf(employee, 'remote_work.review').map((h) => send('remoteWorkSubmitted', h.id, {
       type: 'remote_work_submitted',
-      title: '🏠 دورکاری جدید برای بررسی',
+      title: resubmit ? '🔁 دورکاری اصلاح‌شده برای بررسی مجدد' : '🏠 دورکاری جدید برای بررسی',
       body: lines.join('\n'),
       link: '#/remote',
       data: { sessionId: s.id, userId: s.user_id, workDate: s.work_date, status: 'pending', autoClosed: s.auto_closed === 1 },
-      dedupeKey: `remote_work_submitted:${s.id}`,
+      dedupeKey: resubmit ? `remote_work_submitted:${s.id}:r${Date.now()}` : `remote_work_submitted:${s.id}`,
+      telegram: true,
+      telegramButton: button || undefined,
+    }));
+  });
+}
+
+/** شروع دورکاری ⇒ اعلان «فقط پنل» برای تأییدکننده‌ها (بدون تلگرام تا پیام‌های تکراری نشود؛ پیام تلگرامی بعد از پایان می‌رود). */
+function remoteWorkStarted(sessionId) {
+  return guard('remoteWorkStarted', () => {
+    const s = remoteRepo.findSessionFull(sessionId);
+    if (!s || s.end_at) return [];
+    const employee = usersRepository.findById(s.user_id);
+    if (!employee) return [];
+    const lines = [`👤 ${sanitizeText(employee.full_name, 100)}`, `📅 ${faDate(s.work_date)}`, `🕘 شروع: ${faTime(s.start_at)}`];
+    if (s.start_note) lines.push(`💬 ${sanitizeText(s.start_note, 200)}`);
+    return handlersOf(employee, 'remote_work.review').map((h) => send('remoteWorkStarted', h.id, {
+      type: 'remote_work_started',
+      title: '🏠 شروع دورکاری',
+      body: lines.join('\n'),
+      link: '#/remote',
+      data: { sessionId: s.id, userId: s.user_id, workDate: s.work_date },
+      dedupeKey: `remote_work_started:${s.id}`,
+      telegram: false,
+    }));
+  });
+}
+
+/** درخواست اصلاح ساعت خروج توسط کارمند ⇒ پیام برای تأییدکننده‌ها (پنل + تلگرام). */
+function remoteCorrectionRequested(sessionId) {
+  return guard('remoteCorrectionRequested', () => {
+    const s = remoteRepo.findSessionFull(sessionId);
+    if (!s || !s.req_end_at || s.status !== 'pending') return [];
+    const employee = usersRepository.findById(s.user_id);
+    if (!employee) return [];
+    const lines = [REMOTE_LINE, `👤 ${sanitizeText(employee.full_name, 100)}`, `📅 ${faDate(s.work_date)}`, `🕘 ثبت‌شده: ${remoteRange(s, false)}`,
+      `⏰ خروج درخواستی: ${remoteRange({ ...s, end_at: s.req_end_at }, false)}`, `💬 ${sanitizeText(s.req_note || '', 300)}`, REMOTE_LINE, 'با «اصلاح ساعت» در صف دورکاری تصمیم بگیرید.'];
+    const button = panelLinks.panelWebAppButton({ view: 'remote', text: '🖥 بررسی در صف دورکاری' });
+    return handlersOf(employee, 'remote_work.review').map((h) => send('remoteCorrectionRequested', h.id, {
+      type: 'remote_end_correction',
+      title: '⏰ درخواست اصلاح ساعت خروج دورکاری',
+      body: lines.join('\n'),
+      link: '#/remote',
+      data: { sessionId: s.id, userId: s.user_id, workDate: s.work_date },
+      dedupeKey: `remote_end_correction:${s.id}:${s.req_at}`,
       telegram: true,
       telegramButton: button || undefined,
     }));
@@ -706,18 +829,27 @@ function remoteWorkRejected(session, { note = null, actor = null } = {}) {
     const lines = [REMOTE_LINE, `📅 ${faDate(session.work_date)}`];
     if (session.start_at && session.end_at) lines.push(`🕘 ${remoteRange(session, false)}`);
     if (note) lines.push(`💬 دلیل ${who}: ${sanitizeText(note, 300)}`);
-    lines.push(REMOTE_LINE, `این ساعت‌ها در حضور و غیاب و حقوق حساب نمی‌شود. اگر فکر می‌کنید اشتباهی شده، با ${who} صحبت کنید.`);
+    const hasTasks = remoteRepo.listSessionTasks(session.id).length > 0 && !session.auto_closed;
+    lines.push(REMOTE_LINE, `این ساعت‌ها در حضور و غیاب و حقوق حساب نمی‌شود. ${hasTasks ? 'می‌توانی یکی از این کارها را بکنی:\n\n⏱ ساعت مفیدم را کم می‌کنم — اگر ساعتی که ثبت کردی بیشتر از کارهای واقعی‌ات بود، پایان دورکاری زودتر ثبت می‌شود تا ساعت مفید دقیقاً به اندازه‌ی جمع تسک‌هایت شود.\n\n✂️ از تسک‌هایم کم می‌کنم — اگر مدتِ تسک‌ها را بیشتر نوشته‌ای، تسک اضافه را حذف کن (یا حذف کن و با مدت درست دوباره بنویس).\n\n➕ به تسک‌هایم اضافه می‌کنم — اگر کاری را جا انداخته‌ای، اضافه کن تا جمع تسک‌ها به ساعت دورکاری برسد.\n\n🚫 می‌پذیرم؛ مفید نبوده — قبول داری آن ساعت‌ها کار مفیدی نبوده؛ دورکاری ثبت نمی‌شود و ماجرا تمام است.\n\nسه گزینه‌ی اول پس از اصلاح دوباره برای ادمین ارسال می‌شوند.' : `اگر فکر می‌کنید اشتباهی شده، با ${who} صحبت کنید.`}`);
+    const { cb } = require('../bot/ui/pickers');
+    const kb = hasTasks ? [
+      [{ text: '⏱ ساعت مفیدم را کم می‌کنم', callback_data: cb(`rw:rvt:${session.id}`), style: 'primary' }],
+      [{ text: '✂️ از تسک‌هایم کم می‌کنم', callback_data: cb(`rw:rvd:${session.id}`), style: 'danger' }],
+      [{ text: '➕ به تسک‌هایم اضافه می‌کنم', callback_data: cb(`rw:rva:${session.id}`), style: 'success' }],
+      [{ text: '🚫 می‌پذیرم؛ مفید نبوده، ثبتش نکنید', callback_data: cb(`rw:rvx:${session.id}`) }],
+    ] : undefined;
     return [
       send('remoteWorkRejected', session.user_id, {
         type: 'remote_work_rejected',
         title: '❌ دورکاری شما رد شد',
         body: lines.join('\n'),
         data: { sessionId: session.id, workDate: session.work_date, status: 'rejected' },
-        dedupeKey: `remote_work_rejected:${session.id}`,
+        dedupeKey: `remote_work_rejected:${session.id}:${session.reviewed_at || ''}`,
         telegram: true,
+        telegramKeyboard: kb,
       }),
     ];
   });
 }
 
-module.exports = { remoteWorkSubmitted, remoteWorkApproved, remoteWorkBatchApproved, remoteWorkRejected, urgentTaskAssigned, selfUrgentTaskAdded, urgentTaskReminder, breakOverrun, weeklyPlanEditedByManager, checkinPermissionRequested, checkinPermissionDecided, reportCommented, weeklyPlanChanged, leaveRequested, leaveStepAdvanced, leaveDecided, disputeOpened, disputeResolved, disputeResolvedTelegram, disputeAdminMessage, disputeUserMessage, systemAlert, suspiciousCreated };
+module.exports = { remoteWorkStarted, remoteCorrectionRequested, remoteWorkSubmitted, remoteWorkApproved, remoteWorkBatchApproved, remoteWorkRejected, urgentTaskAssigned, selfUrgentTaskAdded, urgentTaskReminder, breakOverrun, scheduledBreak, weeklyPlanEditedByManager, checkinPermissionRequested, checkinPermissionDecided, reportCommented, weeklyPlanChanged, leaveRequested, leaveDecided, disputeOpened, disputeResolved, disputeResolvedTelegram, disputeAdminMessage, disputeUserMessage, systemAlert, suspiciousCreated };

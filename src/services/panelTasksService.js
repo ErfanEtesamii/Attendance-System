@@ -35,6 +35,15 @@ function answer(user, body) {
   return taskReportService.submitDailyReport(user, { answers: [a] }, { requestedDate: b.date });
 }
 
+/**
+ * POST /admin/me/tasks/extra { title, description?, date? } — «کار انجام‌شده‌ی خارج از برنامه»: همان extra گزارش روزانه
+ * (system_key='out_of_plan' و همان لحظه «انجام‌شده»). مالکیت فقط از user؛ تاریخ فقط با resolveReportDate.
+ */
+function addExtra(user, body) {
+  const b = body && typeof body === 'object' ? body : {};
+  return taskReportService.submitDailyReport(user, { answers: [], extra: [{ title: b.title, description: b.description, startTime: b.startTime, endTime: b.endTime }] }, { requestedDate: b.date });
+}
+
 // تسکِ سیستمیِ «پاسخ‌داده‌شده‌ی خودِ کاربر» (برای واگرد/توضیح). پاسخ دیگران را لو نمی‌دهیم: فقط وقتی ردیف مالِ همین کاربر باشد.
 function ownSystemAnswer(user, taskId, date) {
   const log = logsRepo.findByTaskDate(taskId, date);
@@ -75,4 +84,10 @@ function pendingCount(user) {
   return { ok: true, date: day.date, pending: day.tasks.filter((t) => !t.isSystem && !t.optional).length };
 }
 
-module.exports = { getToday, getBackfill, pendingCount, answer, undo, note };
+/** PATCH /admin/me/tasks/time { taskId, date?, startTime?, endTime? } — ساعت انجامِ اختیاری برای تسکِ done. */
+function time(user, body) {
+  const b = body && typeof body === 'object' ? body : {};
+  return guarded(user, b, (taskId) => taskReportService.updateTimes(user, { taskId, date: b.date, startTime: b.startTime, endTime: b.endTime }));
+}
+
+module.exports = { getToday, getBackfill, pendingCount, answer, addExtra, undo, note, time };

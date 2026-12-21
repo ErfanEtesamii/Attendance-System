@@ -13,6 +13,8 @@
 //              (S3-4a) maxLunchMinutes (حداکثر ناهار مجاز؛ عدد ≥ ۰، پیش‌فرض ۰ = بدون سقف)،
 //              fixedLunchDeductMinutes (کسر ثابت ناهار وقتی ناهار ثبت نشده؛ عدد ≥ ۰، پیش‌فرض ۴۵، ۰ = خاموش)،
 //              fixedLunchMinPresenceMinutes (حداقل حضور ناخالص برای اعمال کسر ثابت؛ عدد ≥ ۰، پیش‌فرض ۲۴۰، ۰ = بدون آستانه)؛
+//              شرط حضور در بازه‌ی ناهار: fixedLunchMode ('present_in_window' | 'always'؛ نبودن = 'always' = رفتار قبلی)، lunchWindowStart/lunchWindowEnd (HH:MM؛ پیش‌فرض ۱۲:۰۰/۱۴:۰۰)،
+//              fixedLunchMinOverlapMinutes (حداقل حضور در بازه؛ پیش‌فرض ۱) و fixedLunchProRate (کسر ≤ مدت حضور در بازه؛ پیش‌فرض روشن)؛
 //              (S3-4b) longOpenBreakMinutes (آستانه‌ی استراحتِ بازِ طولانی؛ عدد > ۰، پیش‌فرض ۱۲۰)،
 //              outsideShiftMarginMinutes (حاشیه‌ی مجاز ورود/خروج دور از شیفت؛ عدد ≥ ۰، پیش‌فرض ۱۲۰)؛
 //              (S3-5a) اضافه‌کاری قابل‌پرداخت: overtimeEnabled (boolean، پیش‌فرض false)، overtimeMinMinutes (حداقل آستانه، ≥ ۰، پیش‌فرض ۰)،
@@ -150,8 +152,9 @@ function resolveShiftParams(settings, shift) {
     workEnd: overnight ? end + 1440 : end,
     lateGrace: graceMinutes(shift.graceLateMinutes, 'graceLateMinutes', 'shift.'),
     earlyGrace: graceMinutes(shift.graceEarlyMinutes, 'graceEarlyMinutes', 'shift.'),
-    maxLunch: graceMinutes(shift.maxLunchMinutes, 'maxLunchMinutes', 'shift.'),
-    fixedLunch: graceMinutes(shift.fixedLunchDeductMinutes, 'fixedLunchDeductMinutes', 'shift.'),
+    // قاعده‌ی ناهار مستقل از شیفت است: همیشه از تنظیمات سراسری (شیفت چرخشی و عادی یکسان).
+    maxLunch: graceMinutes(settings.maxLunchMinutes, 'maxLunchMinutes'),
+    fixedLunch: graceMinutes(settings.fixedLunchDeductMinutes, 'fixedLunchDeductMinutes'),
     ...paidBreakParams(settings, shift),
     overnight,
   };
@@ -212,7 +215,7 @@ function readBreaks(breaks) {
     const startMs = new Date(b.start_time).getTime();
     const endMs = b.end_time ? new Date(b.end_time).getTime() : null;
     if (Number.isNaN(startMs) || Number.isNaN(endMs)) { invalid = true; continue; }
-    items.push({ lunch: isLunch(b), startMs, endMs });
+    items.push({ lunch: isLunch(b), startMs, endMs, viaRemote: b.via_remote === 1 || b.via_remote === true });
   }
   return { items, invalid };
 }
@@ -263,7 +266,8 @@ function normalizeLeaveWindows(approvedLeaves, workStart, workEnd) {
 function paidBreakSplit(items, count, minutes, countUnlimited = false) {
   const paid = new Map();
   if (!(minutes > 0) || (!countUnlimited && !(count > 0))) return paid;
-  const shorts = items.filter((b) => !b.lunch && b.endMs !== null).sort((a, b) => a.startMs - b.startMs);
+  // استراحتِ سیستمیِ via_remote (فاصله‌ی حضوری←دورکاری، بیرون از شرکت) هرگز با حقوق نیست و از سهمیه‌ی استراحت کم نمی‌کند
+  const shorts = items.filter((b) => !b.lunch && !b.viaRemote && b.endMs !== null).sort((a, b) => a.startMs - b.startMs);
   let remaining = minutes * 60000;
   (countUnlimited ? shorts : shorts.slice(0, Math.floor(count))).forEach((b) => { // countUnlimited: بدون سقف تعداد؛ فقط استخر دقیقه
     const ms = Math.max(0, Math.min(b.endMs - b.startMs, remaining));
@@ -273,7 +277,35 @@ function paidBreakSplit(items, count, minutes, countUnlimited = false) {
   return paid;
 }
 
-function computeDay({ record, breaks, settings, now, timezone, shift, calendar, approvedLeaves, segments } = {}) {
+// مقدار کسر ثابت ناهار با شرط «حضور در بازه‌ی ناهار» (خالص). خروجی: دقیقه‌ای که باید کسر شود (۰ ⇒ کسر نمی‌شود).
+// settings.fixedLunchMode: 'present_in_window' ⇒ فقط اگر مجموع حضور واقعی (نوبت‌های ورود/خروج) داخل [lunchWindowStart, lunchWindowEnd]
+// به fixedLunchMinOverlapMinutes (پیش‌فرض ۱) برسد کسر می‌شود؛ fixedLunchProRate (پیش‌فرض روشن) کسر را به همان مقدار حضور محدود می‌کند.
+// هر مقدار دیگر یا نبودن تنظیم یا بازه‌ی نامعتبر (پایان ≤ شروع، ساعت خراب) ⇒ همان کسر کامل قبلی.
+function fixedLunchDeductFor({ settings, segments, posOf, end, workStart, overnight, reversed, fixedLunch }) {
+  if (settings.fixedLunchMode !== 'present_in_window') return fixedLunch;
+  let ws; let we;
+  try {
+    ws = hhmmToMinutes(settings.lunchWindowStart === undefined ? '12:00' : settings.lunchWindowStart, 'lunchWindowStart');
+    we = hhmmToMinutes(settings.lunchWindowEnd === undefined ? '14:00' : settings.lunchWindowEnd, 'lunchWindowEnd');
+  } catch (_) { return fixedLunch; }
+  if (we <= ws) return fixedLunch;
+  if (overnight && ws < workStart) { ws += 1440; we += 1440; } // شیفت شب: بازه‌ی ناهار بعد از نیمه‌شب است
+  if (reversed) return fixedLunch; // زمان‌های ناسازگار؛ بدون قضاوت، مثل قبل
+  let overlap = 0;
+  segments.forEach((segment, index) => {
+    const segmentEnd = segment.out || (index === segments.length - 1 ? end : segment.in);
+    const s = posOf(segment.in);
+    const e = posOf(segmentEnd);
+    if (e < s) return;
+    overlap += Math.max(0, Math.min(e, we) - Math.max(s, ws));
+  });
+  const minOverlap = thresholdMinutes(settings.fixedLunchMinOverlapMinutes, 'fixedLunchMinOverlapMinutes', 1, 0);
+  if (overlap <= 0 || overlap < minOverlap) return 0;
+  const proRate = settings.fixedLunchProRate === undefined ? true : settings.fixedLunchProRate === true || settings.fixedLunchProRate === 'true' || settings.fixedLunchProRate === 1;
+  return proRate ? Math.min(fixedLunch, Math.round(overlap)) : fixedLunch;
+}
+
+function computeDayCore({ record, breaks, settings, now, timezone, shift, calendar, approvedLeaves, segments, lunchExclude } = {}) {
   if (!settings || typeof settings !== 'object') throw new TypeError('settings الزامی است.');
   const params = resolveShiftParams(settings, shift);
   const { workStart, lateGrace, earlyGrace, maxLunch, fixedLunch, overnight, paidCount, paidMinutes, paidCountUnlimited } = params;
@@ -389,8 +421,11 @@ function computeDay({ record, breaks, settings, now, timezone, shift, calendar, 
   // ---- پرچم‌ها (S3-4b): فقط گزارش؛ هیچ‌کدام عددی را عوض نمی‌کنند ----
   const reversed = normalizedSegments.some((segment) => segment.out && segment.out.getTime() < segment.in.getTime());
   if (reversed) flagSet.add('checkout_before_checkin');
-  const dayOver = shiftDayPositions ? posOf(end) > workEnd + shiftMargin : formatDate(checkIn, tz) < formatDate(end, tz); // حالت سازگار با گذشته فقط تغییر تاریخ را ملاک می‌گیرد
-  if (!checkOut && (record.status === 'incomplete' || dayOver)) flagSet.add('missing_checkout');
+  // «خروج موقت» بدون خروج اصلی (temp_exit=1) مثل روز بدون خروج است: تا همان خروج موقت حساب می‌شود، ولی وقتی روز تمام شد ساعت مفید صفر است.
+  const tempExitOpen = record.temp_exit === 1 || record.temp_exit === '1' || record.temp_exit === true;
+  const dayEnd = tempExitOpen ? (now === undefined ? new Date() : toDate(now, 'now')) : end; // پایان روز را با «الان» می‌سنجیم، نه ساعت خروج موقت
+  const dayOver = shiftDayPositions ? posOf(dayEnd) > workEnd + shiftMargin : formatDate(checkIn, tz) < formatDate(dayEnd, tz); // حالت سازگار با گذشته فقط تغییر تاریخ را ملاک می‌گیرد
+  if ((!checkOut || tempExitOpen) && (record.status === 'incomplete' || dayOver)) flagSet.add('missing_checkout');
   for (const b of read.items) {
     if (b.endMs === null && (end.getTime() - b.startMs) / 60000 > longOpenBreak) flagSet.add('long_open_break');
     if (reversed) continue; // بازه‌ی روز معتبر نیست؛ مقایسه‌ی استراحت بی‌معنی است
@@ -414,13 +449,28 @@ function computeDay({ record, breaks, settings, now, timezone, shift, calendar, 
   // استراحت کوتاه جای ناهار را نمی‌گیرد.
   const meetsFixedLunchThreshold = fixedLunchMinPresence === 0 || gross >= fixedLunchMinPresence;
   if (fixedLunch > 0 && checkOut && meetsFixedLunchThreshold && !(breaks || []).some((b) => b && isLunch(b))) {
-    result.breakAuto = Math.min(fixedLunch, result.workedGross);
+    // شرط حضور در بازه‌ی ناهار: کارمندی که در ساعت ناهار در شرکت نبوده، ناهارش کسر نمی‌شود (fixedLunchMode='present_in_window').
+    // بدون این تنظیم (یا بازه‌ی نامعتبر) رفتار قدیمی است: کسر کامل با فقط «حداقل حضور».
+    // فاصله‌ی «حضوری → دورکاری» (استراحتِ via_remote) بیرون از شرکت است؛ در شرط حضور در بازه‌ی ناهار حساب نمی‌شود
+    const lunchSegments = lunchExclude && lunchExclude.length ? normalizedSegments.flatMap((sg, i) => {
+      const endD = sg.out || (i === normalizedSegments.length - 1 ? end : sg.in);
+      return subtractWindows([sg.in.getTime(), endD.getTime()], lunchExclude).map(([a, b]) => ({ in: new Date(a), out: new Date(b) }));
+    }) : normalizedSegments;
+    const lunchDeduct = fixedLunchDeductFor({ settings, segments: lunchSegments, posOf, end, workStart, overnight, reversed, fixedLunch });
+    result.breakAuto = Math.min(lunchDeduct, result.workedGross);
     result.break += result.breakAuto;
     result.breakUnpaid += result.breakAuto; // کسر ثابت ناهار همیشه بدون حقوق
   }
-  result.effective = Math.max(0, Math.round(gross - result.breakUnpaid)); // C1: فقط بخش بدون حقوق از ساعت کاری کم می‌شود
+  const idle = Number.isFinite(Number(record.idle_minutes)) && Number(record.idle_minutes) > 0 ? Math.round(Number(record.idle_minutes)) : 0;
+  result.effective = Math.max(0, Math.round(gross - result.breakUnpaid - idle)); // C1: فقط بخش بدون حقوق از ساعت کاری کم می‌شود
   result.effectiveWithMission = result.effective;
-  if (result.missionMinutes > 0) {
+  // روز بدون خروج (missing_checkout): ساعت مفید صفر است، نه «تا الان». فقط امروزِ هنوز بازِ در حال کار تخمین زنده می‌گیرد.
+  const missingCheckout = flagSet.has('missing_checkout');
+  if (missingCheckout) {
+    result.effective = 0;
+    result.effectiveWithMission = result.missionMinutes; // فقط ماموریت تأییدشده
+  }
+  if (result.missionMinutes > 0 && !missingCheckout) {
     // مفید = |P ∪ M'|: P = حضور منهای استراحت‌های واقعی؛ فقط بخشی از ماموریت که با P هم‌پوشان است دوبار شمرده نمی‌شود
     let pres = reversed ? [] : normalizedSegments.map((segment, index) => [
       posOf(segment.in),
@@ -457,4 +507,85 @@ function computeDay({ record, breaks, settings, now, timezone, shift, calendar, 
   return emit();
 }
 
-module.exports = { computeDay, hhmmToMinutes, sumBreakMinutes, resolveShiftParams };
+// ---- دورکاری تأییدشده ----
+// قاعده: دورکاری یعنی کار بیرون از شرکت و ربطی به بازه‌ی حضور ندارد؛ ساعت دورکاری = (پایان − شروع جلسه) منهای «کل استراحت‌ها».
+// داخل دورکاری سهمیه‌ی استراحت با حقوق و ناهار ثابت نیست؛ همه‌ی استراحت‌های ثبت‌شده کامل کسر می‌شوند. استراحتِ بسته‌نشده: کار فقط تا شروعش حساب می‌شود.
+// ساعت مفید = مفیدِ حضوری (بدون بازه‌ی دورکاری) + ساعت دورکاری.
+// remoteWindows: [{ start, end }] بر حسب میلی‌ثانیه‌ی مطلق (روی هم‌افتاده‌ها ادغام می‌شوند). بدون آن ⇒ دقیقاً رفتار قبلی.
+function mergeWindows(wins) {
+  const sorted = (wins || []).filter((w) => w && Number.isFinite(w.start) && Number.isFinite(w.end) && w.end > w.start).map((w) => [w.start, w.end]).sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const [a, b] of sorted) { if (out.length && a <= out[out.length - 1][1]) out[out.length - 1][1] = Math.max(out[out.length - 1][1], b); else out.push([a, b]); }
+  return out;
+}
+
+function subtractWindows([a, b], wins) { // [a,b] منهای پنجره‌ها ⇒ تکه‌ها (b ممکن است Infinity باشد)
+  let pieces = [[a, b]];
+  for (const [ws, we] of wins) {
+    const next = [];
+    for (const [s, e] of pieces) {
+      if (we <= s || ws >= e) next.push([s, e]);
+      else { if (ws > s) next.push([s, ws]); if (we < e) next.push([we, e]); }
+    }
+    pieces = next;
+  }
+  return pieces;
+}
+
+function computeDay(args = {}) {
+  const { remoteWindows } = args;
+  const base = computeDayCore(args);
+  const wins = mergeWindows(remoteWindows);
+  if (!wins.length || !args.record || !args.record.check_in_time) return base;
+  const { record, breaks } = args;
+  const rawSegments = Array.isArray(args.segments) && args.segments.length ? args.segments : [{ in: record.check_in_time, out: record.check_out_time }];
+  const toMs = (v) => (v ? new Date(v).getTime() : null);
+  const segs = [];
+  for (const sg of rawSegments) {
+    const inMs = toMs(sg.in || sg.check_in_time); const outRaw = toMs(sg.out || sg.check_out_time);
+    if (!Number.isFinite(inMs) || (outRaw !== null && !Number.isFinite(outRaw))) return base; // داده‌ی خراب: همان نتیجه‌ی پایه
+    for (const [s, e] of subtractWindows([inMs, outRaw === null ? Infinity : outRaw], wins)) segs.push({ in: new Date(s).toISOString(), out: e === Infinity ? null : new Date(e).toISOString() });
+  }
+  const brks = [];
+  for (const b of breaks || []) {
+    if (!b) continue;
+    const s = toMs(b.start_time); const e = b.end_time ? toMs(b.end_time) : null;
+    if (!Number.isFinite(s) || (e !== null && !Number.isFinite(e))) return base;
+    for (const [ps, pe] of subtractWindows([s, e === null ? Infinity : e], wins)) brks.push({ ...b, start_time: new Date(ps).toISOString(), end_time: pe === Infinity ? null : new Date(pe).toISOString() });
+  }
+  let onsite = { effective: 0, effectiveWithMission: 0, break: 0, breakPaid: 0, breakUnpaid: 0, breakAuto: 0 };
+  if (segs.length) {
+    const last = segs[segs.length - 1];
+    const gaps = mergeWindows((breaks || []).filter((b) => b && (b.via_remote === 1 || b.via_remote === true) && b.end_time).flatMap((b) => subtractWindows([toMs(b.start_time), toMs(b.end_time)], wins).map(([a, z]) => ({ start: a, end: z }))));
+    onsite = computeDayCore({ ...args, lunchExclude: gaps, record: { ...record, idle_minutes: 0, check_in_time: segs[0].in, check_out_time: last.out }, breaks: brks, segments: segs });
+  }
+  // استراحتِ بسته‌نشده داخل جلسه‌ی دورکاری (تا پایان جلسه/خروج باز مانده و خودکار بسته شده): فقط تا شروع آن استراحت کار حساب می‌شود
+  const credited = wins.map(([a, b]) => {
+    let cut = b;
+    for (const br of breaks || []) {
+      if (!br) continue;
+      const bs = toMs(br.start_time); const be = br.end_time ? toMs(br.end_time) : Infinity;
+      if (Number.isFinite(bs) && bs > a && bs < b && be >= b - 90000 && bs < cut) cut = bs;
+    }
+    return [a, cut];
+  });
+  // ساعت دورکاری = (پایان − شروع) منهای «کل استراحت‌ها» (همه‌ی استراحت‌های بسته‌شده، بدون سهمیه‌ی با حقوق و بدون ناهار ثابت)
+  const breakWins = mergeWindows((breaks || []).filter((br) => br && br.end_time).map((br) => ({ start: toMs(br.start_time), end: toMs(br.end_time) })));
+  let remoteBreakMs = 0;
+  for (const [a, b] of credited) for (const [bs, be] of breakWins) remoteBreakMs += Math.max(0, Math.min(b, be) - Math.max(a, bs));
+  const remoteGrossMin = Math.round(credited.reduce((t, [a, b]) => t + (b - a), 0) / 60000);
+  const remoteBreakMin = Math.round(remoteBreakMs / 60000);
+  const remoteMinutes = Math.max(0, remoteGrossMin - remoteBreakMin);
+  const out = { ...base };
+  out.break = onsite.break; out.breakPaid = onsite.breakPaid; out.breakUnpaid = onsite.breakUnpaid; out.breakAuto = onsite.breakAuto;
+  if (base.breakExcess !== undefined) out.breakExcess = onsite.breakExcess !== undefined ? onsite.breakExcess : 0;
+  // تایم پرتِ اعلام‌شده (idle_minutes) از کل ساعت مفید (حضوری + دورکاری) کم می‌شود
+  const idle = Number.isFinite(Number(record.idle_minutes)) && Number(record.idle_minutes) > 0 ? Math.round(Number(record.idle_minutes)) : 0;
+  out.effective = Math.max(0, onsite.effective + remoteMinutes - idle);
+  out.effectiveWithMission = Math.max(0, base.effectiveWithMission - base.effective + out.effective);
+  out.remoteMinutes = remoteMinutes;
+  out.remoteDetail = { idle, remoteGross: remoteGrossMin, remoteBreak: remoteBreakMin, onsiteEffective: Math.max(0, Math.min(onsite.effective, out.effective)), onsiteBreak: onsite.break, onsiteBreakPaid: onsite.breakPaid, onsiteBreakUnpaid: onsite.breakUnpaid, onsiteBreakAuto: onsite.breakAuto, credited: credited.map(([a, b]) => [a, b]), full: wins.map(([a, b]) => [a, b]) };
+  return out;
+}
+
+module.exports = { mergeWindows, subtractWindows, computeDay, hhmmToMinutes, sumBreakMinutes, resolveShiftParams };

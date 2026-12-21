@@ -915,6 +915,18 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--b
 .st-actionbar.dirty { position: sticky; bottom: 0; z-index: 5; margin-inline: -18px; padding: var(--space-3) 18px; background: var(--card); box-shadow: 0 -6px 16px var(--ov-08); border-top-color: var(--yellow); }
 .st-actionbar.dirty .st-pending { color: var(--yellow); font-weight: 700; }
 .st-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); padding-top: 14px; }
+/* کارت «تنظیمات مرتبط در بخش‌های دیگر» (سرپرست‌ها) */
+.st-related { margin-top: var(--space-5); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-2); }
+.st-related h4 { margin: 0 0 4px; font-size: var(--fs-md); }
+.st-related p { margin: 0 0 var(--space-3); }
+.st-rel-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.st-rel-item { display: flex; align-items: center; flex-wrap: wrap; gap: 6px var(--space-3); padding: 9px 0; border-top: 1px solid var(--border); }
+.st-rel-main { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-rel-name { font-weight: 600; font-size: var(--fs-sm); }
+.st-rel-val { font-weight: 700; color: var(--brand); unicode-bidi: isolate; }
+.st-field.st-flash { animation: st-flash 1.8s ease-out; }
+@keyframes st-flash { 0%, 60% { background: var(--yellow-soft); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .st-field.st-flash { animation: none; background: var(--yellow-soft); } }
 .st-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-inline-start: 10px; border-inline-start: 3px solid transparent; }
 .st-field.full { grid-column: 1 / -1; }
 .st-field.dirty { border-inline-start-color: var(--yellow); }
@@ -1695,9 +1707,15 @@ body[data-density="compact"] .stat { padding: var(--space-3); gap: 7px; }
 
 /* کارت حقوق داخل ردیف کاشی‌های آماری «وضعیت من»: بعد از «تکمیل تسک‌ها» و پرکردن فضای خالی */
 .stat-grid.ms-stats-earn { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 2fr); align-items: stretch; }
-@media (max-width: 1100px) {
+/* چیدمان بر اساس عرضِ خودِ ناحیه‌ی محتوا (نه عرض پنجره): کنار منوی کناری، لپ‌تاپ‌های کوچک فضای کمی دارند */
+:has(> .ms-stats-earn), :has(> .ms-money) { container-type: inline-size; }
+@container (max-width: 960px) {
+  .stat-grid.ms-stats-earn { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .stat-grid.ms-stats-earn > .earn-card, .stat-grid.ms-stats-earn > .cm-card { grid-column: span 2; }
+}
+@container (max-width: 560px) {
   .stat-grid.ms-stats-earn { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stat-grid.ms-stats-earn > .earn-card { grid-column: 1 / -1; }
+  .stat-grid.ms-stats-earn > .earn-card, .stat-grid.ms-stats-earn > .cm-card { grid-column: 1 / -1; }
 }
 
 /* کاشی‌های «وضعیت من»: آیکون‌ها یکدست (پس‌زمینه ملایم + آیکون رنگی) و زمان در یک خط */
@@ -2467,3 +2485,17 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .day-task.dt-row.is-mandatory .rv-progress-text { margin-top: 2px; font-size: 11px; font-weight: 600; line-height: 1.6; color: var(--hint); }
 .day-task.dt-row.is-mandatory .rv-progress { height: 4px; margin-top: 4px; }
 .day-task.dt-row.is-mandatory .rv-open { margin-top: 4px; }
+.st-section { margin: var(--space-5) 0 var(--space-3); font-size: var(--fs-md); font-weight: 700; color: var(--text); }
+.rec-quota { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-2); color: var(--text); font-size: var(--fs-sm); }
+.rec-quota.is-out { border-color: var(--red); }
+
+/* فاز C: فهرست سرپرست‌ها و تیم‌ها در تنظیمات */
+.st-sup { margin-bottom: var(--space-5); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-2); }
+.st-sup-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.st-sup-head h4 { margin: 0; font-size: var(--fs-md); }
+.st-sup-un { margin-top: var(--space-3); display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.sup-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.sup-pick { max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-2); }
+.sup-pick-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; cursor: pointer; }
+.sup-pick-row[hidden] { display: none; }
+.sup-prev-list { max-height: 220px; overflow: auto; margin: var(--space-2) 0; padding-inline-start: 20px; }

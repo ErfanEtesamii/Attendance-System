@@ -145,8 +145,8 @@ describe('sendSheets: onExport (audit)، streaming، injection در xlsx (excelj
     assert.equal(infos[0].streamed, false);
     assert.equal(infos[0].rowCount, 3);
     assert.deepEqual(infos[0].sheets, ['الف', 'ب']);
-    assert.deepEqual(rec.buffered[0].rows.map((r) => r.values), [['n', 'v'], ["'=1+1", 1], ['ok', -2]]);
-    assert.deepEqual(rec.buffered[1].rows.map((r) => r.values), [['n'], ["'@x"]]);
+    assert.deepEqual(rec.buffered[0].rows.map((r) => r.values), [['هوالناظر'], ['n', 'v'], ["'=1+1", 1], ['ok', -2]], 'ردیف اول هوالناظر');
+    assert.deepEqual(rec.buffered[1].rows.map((r) => r.values), [['هوالناظر'], ['n'], ["'@x"]]);
   });
 
   test('بیشتر از آستانه (XLSX_STREAM_ROWS) ⇒ streaming: مستقیم روی پاسخ، ردیف‌ها commit، بدون res.send، injection خنثی', async () => {
@@ -162,8 +162,8 @@ describe('sendSheets: onExport (audit)، streaming، injection در xlsx (excelj
     assert.equal(res.ended, true);
     assert.equal(res.headers['content-type'], xlsx.XLSX_MIME);
     assert.ok(rec.streamed.every((s) => s.rows.every((r) => r.committed)), 'همه‌ی ردیف‌ها commit شده‌اند');
-    assert.deepEqual(rec.streamed[0].rows.map((r) => r.values), [['n', 'v'], ["'=1+1", 1], ['ok', -2]]);
-    assert.deepEqual(rec.streamed[0].views, [{ rightToLeft: true, state: 'frozen', xSplit: 0, ySplit: 1 }]);
+    assert.deepEqual(rec.streamed[0].rows.map((r) => r.values), [['هوالناظر'], ['n', 'v'], ["'=1+1", 1], ['ok', -2]]);
+    assert.deepEqual(rec.streamed[0].views, [{ rightToLeft: true, state: 'frozen', xSplit: 0, ySplit: 2 }]);
   });
 
   test('آستانه‌ی دقیق: برابر آستانه ⇒ buffer؛ یکی بیشتر ⇒ stream', async () => {
@@ -224,13 +224,14 @@ describe('xlsx واقعی: injection و streaming (فقط با exceljs نصب‌
   test('سلول‌های خطرناک رشته‌ی خنثی هستند (نه فرمول)؛ عدد منفی عدد می‌ماند', async () => {
     const wb = await load(await xlsx.workbookToBuffer(xlsx.buildWorkbook({ sheets: SHEETS })));
     const ws = wb.worksheets[0];
-    assert.equal(ws.getCell(1, 1).value, "'=h");
-    assert.equal(ws.getCell(2, 1).value, "'=SUM(1+1)");
-    assert.equal(ws.getCell(2, 2).value, -5);
-    assert.equal(typeof ws.getCell(2, 2).value, 'number');
-    assert.equal(ws.getCell(2, 3).value, "'@x");
-    assert.equal(ws.getCell(3, 1).value, "'+1");
-    assert.equal(wb.worksheets[1].getCell(2, 1).value, "'-2+3");
+    assert.equal(ws.getCell(1, 1).value, 'هوالناظر');
+    assert.equal(ws.getCell(2, 1).value, "'=h");
+    assert.equal(ws.getCell(3, 1).value, "'=SUM(1+1)");
+    assert.equal(ws.getCell(3, 2).value, -5);
+    assert.equal(typeof ws.getCell(3, 2).value, 'number');
+    assert.equal(ws.getCell(3, 3).value, "'@x");
+    assert.equal(ws.getCell(4, 1).value, "'+1");
+    assert.equal(wb.worksheets[1].getCell(3, 1).value, "'-2+3");
   });
 
   test('streaming: فایل معتبر؛ محتوا، RTL، فریز و فیلتر همان نسخه‌ی buffer', async () => {
@@ -252,9 +253,9 @@ describe('xlsx واقعی: injection و streaming (فقط با exceljs نصب‌
       }
       assert.equal(a.views[0].rightToLeft, true);
       assert.equal(a.views[0].state, 'frozen');
-      assert.equal(a.views[0].ySplit, 1);
+      assert.equal(a.views[0].ySplit, 2);
       assert.ok(a.autoFilter, 'autoFilter');
-      assert.equal(a.getRow(1).font.bold, true);
+      assert.equal(a.getRow(2).font.bold, true);
     }
   });
 
@@ -270,7 +271,7 @@ describe('xlsx واقعی: injection و streaming (فقط با exceljs نصب‌
       await done;
       assert.equal(res.headers['content-type'], xlsx.XLSX_MIME);
       const wb = await load(Buffer.concat(chunks));
-      assert.equal(wb.worksheets[0].getCell(2, 1).value, "'=SUM(1+1)");
+      assert.equal(wb.worksheets[0].getCell(3, 1).value, "'=SUM(1+1)");
     } finally { delete process.env.XLSX_STREAM_ROWS; }
   });
 });

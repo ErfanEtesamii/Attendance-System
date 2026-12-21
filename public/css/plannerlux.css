@@ -1,0 +1,76 @@
+/* برنامه‌ی هفتگی — طراحی تازه: کارت روشن با سربرگ رنگی ملایم، فیلد افزودنِ برچسب‌دار، ردیف‌های تخت با خط جداکننده. فقط .day-card.pl-day. */
+.pl-board { gap: 16px; margin: 14px 0 22px; }
+.day-card.pl-day { --c: var(--pl-c, var(--brand)); position: relative; padding: 0; gap: 0; border: 1px solid color-mix(in srgb, var(--c) 22%, var(--border)); border-radius: 22px; overflow: hidden; background: var(--card); color: var(--text);
+  box-shadow: 0 10px 30px -22px color-mix(in srgb, var(--c) 70%, transparent); animation: lux-in var(--motion-enter) var(--ease-out) both; }
+@keyframes lux-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.day-card.pl-day > * + * { margin-top: 0; }
+
+/* سربرگ: نوار رنگی ملایم + نقطه‌ی رنگ روز */
+.day-card.pl-day .day-card-head { display: flex; align-items: center; gap: 10px; min-height: 0; padding: 14px 18px 12px; border: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 13%, var(--card)), var(--card)); }
+.day-card.pl-day .day-card-head::before { content: ""; flex: none; width: 10px; height: 26px; border-radius: 6px; background: var(--c); }
+.day-card.pl-day .day-card-title, .day-card.pl-day .pl-day-title { position: static; transform: none; flex: 1; min-width: 0; margin: 0; padding: 0; max-width: none; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; backdrop-filter: none; color: color-mix(in srgb, var(--c) 78%, var(--text)); font-size: var(--fs-md); font-weight: 800; }
+.day-card.pl-day .day-badge { padding: 3px 12px; border-radius: 999px; background: var(--c); color: #fff; font-weight: 700; font-size: 12px; border: 0; }
+:root[data-theme="dark"] .day-card.pl-day .day-badge { color: #14123a; }
+.day-card.pl-day.is-today { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 20%, transparent), 0 14px 30px -20px var(--c); }
+
+/* افزودن تسک: فیلد خط‌دار + دکمه‌ی متنی «افزودن» (بدون علامت + بزرگ) */
+.day-card.pl-day .day-add { display: flex; align-items: center; gap: 8px; margin: 2px 18px 8px; padding: 0 0 0 0; border: 0; background: none; border-radius: 0; box-shadow: none; }
+.day-card.pl-day .day-add > label, .day-card.pl-day .day-add > span { flex: 1; min-width: 0; display: block; }
+.day-card.pl-day .day-add-input { width: 100%; height: 46px; padding: 0 14px; border: 1.5px solid color-mix(in srgb, var(--c) 25%, var(--border)); border-radius: 14px; background: color-mix(in srgb, var(--c) 4%, var(--card)); color: var(--text); font-size: var(--fs-md); box-shadow: none; transition: border-color var(--motion-fast), box-shadow var(--motion-fast); }
+.day-card.pl-day .day-add-input::placeholder { color: var(--hint); opacity: .75; }
+.day-card.pl-day .day-add-input:focus, .day-card.pl-day .day-add-input:focus-visible { outline: none; border-color: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 16%, transparent); }
+.day-card.pl-day .day-add-btn { order: 2; flex: none; width: auto; height: 46px; min-height: 46px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--c); color: #fff; font-size: var(--fs-sm); font-weight: 800; box-shadow: none; overflow: visible; transition: opacity var(--motion-fast), transform var(--motion-fast); }
+:root[data-theme="dark"] .day-card.pl-day .day-add-btn { color: #14123a; }
+.day-card.pl-day .day-add-btn::before, .day-card.pl-day .day-add-btn::after { content: none !important; display: none; }
+.day-card.pl-day .day-add-btn:active { transform: scale(.95); }
+.day-card.pl-day .day-add:has(.day-add-input:placeholder-shown) .day-add-btn { opacity: .38; }
+
+/* فهرست تسک‌ها: ردیف تخت */
+.day-card.pl-day .day-list { list-style: none; margin: 0; padding: 0 18px 8px; display: flex; flex-direction: column; gap: 0; }
+.day-card.pl-day .day-list-edit > .day-task-edit { position: relative; padding: 10px 0; gap: 2px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; transform: none; }
+.day-card.pl-day .day-list-edit > .day-task-edit:last-child { border-bottom: 0; }
+.day-card.pl-day .day-list-edit > .day-task-edit::before { display: none; }
+.day-card.pl-day .day-task-edit .day-task-head { display: flex; align-items: center; gap: 10px; }
+.day-card.pl-day .day-task-num { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--c) 55%, transparent); background: none; color: color-mix(in srgb, var(--c) 80%, var(--text)); font-weight: 800; font-size: 13px; clip-path: none; box-shadow: none; }
+.day-card.pl-day .day-task-edit .day-task-title { flex: 1; min-width: 0; height: 44px; padding: 0 4px; border: 0; background: none; font-weight: 600; font-size: var(--fs-md); }
+.day-card.pl-day .day-task-edit .day-task-title:focus { background: color-mix(in srgb, var(--c) 6%, transparent); border-radius: 10px; outline: none; }
+.day-card.pl-day .day-task-edit .prio-badge { flex: none; border: 0; border-radius: 8px; padding: 3px 9px; font-size: 12px; font-weight: 700; box-shadow: none; }
+.day-card.pl-day .day-task-edit .day-task-del { flex: none; width: 34px; min-width: 34px; height: 34px; padding: 0; border-radius: 10px; color: var(--hint); opacity: .6; }
+.day-card.pl-day .day-task-edit .day-task-del:hover { opacity: 1; background: color-mix(in srgb, var(--red, #d64545) 12%, transparent); }
+.day-card.pl-day .day-task-edit .day-task-more summary { width: fit-content; margin-inline-start: 0; padding: 2px 0; min-height: 30px; border: 0; background: none; color: color-mix(in srgb, var(--c) 70%, var(--hint)); font-size: 13px; font-weight: 600; }
+.day-card.pl-day .day-task-edit .day-task-more[open] { margin-top: 4px; padding: 10px 12px; border-radius: 14px; background: var(--bg-2); border: 0; }
+
+/* حالت خالی */
+.day-card.pl-day .day-empty { margin: 0 18px 18px; padding: 14px 12px; border: 0; border-radius: 14px; background: none; color: var(--hint); text-align: center; font-size: var(--fs-sm); }
+.day-card.pl-day .day-empty::before { content: "—"; display: block; margin-bottom: 2px; color: color-mix(in srgb, var(--c) 50%, transparent); font-size: 22px; font-weight: 300; opacity: 1; }
+
+.day-card.pl-day .day-list > li:not(.day-task-edit) { margin: 6px 0; padding: 10px 12px; border-radius: 14px; background: var(--bg-2); border: 0; }
+@media (prefers-reduced-motion: reduce) { .day-card.pl-day { animation: none; } }
+
+/* جعبه‌ی «توضیح و ساعت انجام» در «امروز من»: قبلاً همه (ساعت، توضیح، ثبت، بستن) در «یک ردیف» فشرده می‌شدند و روی موبایل خراب بود.
+   حالا: ساعت تمام‌عرض ← توضیح تمام‌عرض ← دو دکمه‌ی ثبت/بستن کنار هم. */
+.pl-note-box { flex-wrap: wrap; align-items: stretch; gap: 10px; padding: 8px 0 12px; }
+.pl-note-box > .pl-time-box { flex: 1 0 100%; margin: 0; padding: 12px; border: 1px solid var(--pl-line, #e3e7f0); border-radius: 14px; background: color-mix(in srgb, var(--pl-accent, #4f46e5) 4%, transparent); }
+.pl-note-box > .pl-field { flex: 1 0 100%; min-height: 76px; width: 100%; resize: vertical; box-sizing: border-box; }
+.pl-note-box > .pl-btn { flex: 1 1 0; min-height: 44px; height: auto; align-self: auto; }
+.pl-note-box .pl-time-ask { font-size: 13px; font-weight: 700; line-height: 1.7; }
+.pl-note-box .pl-time-row { display: flex; gap: 10px; }
+.pl-note-box .pl-time-field { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.pl-note-box .pl-time-input { width: 100%; min-height: 44px; box-sizing: border-box; }
+.pl-note-box .pl-time-box > .pl-btn { width: 100%; min-height: 44px; }
+
+/* ===== ریسپانسیو (بازبینی ۱۴۰۵/۰۹): عرض‌های تبلت/دسکتاپ و تایمر ===== */
+/* مینی‌اپ روی تبلت/تلگرام دسکتاپ تا ۱۴۴۰ کشیده می‌شد؛ ستون محتوا و نوار پایین را به عرض موبایل/تبلتِ کوچک محدود و وسط‌چین می‌کنیم. */
+#app { width: 100%; max-width: 640px; margin-inline: auto; }
+.bottom-nav { max-width: 640px; margin-inline: auto; }
+/* تایمر داخل حلقه: روی عرض‌های ≥۷۶۸ فونت ۴۰px در حلقه‌ی ~۱۸۰px دو خطه می‌شد («07:25:5» و «8»). تک‌خط + اندازه نسبت به خودِ حلقه. */
+/* ساعتِ «07:25:58» بدون فاصله است و خودش نمی‌شکند؛ ولی متن فارسی «1 ساعت و 57 دقیقه» باید بتواند بین کلمات بشکند (قبلاً nowrap بود و از حلقه بیرون می‌زد). */
+.timer { white-space: normal; text-wrap: balance; text-align: center; max-width: 100%; }
+.progress-ring { container-type: inline-size; }
+.progress-ring-content { grid-template-columns: minmax(0, 1fr); }
+.progress-ring .timer { font-size: clamp(20px, 11.5cqw, 34px); line-height: 1.25; }
+/* هدر در ≤۳۴۰px: عنوان و ساعت/تاریخ به هم نچسبند */
+@media (max-width: 340px) {
+  .app-header { flex-wrap: wrap; row-gap: 6px; }
+  .app-header .header-date { margin-inline-start: auto; }
+}

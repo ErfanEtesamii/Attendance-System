@@ -136,7 +136,7 @@ function makeEl() {
     querySelector: () => null, querySelectorAll: () => [],
   };
 }
-const PANEL_FILES = ['jalali.js', 'core.js', 'views-main.js', 'views-weekly.js', 'views-mystatus.js'];
+const PANEL_FILES = ['jalali.js', 'core.js', 'glance.js', 'views-main.js', 'views-weekly.js', 'views-mystatus.js'];
 
 function loadPanel({ role, perms, pending = 0, pendingFail = false }) {
   const els = new Map(); const calls = [];

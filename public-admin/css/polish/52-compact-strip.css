@@ -1,0 +1,269 @@
+/* ===== ۵۲) نوار شاخص‌ها و چیدمان فشرده برای همه‌ی صفحه‌ها (هم‌سبک داشبورد) =====
+   هدف: یک کارت یکپارچه با خانه‌های جداشده با خط نازک، حاشیه‌ی کم و ریتم فاصله‌ی یکدست در همه‌ی صفحه‌ها.
+   داشبورد (data-widget="stats") و ردیف کاشی+کارت درآمد «وضعیت من» (ms-stats-earn) در جای خودشان می‌مانند.
+   فقط توکن‌های tokens.css؛ بدون رنگ سخت‌کد. جداکننده‌ها با سایه‌ی بیرونی کاشی‌اند تا با auto-fit هم درست کار کنند. */
+
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) {
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 0; padding: 0; overflow: hidden; align-items: stretch;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--r-xl);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent), 0 14px 28px -24px color-mix(in srgb, var(--brand) 45%, transparent);
+}
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label icon" "value value" "hint hint" "trend trend";
+  align-items: center; justify-items: stretch; row-gap: 6px; column-gap: 8px; min-height: 0; padding: 12px 14px;
+  background: transparent; border: 0; border-radius: 0; animation: none; transform: none;
+  box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border);
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat::before,
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat::after { display: none; }
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat:hover { background: color-mix(in srgb, var(--tone) 7%, transparent); transform: none; box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); }
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat > .stat-icon { grid-area: icon; width: 30px; height: 30px; border-radius: 10px; border: 0; box-shadow: none; background: color-mix(in srgb, var(--tone) 13%, transparent); color: var(--tone-num, var(--tone)); }
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat > .stat-icon svg { width: 17px; height: 17px; }
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat > .stat-label { grid-area: label; margin: 0; font-size: var(--fs-xs); font-weight: 600; line-height: 1.5; color: var(--hint); align-self: center; }
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat > .stat-value { grid-area: value; margin: 0; font-size: 24px; font-weight: 800; line-height: 1.15; letter-spacing: -.3px; color: var(--text); }
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat .stat-value .dur-part b { font-size: 24px; }
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat > .stat-hint { grid-area: hint; margin: 0; padding: 0; background: transparent; border-radius: 0; color: var(--hint); font-size: 11px; line-height: 1.6; }
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat > .stat-trend { grid-area: trend; margin: 0; padding: 0; background: transparent; color: var(--hint); font-size: 11px; }
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat.is-zero { background: transparent; border: 0; box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); }
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat:last-child:nth-child(odd) { grid-column: auto; }
+@media (max-width: 600px) {
+  .stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat { padding: 10px 12px; }
+  .stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat > .stat-value, .stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat .stat-value .dur-part b { font-size: 20px; }
+}
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) { margin-block: var(--space-3); }
+
+/* ---------- پورسانت من: قهرمان فشرده‌تر (حلقه و مبلغ کوچک‌تر، حاشیه‌ی کمتر) ---------- */
+.cm-hero { padding: var(--space-4) var(--space-5); gap: var(--space-4); }
+.cm-hero .cm-hero-amount span { font-size: 34px; }
+.cm-hero .cm-ring { width: 108px; height: 108px; }
+.cm-hero .cm-ring-cap { max-width: 220px; line-height: 1.7; }
+.cm-hero .cm-hero-ring { gap: var(--space-1); }
+@media (max-width: 800px) { .cm-hero .cm-hero-amount span { font-size: 28px; } .cm-hero .cm-ring { width: 96px; height: 96px; } }
+
+/* ---------- پرونده‌ی کارمند (.prk): نوار شاخص‌ها ---------- */
+.prk-kpis { gap: var(--space-3); margin-bottom: var(--space-3); }
+.prk-title { margin: 0 4px 6px; }
+.prk-row { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0; overflow: hidden; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent), 0 14px 28px -24px color-mix(in srgb, var(--brand) 45%, transparent); }
+.prk-row > .prk { gap: 10px; padding: 12px 14px; border: 0; border-radius: 0; background: transparent; box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); transform: none; flex-direction: row; justify-content: flex-start; }
+.prk-row > .prk::before { display: none; }
+.prk-row > .prk:hover { background: color-mix(in srgb, var(--tone) 7%, transparent); transform: none; box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); }
+.prk-row > .prk .prk-ico { width: 30px; height: 30px; border-radius: 10px; border: 0; box-shadow: none; background: color-mix(in srgb, var(--tone) 13%, transparent); }
+.prk-row > .prk .prk-ico svg { width: 17px; height: 17px; }
+.prk-row > .prk .prk-body { flex: 1; gap: 2px; }
+.prk-row > .prk .prk-label { font-size: var(--fs-xs); font-weight: 600; color: var(--hint); }
+.prk-row > .prk .prk-v { font-size: 24px; font-weight: 800; }
+.prk-row > .prk .prk-u { font-size: 11px; margin-inline-end: 6px; }
+.prk-row > .prk .prk-hint { margin-top: 2px; padding: 0; background: transparent; color: var(--hint); font-size: 11px; }
+.prk-row > .prk.is-zero { background: transparent; border: 0; box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); }
+.prk-row > .prk:last-child:nth-child(odd) { grid-column: auto; }
+@media (max-width: 640px) { .prk-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; } .prk-row > .prk { padding: 10px 12px; } .prk-row > .prk .prk-v { font-size: 20px; } }
+
+/* ---------- عملکرد/حقوق کارمندان (.pf-kpis) ---------- */
+.pf-kpis { gap: 0; overflow: hidden; margin-bottom: var(--space-3); background: var(--card); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent), 0 14px 28px -24px color-mix(in srgb, var(--brand) 45%, transparent); }
+.pf-kpis > .pf-kpi { padding: 12px 14px; gap: 4px; border: 0; border-radius: 0; background: transparent; box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); animation: none; }
+.pf-kpis > .pf-kpi::before { display: none; }
+.pf-kpis > .pf-kpi .pf-kpi-val { font-size: 22px; line-height: 1.25; }
+.pf-kpis > .pf-kpi .pf-kpi-label { color: var(--hint); font-weight: 600; }
+
+/* ---------- کارمندان: خلاصه‌ی وضعیت‌ها ---------- */
+.emp-v2 .emp-stats { gap: 0; overflow: hidden; margin-block: 4px 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent), 0 14px 28px -24px color-mix(in srgb, var(--brand) 45%, transparent); }
+.emp-v2 .emp-stats .emp-stat { padding: 12px 16px; border: 0; border-radius: 0; background: transparent; box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); }
+.emp-v2 .emp-stats .emp-stat:hover, .emp-v2 .emp-stats .emp-stat.is-click:hover { transform: none; background: color-mix(in srgb, var(--tone) 7%, transparent); box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); }
+.emp-v2 .emp-stats .emp-stat.is-selected { background: color-mix(in srgb, var(--tone) 11%, transparent); }
+@media (max-width: 760px) { .emp-v2 .emp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- کاشی‌های انتخابِ شاخص (عملکرد): نوار یکپارچه؛ انتخاب‌شده با پس‌زمینه‌ی رنگی نرم و خط رنگی پایین ---------- */
+.pf-tiles { gap: 0; overflow: hidden; margin-bottom: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); background: var(--card); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent), 0 14px 28px -24px color-mix(in srgb, var(--brand) 45%, transparent); }
+.pf-tiles > .pf-tile { gap: 4px; padding: 12px 14px; border: 0; border-radius: 0; background: transparent; box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); animation: none; }
+.pf-tiles > .pf-tile::before { display: none; }
+.pf-tiles > .pf-tile:hover { transform: none; background: color-mix(in srgb, var(--tone) 7%, transparent); box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); }
+.pf-tiles > .pf-tile:active { transform: none; }
+.pf-tiles > .pf-tile.on { border: 0; background: color-mix(in srgb, var(--tone) 11%, transparent); box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border), inset 0 -3px 0 var(--tone); }
+.pf-tiles > .pf-tile .pf-tile-val { font-size: 20px; line-height: 1.3; }
+.pf-tiles > .pf-tile::after { margin-top: 2px; padding: 0; border: 0; background: transparent; font-weight: 600; font-size: 11px; color: var(--hint); }
+.pf-tiles > .pf-tile.on::after { border: 0; background: transparent; color: color-mix(in srgb, var(--tone) 85%, var(--text)); }
+.pf-tiles > .pf-tile:hover::after { background: transparent; }
+.pf-tiles > .pf-tile .pf-tile-foot { min-height: 0; }
+
+/* ---------- مرور شبانه و خروجی‌ها: همان نوار یکپارچه ---------- */
+.nt-stats, .ex-chips { gap: 0; overflow: hidden; margin-bottom: var(--space-3); background: var(--card); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent), 0 14px 28px -24px color-mix(in srgb, var(--brand) 45%, transparent); }
+.nt-stats .nt-stat, .ex-chips > .ex-chip { padding: 12px 16px; border: 0; border-radius: 0; background: transparent; box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); animation: none; transform: none; }
+.nt-stats .nt-stat::before { display: none; }
+.nt-stats .nt-stat b { font-size: 24px; }
+.ex-chips > .ex-chip b { font-size: 22px; }
+
+/* ---------- ردیف آخر هیچ‌وقت خالی نمی‌ماند: کاشی‌ها کل عرض را پر می‌کنند ---------- */
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn),
+.prk-row.prk-row, .pf-kpis.pf-kpis, .pf-tiles.pf-tiles, .emp-v2 .emp-stats.emp-stats, .nt-stats.nt-stats, .ex-chips.ex-chips {
+  display: flex; flex-wrap: wrap; align-items: stretch;
+}
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat,
+.prk-row.prk-row > .prk, .pf-kpis.pf-kpis > .pf-kpi, .pf-tiles.pf-tiles > .pf-tile,
+.emp-v2 .emp-stats.emp-stats > .emp-stat, .nt-stats.nt-stats > .nt-stat, .ex-chips.ex-chips > .ex-chip {
+  flex: 1 1 176px; min-width: 0; box-sizing: border-box;
+}
+@media (max-width: 640px) {
+  .stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat,
+  .prk-row.prk-row > .prk, .pf-kpis.pf-kpis > .pf-kpi, .pf-tiles.pf-tiles > .pf-tile,
+  .emp-v2 .emp-stats.emp-stats > .emp-stat, .nt-stats.nt-stats > .nt-stat, .ex-chips.ex-chips > .ex-chip {
+    flex-basis: 40%;
+  }
+}
+
+/* ---------- عملکرد: همه‌ی کاشی‌ها در یک ردیف؛ نوشته‌ها کوچک‌تر ---------- */
+.pf-tiles.pf-tiles > .pf-tile { flex: 1 1 118px; padding: 10px 10px; gap: 3px; }
+.pf-tiles.pf-tiles > .pf-tile .pf-tile-val { font-size: 14px; line-height: 1.45; font-weight: 800; }
+.pf-tiles.pf-tiles > .pf-tile .pf-tile-name { font-size: 12px; }
+.pf-tiles.pf-tiles > .pf-tile .pf-ico { width: 26px; height: 26px; flex: none; }
+.pf-tiles.pf-tiles > .pf-tile::after { font-size: 10.5px; }
+.pf-kpis.pf-kpis > .pf-kpi { flex: 1 1 120px; padding: 10px 12px; }
+@media (max-width: 640px) { .pf-tiles.pf-tiles > .pf-tile, .pf-kpis.pf-kpis > .pf-kpi { flex-basis: 40%; } }
+.pf-kpis.pf-kpis > .pf-kpi { flex: 1 1 0; min-width: 120px; overflow: hidden; }
+.pf-kpis.pf-kpis > .pf-kpi * { max-width: 100%; }
+
+/* ---------- برترین‌ها (عملکرد): ۴ کارت در یک ردیف، فشرده ---------- */
+.pf-leaders.pf-leaders { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.pf-leaders.pf-leaders > .pf-leadercard { flex: 1 1 220px; min-width: 0; padding: 10px 12px; }
+.pf-leaders .pf-leadercard h3 { font-size: var(--fs-xs); margin-bottom: 4px; }
+.pf-leaders .pf-leader { display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "rk av nm" ". . em"; align-items: center; column-gap: 8px; row-gap: 0; padding: 5px 4px; }
+.pf-leaders .pf-leader > .pf-rank { grid-area: rk; width: 16px; }
+.pf-leaders .pf-leader > :nth-child(2) { grid-area: av; transform: scale(.85); transform-origin: center; }
+.pf-leaders .pf-leader > .pf-leader-name { grid-area: nm; }
+.pf-leaders .pf-leader > .pf-leader-name b { font-size: 12.5px; }
+.pf-leaders .pf-leader > em { grid-area: em; font-size: 10.5px; justify-self: start; }
+.pf-leaders .pf-leader { grid-template-areas: "rk av nm" "rk av em"; }
+.pf-leaders .pf-leader > .pf-rank, .pf-leaders .pf-leader > :nth-child(2) { align-self: center; }
+
+/* ---------- اندازه‌ی عدد با عرض کاشی تنظیم می‌شود: هرچه جا کم‌تر، فونت کوچک‌تر؛ همه در یک ردیف ---------- */
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat { flex: 1 1 130px; container-type: inline-size; }
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat > .stat-value,
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat .stat-value .dur-part b { font-size: clamp(14px, 9.5cqi, 24px); }
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat .stat-value .dur-part { font-size: clamp(10px, 6cqi, 14px); }
+.stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat > .stat-hint { font-size: clamp(10px, 6.5cqi, 11px); }
+.pf-tiles.pf-tiles > .pf-tile, .prk-row.prk-row > .prk, .emp-v2 .emp-stats.emp-stats > .emp-stat, .nt-stats.nt-stats > .nt-stat { container-type: inline-size; }
+.prk-row > .prk .prk-v { font-size: clamp(14px, 10cqi, 24px); }
+.nt-stats .nt-stat b { font-size: clamp(16px, 12cqi, 24px); }
+@media (max-width: 640px) {
+  .stat-grid.stat-grid:not([data-widget="stats"]):not(.ms-stats-earn) > .stat.stat { flex-basis: 40%; }
+}
+.pf-kpis.pf-kpis > .pf-kpi { container-type: inline-size; }
+.pf-kpis.pf-kpis > .pf-kpi .pf-kpi-val, .pf-kpis.pf-kpis > .pf-kpi .pf-kpi-val .pf-amount { font-size: clamp(13px, 9cqi, 22px); line-height: 1.35; }
+.pf-kpis.pf-kpis > .pf-kpi .pf-kpi-val * { font-size: inherit; }
+.pf-kpis.pf-kpis > .pf-kpi .pf-kpi-label { font-size: clamp(11px, 6.5cqi, 12.5px); }
+.pf-kpis.pf-kpis > .pf-kpi.pf-kpi .pf-kpi-val, .pf-kpis.pf-kpis > .pf-kpi.pf-kpi .pf-kpi-val * { font-size: clamp(13px, 9cqi, 22px); line-height: 1.35; }
+.pf-kpis.pf-kpis > .pf-kpi.pf-kpi .pf-kpi-val small, .pf-kpis.pf-kpis > .pf-kpi.pf-kpi .pf-kpi-val .unit { font-size: clamp(10px, 6cqi, 12px); }
+.pf-kpis.pf-kpis > .pf-kpi.pf-kpi .pf-kpi-val { --amt-fs: clamp(13px, 9cqi, 22px); }
+
+/* ---------- زیر عدد بدون پس‌زمینه‌ی رنگی؛ با هاور کل خانه رنگی می‌شود ---------- */
+.pf-kpis.pf-kpis > .pf-kpi.pf-kpi .pf-kpi-foot { padding: 0; border-radius: 0; background: transparent; border: 0; font-weight: 600; color: var(--hint); }
+.pf-kpis.pf-kpis > .pf-kpi.pf-kpi.good .pf-kpi-foot, .pf-kpis.pf-kpis > .pf-kpi.pf-kpi.warn .pf-kpi-foot, .pf-kpis.pf-kpis > .pf-kpi.pf-kpi.bad .pf-kpi-foot { color: color-mix(in srgb, var(--k) 80%, var(--text)); }
+.pf-kpis.pf-kpis > .pf-kpi { transition: background-color var(--motion-fast) var(--ease-out); }
+.pf-kpis.pf-kpis > .pf-kpi:hover { background: color-mix(in srgb, var(--k, var(--brand)) 9%, transparent); }
+.prk-row.prk-row > .prk:hover { background: color-mix(in srgb, var(--tone, var(--brand)) 9%, transparent); }
+.emp-v2 .emp-stats.emp-stats > .emp-stat:hover { background: color-mix(in srgb, var(--tone, var(--brand)) 9%, transparent); }
+.nt-stats.nt-stats > .nt-stat:hover { background: color-mix(in srgb, var(--tone, var(--brand)) 9%, transparent); }
+.ex-chips.ex-chips > .ex-chip:hover { background: color-mix(in srgb, var(--brand) 8%, transparent); }
+.prk-row.prk-row > .prk, .emp-v2 .emp-stats.emp-stats > .emp-stat, .nt-stats.nt-stats > .nt-stat, .ex-chips.ex-chips > .ex-chip { transition: background-color var(--motion-fast) var(--ease-out); }
+
+/* ---------- برنامه‌ی هفته‌ی بعد و تنظیمات: همان نوار یکپارچه ---------- */
+.np-stats.np-stats, .st-layout .st-chips.st-chips { display: flex; flex-wrap: wrap; gap: 0; overflow: hidden; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-xl); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent); }
+.np-stats.np-stats > .np-stat, .st-layout .st-chips.st-chips > .st-chip { flex: 1 1 110px; min-width: 0; box-sizing: border-box; border: 0; border-radius: 0; background: transparent; box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); padding: 10px 12px; transition: background-color var(--motion-fast) var(--ease-out); }
+.np-stats.np-stats > .np-stat:hover, .st-layout .st-chips.st-chips > .st-chip:hover { background: color-mix(in srgb, var(--brand) 8%, transparent); }
+.np-stats.np-stats > .np-stat.is-ok:hover { background: color-mix(in srgb, var(--green) 9%, transparent); }
+.np-stats.np-stats > .np-stat.is-draft:hover { background: color-mix(in srgb, var(--orange) 9%, transparent); }
+.np-stats.np-stats > .np-stat.is-none:hover { background: color-mix(in srgb, var(--red) 9%, transparent); }
+.st-layout .st-chips.st-chips > .st-chip { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.np-stats.np-stats { flex-wrap: nowrap; } .np-stats.np-stats > .np-stat { flex-basis: 0; }
+
+/* ---------- آیکن کنار هر خانه (tile-icons.js) ---------- */
+.tile-ico { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 10px; color: var(--tone, var(--k, var(--brand))); background: color-mix(in srgb, var(--tone, var(--k, var(--brand))) 14%, var(--card)); }
+.tile-ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pf-kpis.pf-kpis > .pf-kpi.has-tile-ico, .nt-stats.nt-stats > .nt-stat.has-tile-ico, .ex-chips.ex-chips > .ex-chip.has-tile-ico {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 4px; align-items: center; align-content: start;
+}
+.pf-kpis.pf-kpis > .pf-kpi.has-tile-ico > .tile-ico, .nt-stats.nt-stats > .nt-stat.has-tile-ico > .tile-ico, .ex-chips.ex-chips > .ex-chip.has-tile-ico > .tile-ico { grid-column: 1; grid-row: 1; }
+.pf-kpis.pf-kpis > .pf-kpi.has-tile-ico > .pf-kpi-label { grid-column: 2; grid-row: 1; }
+.pf-kpis.pf-kpis > .pf-kpi.has-tile-ico > .pf-kpi-val, .pf-kpis.pf-kpis > .pf-kpi.has-tile-ico > .pf-kpi-foot { grid-column: 1 / -1; }
+.nt-stats.nt-stats > .nt-stat.has-tile-ico > span, .ex-chips.ex-chips > .ex-chip.has-tile-ico > span { grid-column: 2; grid-row: 1; }
+.nt-stats.nt-stats > .nt-stat.has-tile-ico > b, .ex-chips.ex-chips > .ex-chip.has-tile-ico > b { grid-column: 1 / -1; grid-row: 2; }
+.np-stats.np-stats > .np-stat.has-tile-ico { flex-direction: column; align-items: center; }
+.st-layout .st-chips.st-chips > .st-chip.has-tile-ico { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center; }
+.st-layout .st-chips.st-chips > .st-chip.has-tile-ico > .tile-ico { grid-column: 1; grid-row: 1 / span 2; width: 26px; height: 26px; }
+.st-layout .st-chips.st-chips > .st-chip.has-tile-ico > .st-chip-k, .st-layout .st-chips.st-chips > .st-chip.has-tile-ico > .st-chip-v { grid-column: 2; }
+.st-layout .st-chips > .st-chip.has-tile-ico::before { display: none; }
+
+/* ---------- نمودار میله‌ای حقوق: شبکه‌ی ملایم‌تر و برچسب‌های خواناتر ---------- */
+.pf-svg .pf-grid { stroke-dasharray: 3 5; opacity: .7; }
+.pf-svg .pf-axis-unit { font-size: 10px; fill: var(--hint); font-weight: 700; }
+.pf-svg .pf-bar-val { font-size: 10.5px; font-weight: 700; }
+.pf-svg-green .pf-gs-a { stop-color: color-mix(in srgb, var(--green) 52%, var(--card)); }
+.pf-svg-green .pf-gs-b { stop-color: var(--green); }
+.pf-svg .pf-bar-grad { opacity: .92; filter: drop-shadow(0 6px 8px color-mix(in srgb, var(--green) 20%, transparent)); }
+.pf-svg:has(.pf-hour:hover) .pf-bar-grad:not(.pf-bar-top) { opacity: .5; }
+.pf-svg:has(.pf-hour:hover) .pf-hour:hover .pf-bar-grad { opacity: 1; }
+.pf-svg .pf-bar-val, .pf-svg .pf-avglabel { paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.pf-svg .pf-bar-val-top { fill: var(--green); }
+.pf-svg .pf-avgline { stroke-width: 1.5; stroke-dasharray: 6 5; }
+.pf-svg .pf-axis { font-size: 11px; font-weight: 600; }
+.pf-chartcard { padding: var(--space-4) var(--space-5) var(--space-3); }
+
+/* ---------- هدف فروش ماهانه + تشویقی (کارت پورسانت) ---------- */
+.cm-hero .cm-reward { margin: 0; max-width: 240px; padding: 6px 12px; border-radius: var(--r-md); text-align: center; font-size: var(--fs-xs); line-height: 1.7; color: var(--text); background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
+.cm-hero .cm-reward b { font-weight: 800; }
+.cm-hero .cm-target-btn { width: auto; min-width: 0; padding-inline: var(--space-4); min-height: 34px; font-size: var(--fs-xs); }
+.cm-target { margin-bottom: var(--space-3); padding: var(--space-4) var(--space-5); }
+.cm-target[hidden] { display: none; }
+.cm-target h3 { margin: 0 0 var(--space-3); font-size: var(--fs-md); }
+.cm-tf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.cm-tf { display: grid; gap: 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--hint); }
+.cm-tf--wide { grid-column: 1 / -1; }
+.cm-tf input { width: 100%; min-height: 40px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--card); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; box-sizing: border-box; direction: ltr; text-align: right; }
+.cm-tf--wide input { direction: rtl; }
+.cm-tf input:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.cm-tf small { min-height: 1.2em; color: var(--green); font-weight: 700; }
+.cm-tf-note { margin: var(--space-2) 0 var(--space-3); font-size: var(--fs-xs); color: var(--hint); }
+.cm-tf-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.cm-tf-actions .btn { width: auto; min-width: 110px; }
+@media (max-width: 640px) { .cm-tf-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* گزارش تسک‌های پایان دورکاری در صف بررسی */
+.rw-tasks { margin-top: var(--space-2); font-size: var(--fs-xs); }
+.rw-tasks summary { cursor: pointer; font-weight: 700; color: var(--brand); }
+.rw-tasks ol { margin: var(--space-2) 0 0; padding-inline-start: var(--space-4); display: grid; gap: 2px; color: var(--text); }
+.rw-tasks li b { color: var(--hint); font-weight: 700; margin-inline-start: var(--space-1); }
+
+/* وضعیت من: دورکاری‌های ردشده + دلیل ادمین */
+.ms-rr { margin-block: var(--space-3); border-inline-start: 3px solid var(--red); }
+.ms-rr-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.ms-rr-item { padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--red-soft); }
+.ms-rr-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ms-rr-reason { margin-top: var(--space-1); line-height: 1.7; }
+.ms-rr-toggle { display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: var(--space-2) var(--space-3); border: 0; background: transparent; color: var(--text); font: inherit; font-weight: 700; text-align: start; cursor: pointer; }
+.ms-rr-toggle:hover { background-image: linear-gradient(var(--ov-08), var(--ov-08)); }
+.ms-rr-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.ms-rr-act { display: inline-flex; align-items: center; gap: var(--space-1); margin-inline-start: auto; padding: var(--space-1) var(--space-3); border-radius: 999px; background: var(--card-2); color: var(--brand); font-size: var(--fs-sm); font-weight: 700; box-shadow: inset 0 0 0 1px currentColor; }
+.ms-rr-toggle:hover .ms-rr-act { background: var(--brand); color: var(--card); }
+.ms-rr-caret { font-size: var(--fs-md); line-height: 1; transition: transform .15s ease; }
+.ms-rr-toggle[aria-expanded="true"] .ms-rr-caret { transform: rotate(180deg); }
+.ms-rr #rw-rr-body { padding: var(--space-1) var(--space-3) var(--space-3); }
+
+/* ساعتِ انجامِ تسک: چیپ فشرده + دکمه‌ی گرد ✎ (صفحه‌ی هفته‌ی کارمند) */
+.tk-time-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+.tk-time { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 800; font-variant-numeric: tabular-nums;
+  color: var(--brand); background: var(--brand-soft); }
+.tk-time-edit { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px; background: transparent;
+  color: var(--hint); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease; }
+.tk-time-edit:hover, .tk-time-edit:focus-visible { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); }
+.tk-time-edit.is-add { border-style: dashed; }
+
+/* کارت «اپ آلارم اندروید» در صفحه‌ی سیستم */
+.aa-card h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-sm); }
+.aa-form { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.aa-form input, .aa-form select { height: 38px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; }
+.aa-form input[name="title"] { flex: 1 1 200px; }
+.aa-form input[name="body"] { flex: 2 1 240px; }
+.aa-row-end { display: inline-flex; align-items: center; gap: var(--space-2); }
+.aa-demo { font-size: var(--fs-xs); font-weight: 800; color: var(--brand); background: var(--brand-soft); padding: 1px 9px; border-radius: 999px; }
+.rw-req { margin-top: 6px; padding: 6px 10px; border-radius: 10px; font-size: var(--fs-xs); font-weight: 700; color: var(--orange, #d97706); background: color-mix(in srgb, var(--orange, #d97706) 12%, transparent); }

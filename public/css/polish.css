@@ -544,8 +544,8 @@ body {
 .earnings-card .ux-collapse > summary::before { content: none; }
 .earnings-card .ux-collapse > summary svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .earnings-card .ux-collapse .earnings-note {
-  position: absolute; z-index: 3; inset-inline-end: 0; top: calc(100% + 6px);
-  width: max-content; max-width: 230px; margin: 0; padding: 8px 10px;
+  position: absolute; z-index: 3; inset-inline-end: 0; bottom: calc(100% + 6px); top: auto; /* بالای آیکون باز شود: کارت overflow:hidden دارد و پاپ‌اورِ پایین‌رو بریده می‌شد */
+  width: max-content; max-width: min(230px, 70vw); margin: 0; padding: 8px 10px;
   border-radius: 10px; background: #161246; border: 1px solid rgba(255,255,255,.18);
   color: #f6f8ed; font-size: 11px; line-height: 1.6;
 }
@@ -960,3 +960,109 @@ body {
 :root[data-theme="dark"] #view-profile .pf-hero #pf-role-chip {
   background: linear-gradient(135deg, #7a1f1a, #5a1e12); color: #fff4dc; border-color: #b8862e;
 }
+
+/* فرم مرخصی/مأموریت: انتخاب واحد به‌صورت دکمه‌های قطعه‌ای، ساعت‌ها کنار هم، خلاصه‌ی مدت */
+#leave-form #leave-unit-row select { display: none; }
+#leave-form .lv-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-top: 8px; padding: 5px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 8%, var(--card-bg)); border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); }
+#leave-form .lv-seg button { min-height: 44px; padding: 6px 4px; border: 0; border-radius: 12px; font: inherit; font-size: var(--fs-sm); font-weight: 800; color: var(--hint); background: transparent; cursor: pointer; transition: background .2s, color .2s, box-shadow .2s; }
+#leave-form .lv-seg button[aria-pressed="true"] { color: #fff; background: linear-gradient(135deg, #322c79, #4b3fc0); box-shadow: 0 4px 12px color-mix(in srgb, #4b3fc0 40%, transparent); }
+#leave-form .lv-seg button[hidden] { display: none; }
+#leave-form:has(#leave-starttime-row:not([hidden])) #leave-start-row,
+#leave-form:has(#leave-part-row:not([hidden])) #leave-start-row,
+#leave-form #leave-part-row:not([hidden]) { grid-column: 1 / -1; }
+#leave-form #leave-starttime-row:not([hidden]), #leave-form #leave-endtime-row:not([hidden]) { padding: 10px 12px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 7%, var(--card-bg)); border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); }
+#leave-form .lv-hour-sum { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; border-radius: 14px; font-weight: 800; font-size: var(--fs-sm); color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+#leave-form .lv-hour-sum.is-bad { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
+#leave-form .lv-hour-sum[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #leave-form .lv-seg button { transition: none; } }
+
+/* فرم مرخصی/مأموریت: انتخاب نوع و بخش روز به‌صورت دکمه، میان‌برهای تاریخ و مدت */
+#leave-form select[name="leaveType"], #leave-form select[name="halfDayPart"] { display: none; }
+#leave-form .lv-chips { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 8px; }
+#leave-form .lv-chips button { min-height: 52px; padding: 8px 6px; border-radius: 16px; font: inherit; font-size: var(--fs-sm); font-weight: 800; color: var(--text); cursor: pointer;
+  background: var(--card-bg); border: 1.5px solid color-mix(in srgb, var(--accent) 25%, transparent); transition: border-color .2s, background .2s, box-shadow .2s; }
+#leave-form .lv-chips button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card-bg)); box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 22%, transparent); }
+#leave-form .lv-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: -4px; }
+#leave-form .lv-quick-label { font-size: var(--fs-xs); font-weight: 700; color: var(--hint); }
+#leave-form .lv-quick button { min-height: 36px; padding: 4px 14px; border-radius: 999px; font: inherit; font-size: var(--fs-xs); font-weight: 800; cursor: pointer; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); }
+#leave-form .lv-quick button:active { transform: scale(.96); }
+#leave-form .lv-quick[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #leave-form .lv-chips button { transition: none; } }
+
+/* ---------- برنامه‌ی هفتگی: کارت‌های فشرده، افزودن سریع، حذف با بازگردانی ---------- */
+.day-card .day-add { align-items: center; gap: 8px; }
+.day-card .day-add-input { border-radius: 999px; padding-inline: 16px; background: color-mix(in srgb, var(--plan-field) 70%, var(--plan-card)); }
+.day-card .day-add-btn { flex: none; width: 46px; height: 46px; min-height: 44px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; font-size: 0; box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
+.day-card .day-add-btn::before { content: "+"; font-size: 28px; line-height: 1; font-weight: 600; }
+.day-list-edit { gap: var(--space-2); }
+.day-list-edit > .day-task-edit { padding: 10px 12px; gap: 4px; border-radius: 16px; border-inline-start-width: 3px; box-shadow: 0 6px 14px -12px color-mix(in srgb, var(--pl-c, var(--plan-title)) 70%, transparent); }
+.day-task-edit .day-task-head { display: flex; align-items: center; gap: 8px; }
+.day-task-edit .day-task-num { width: 24px; height: 26px; }
+.day-task-edit .day-task-title { flex: 1; min-width: 0; min-height: 44px; border-color: transparent; background: transparent; padding-inline: 6px; font-size: var(--fs-md); }
+.day-task-edit .day-task-title:hover { background: color-mix(in srgb, var(--plan-field) 60%, transparent); }
+.day-task-edit .prio-badge { cursor: pointer; padding: 5px 10px; border: 0; font: inherit; font-size: var(--fs-xs); font-weight: 800; transition: transform .12s ease; user-select: none; }
+.day-task-edit .prio-badge:active { transform: scale(.92); }
+.day-task-edit .prio-badge:focus-visible { outline: 2px solid var(--plan-title); outline-offset: 2px; }
+.day-task-edit .day-task-del { flex: none; width: 44px; min-width: 44px; padding: 0; margin: 0; justify-content: center; font-size: 0; color: color-mix(in srgb, var(--plan-hint) 80%, transparent); border-color: transparent; }
+.day-task-edit .day-task-del::before { font-size: var(--fs-md); }
+.day-task-edit .day-task-del:hover, .day-task-edit .day-task-del:focus-visible { color: var(--prio-high); }
+.day-task-edit .day-task-more summary { min-height: 34px; padding-inline: 4px; list-style: none; gap: 6px; font-size: var(--fs-xs); }
+.day-task-edit .day-task-more summary::-webkit-details-marker { display: none; }
+.day-task-edit .day-task-more summary::after { content: "▾"; transition: transform .18s ease; }
+.day-task-edit .day-task-more[open] summary::after { transform: rotate(180deg); }
+.day-task-edit .day-task-more[open] { gap: var(--space-2); padding-top: 4px; border-top: 1px dashed var(--plan-line); }
+.plan-note-fold { padding: 0; }
+.plan-note-fold summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 6px; padding-inline: var(--space-3); font-weight: 800; list-style: none; }
+.plan-note-fold summary::before { content: "ⓘ"; }
+.plan-note-fold summary::-webkit-details-marker { display: none; }
+.plan-note-fold > div { padding: 0 var(--space-3) var(--space-3); line-height: 1.9; }
+.plan-undo { position: sticky; z-index: 30; bottom: calc(92px + max(0px, env(safe-area-inset-bottom))); display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0; padding: 8px 8px 8px 16px; border-radius: 999px; background: var(--card); color: var(--text); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); box-shadow: var(--shadow-2); font-size: var(--fs-sm); font-weight: 700; animation: plan-undo-in .2s ease both; }
+.plan-undo button { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 0; font: inherit; font-weight: 800; cursor: pointer; color: var(--text); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+@keyframes plan-undo-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .plan-undo { animation: none; } .day-task-edit .prio-badge, .day-task-edit .day-task-more summary::after { transition: none; } }
+
+/* ---------- برنامه‌ی هفتگی: پرداخت دوم (نوار رنگی روز، سطح‌های نرم، نشان‌های شیشه‌ای) ---------- */
+.pl-day { box-shadow: 0 18px 30px -24px color-mix(in srgb, var(--pl-c) 70%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--pl-c) 7%, var(--pl-surface)) 0, var(--pl-surface) 120px); }
+.pl-day .pl-day-title { padding: 5px 16px; border-radius: 999px; background: color-mix(in srgb, var(--pl-c) 14%, var(--pl-surface)); border: 1px solid color-mix(in srgb, var(--pl-c) 40%, transparent); letter-spacing: 0; }
+.day-card .day-add { padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--pl-c, var(--plan-title)) 8%, transparent); }
+.day-card .day-add-input { border: 1.5px solid transparent; background: var(--plan-card); box-shadow: 0 1px 0 color-mix(in srgb, var(--plan-ink) 8%, transparent); }
+.day-card .day-add-input::placeholder { color: var(--plan-hint); opacity: .75; }
+.day-card .day-add-input:focus-visible { border-color: var(--pl-c, var(--plan-title)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pl-c, var(--plan-title)) 22%, transparent); }
+.day-card .day-add-btn { position: relative; overflow: hidden; border: 0; color: var(--on-brand); width: 48px; height: 48px; font-size: 0; background: radial-gradient(75% 55% at 35% 10%, rgba(255, 255, 255, .34), transparent 70%), linear-gradient(150deg, color-mix(in srgb, var(--brand) 62%, white) 0, var(--brand) 52%, color-mix(in srgb, var(--brand) 78%, var(--purple)) 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -2px 4px rgba(0, 0, 0, .12), 0 8px 16px -7px color-mix(in srgb, var(--brand) 85%, transparent); transition: transform .15s ease, box-shadow .15s ease, filter .15s ease; }
+/* علامت + با دو میله‌ی دقیقاً وسط‌چین (نه نویسه‌ی متنی که روی خط‌زمینه بالا می‌نشیند) */
+.day-card .day-add-btn::before, .day-card .day-add-btn::after { content: ""; position: absolute; inset-block-start: 50%; inset-inline-start: 50%; width: 18px; height: 3px; margin: 0; border-radius: 2px; background: currentColor; transform: translate(-50%, -50%); box-shadow: 0 1px 2px rgba(0, 0, 0, .2); font-size: 0; text-shadow: none; }
+[dir="rtl"] .day-card .day-add-btn::before, [dir="rtl"] .day-card .day-add-btn::after { transform: translate(50%, -50%); }
+.day-card .day-add-btn::after { width: 3px; height: 18px; inset: 50% auto auto 50%; }
+[dir="rtl"] .day-card .day-add-btn::after { inset: 50% 50% auto auto; }
+.day-card .day-add-btn:hover { filter: saturate(1.1) brightness(1.06); }
+.day-card .day-add-btn:active { transform: scale(.92) rotate(90deg); }
+.day-list-edit > .day-task-edit { border: 1px solid color-mix(in srgb, var(--pl-c, var(--plan-title)) 16%, var(--plan-field-border)); border-inline-start-width: 1px; background: var(--plan-card); overflow: hidden; transition: box-shadow .18s ease, transform .18s ease; }
+.day-list-edit > .day-task-edit::before { content: ""; position: absolute; inset-block: 10px; inset-inline-start: 0; width: 4px; border-radius: 0 4px 4px 0; background: var(--pl-c, var(--plan-title)); }
+[dir="rtl"] .day-list-edit > .day-task-edit::before { border-radius: 4px 0 0 4px; }
+.day-list-edit > .day-task-edit:focus-within { box-shadow: 0 10px 22px -14px color-mix(in srgb, var(--pl-c, var(--plan-title)) 80%, transparent); }
+.day-task-edit .day-task-num { background: linear-gradient(160deg, color-mix(in srgb, var(--pl-c, var(--plan-title)) 80%, var(--plan-card)), var(--pl-c, var(--plan-title))); box-shadow: 0 2px 6px color-mix(in srgb, var(--pl-c, var(--plan-title)) 40%, transparent); }
+.day-task-edit .prio-badge { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); }
+.day-task-edit .day-task-more summary { width: fit-content; padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--plan-hint) 9%, transparent); color: var(--plan-hint); }
+.day-task-edit .day-task-more summary:hover { background: color-mix(in srgb, var(--plan-hint) 15%, transparent); }
+.day-card .day-empty { background: color-mix(in srgb, var(--pl-c, var(--plan-title)) 5%, transparent); color: var(--plan-hint); }
+.day-card .day-empty::before { content: "✎"; display: block; font-size: 22px; margin-bottom: 2px; opacity: .6; }
+.plan-note-fold { border-radius: 14px; background: color-mix(in srgb, var(--pl-accent) 8%, var(--pl-surface)); border: 1px solid color-mix(in srgb, var(--pl-accent) 20%, transparent); }
+@media (prefers-reduced-motion: reduce) { .day-card .day-add-btn, .day-list-edit > .day-task-edit { transition: none; } }
+
+/* ---------- تسک‌ها: مرتب‌تر و هم‌رنگ پنل (بنفشِ برند، لعاب نرم) ---------- */
+.day-list-edit > .day-task-edit { padding: 10px 14px 8px; gap: 2px; background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 5%, var(--plan-card)), var(--plan-card)); border-color: color-mix(in srgb, var(--brand) 16%, var(--plan-field-border)); }
+.day-list-edit > .day-task-edit::before { background: linear-gradient(180deg, color-mix(in srgb, var(--brand) 60%, white), var(--brand)); }
+.day-task-edit .day-task-head { align-items: center; min-height: 48px; }
+.day-task-edit .prio-badge { align-self: center; }
+.day-task-edit .day-task-num { width: 26px; height: 29px; color: var(--on-brand); background: radial-gradient(80% 60% at 35% 12%, rgba(255, 255, 255, .35), transparent 70%), linear-gradient(160deg, color-mix(in srgb, var(--brand) 62%, white), var(--brand)); box-shadow: none; filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--brand) 45%, transparent)); }
+.day-task-edit .day-task-title { font-weight: 800; }
+.day-task-edit .day-task-more { margin-inline-start: 34px; margin-bottom: 2px; }
+.day-task-edit .day-task-more summary { background: color-mix(in srgb, var(--brand) 8%, transparent); color: var(--plan-hint); border: 1px solid color-mix(in srgb, var(--brand) 14%, transparent); }
+.day-task-edit .day-task-title:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent); border-color: var(--brand); }
+.day-card .day-add { background: color-mix(in srgb, var(--brand) 7%, transparent); }
+.day-card .day-add-input:focus-visible { border-color: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 20%, transparent); }
+
+/* سربرگ صفحه‌های فرعی: دکمه‌ی «بازگشت» به اندازه‌ی خودش؛ عنوان جا بگیرد و نشکند */
+.view-head > .btn { width: auto; flex: none; min-width: 88px; padding-inline: var(--space-4); }
+.view-head > .view-title { flex: 1; min-width: 0; margin: 0; }

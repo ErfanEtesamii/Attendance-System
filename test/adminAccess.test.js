@@ -79,13 +79,24 @@ describe('لیست سفید کارمند (default-deny)', () => {
       '/api/admin/notifications/7/read': 'POST',
       '/api/admin/notifications/read-all': 'POST',
       '/api/admin/auth/logout': 'POST',
+      '/api/admin/me/earnings': 'GET', // کارت حقوق «وضعیت من» (قبلاً برای کارمند ۴۰۳ می‌شد)
+      '/api/admin/me/commission?year=1405&month=8': 'GET', // پورسانت فروش خود کاربر
+      '/api/admin/avatars': 'GET', // عکس‌های لیدربرد
+      '/api/admin/avatar/5': 'GET',
+      '/api/admin/sales-team/members': 'GET', // کارت پورسانت اعضا (سرپرست)
+      '/api/admin/sales-team/members/5?year=1405&month=8': 'GET',
+      '/api/admin/sales-team/leaderboard': 'GET', // لیدربرد (مبلغ دیگران در سرور حذف می‌شود)
+      '/api/admin/sales-team/export': 'GET', // اکسل پورسانت (در سرویس فقط ادمین/مالک/سرپرست فروش)
+      '/api/admin/users/5/resume': 'GET', // رزومه‌ی کارمند (غیرِ خود در مسیر ۴۰۳ می‌شود)
+      '/api/admin/me/resume': 'PUT',
+      '/api/admin/me/mbti': 'POST',
       '/api/admin/me/': 'GET',
     };
     for (const [url, method] of Object.entries(samples)) {
       assert.equal(call(employee, method, url).nextCalled, true, `${method} ${url}`);
     }
     // هر الگوی لیست سفید حداقل در یکی از نمونه‌ها پوشش داده شده (اگر کسی ورودی جدید اضافه کند این تست یادآوری می‌کند)
-    assert.equal(EMPLOYEE_ALLOWED.length, 27, 'لیست سفید تغییر کرده؛ ماتریس تست را به‌روز کنید');
+    assert.equal(EMPLOYEE_ALLOWED.length, 38, 'لیست سفید تغییر کرده؛ ماتریس تست را به‌روز کنید');
   });
 
   test('هر چیزی خارج از لیست سفید برای کارمند ۴۰۳ است (از جمله route های آینده)', () => {
@@ -93,6 +104,12 @@ describe('لیست سفید کارمند (default-deny)', () => {
       ['GET', '/api/admin/users'],
       ['POST', '/api/admin/users'],
       ['PATCH', '/api/admin/users/3'],
+      ['PUT', '/api/admin/users/3/resume'], // رزومه‌ی دیگران را فقط ادمین ویرایش می‌کند
+      ['POST', '/api/admin/users/3/mbti'],
+      ['GET', '/api/admin/users/3/hourly-rate'], // بخش «اطلاعات پنل»: مدیریتی
+      ['PUT', '/api/admin/users/3/hourly-rate'],
+      ['GET', '/api/admin/users/3/didar-email'],
+      ['PUT', '/api/admin/users/3/didar-email'],
       ['DELETE', '/api/admin/users/3'],
       ['GET', '/api/admin/users/export'],
       ['GET', '/api/admin/settings'],

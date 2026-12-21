@@ -43,8 +43,9 @@ function setup({ queue, types = [{ id: 1, title: 'استحقاقی' }], users = 
     esc,
     fmt: { num: (n) => String(n), dateLong: (d) => `J(${d})`, dateTime: (d) => `T(${d})`, date: (d) => d, clock: (d) => d, min: (m) => `${m}m` },
     icon: () => '',
-    badge: (cls, text) => `<span class="badge ${esc(cls)}">${esc(text)}</span>`,
+    badge: (cls, text) => `<span class="badge ${esc(cls)}">${esc(text)}</span>`, isRemoteTask: (t) => !!t && t.systemKey === 'remote_work', urgentBadge: (t, txt = '⚡ فوری') => `<span class="badge ${t && t.systemKey === 'remote_work' ? 'blue' : 'red'}">${esc(t && t.systemKey === 'remote_work' ? '🏠 دورکاری' : txt)}</span>`,
     avatar: (name) => `<span class="avatar">${esc(name)}</span>`,
+    glance: Object.assign((o) => `<section class="card pfx"><h2>${esc(o && o.hero && o.hero.title)}</h2>${(o && o.hero && o.hero.actionsHtml) || ''}</section>`, { mount: () => {} }), // glance.js جداگانه تست می‌شود
     LEAVE_TYPE: { leave: 'مرخصی', mission: 'مأموریت' },
     LEAVE_STATUS: { pending: 'در انتظار', approved: 'تأییدشده', rejected: 'ردشده' },
     view(id, def) { AP.views[id] = def; if (def.nav) AP.nav.push({ id, ...def.nav }); },
@@ -156,7 +157,7 @@ describe('UI صف تأیید مرخصی (S4-13b)', () => {
   test('رندر: درخواست به API صف با پیش‌فرض pending/limit می‌رود؛ چک‌باکس و دکمه فقط برای canDecide؛ مانده و هشدار کافی‌نبودن', async () => {
     const items = [
       item({ id: 1, balance: { ...item().balance, remainingAfterApproval: -480, insufficient: true, display: { remaining: minText('۱ روز'), remainingAfterApproval: minText('منفی ۱ روز') } } }),
-      item({ id: 2, canDecide: false, awaitingRole: 'hr', employee: { id: 8, fullName: 'کارمند ب', personnelCode: null, department: null, managerId: 3 }, chain: [{ step: 1, approverRole: 'manager', status: 'approved' }, { step: 2, approverRole: 'hr', status: 'pending' }], balance: { tracked: false } }),
+      item({ id: 2, canDecide: false, awaitingRole: 'admin', employee: { id: 8, fullName: 'کارمند ب', personnelCode: null, department: null, managerId: null }, chain: [{ step: 1, approverRole: 'admin', status: 'pending' }], balance: { tracked: false } }),
     ];
     const { def, calls } = setup({ queue: { items, total: 2, limit: 50, offset: 0 } });
     const { html } = await def.render();
@@ -173,8 +174,8 @@ describe('UI صف تأیید مرخصی (S4-13b)', () => {
     assert.match(html, /مانده کافی نیست/);
     assert.match(html, /منفی ۱ روز/);
     assert.match(html, /این نوع از مانده کسر نمی‌شود/);
-    assert.match(html, /منتظر منابع انسانی/);
-    assert.match(html, /سرپرست \(تأیید\) ← منابع انسانی \(در انتظار\)/, 'زنجیره‌ی دو مرحله‌ای نمایش داده می‌شود');
+    assert.match(html, /منتظر ادمین/);
+    assert.doesNotMatch(html, /زنجیره‌ی تأیید/, 'دیگر زنجیره‌ی چندمرحله‌ای نمایش داده نمی‌شود');
     assert.match(html, /id="q-all"/);
     assert.doesNotMatch(html, /id="q-prev"/, 'زیر یک صفحه ⇒ بدون صفحه‌بندی');
   });

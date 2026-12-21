@@ -55,7 +55,8 @@ function setup({ cur = WEEK(), next = NEXT, prev = null, nextFail = false, daily
   const AP = {
     views: {}, nav: [], state: { me: { id: 7, role: 'employee' } },
     can: (...p) => p.every((x) => perms.includes(x)),
-    esc, icon: () => '', badge: (cls, text) => `<span class="badge ${esc(cls)}">${esc(text)}</span>`, avatar: (n) => `<span>${esc(n)}</span>`,
+    esc, icon: () => '', badge: (cls, text) => `<span class="badge ${esc(cls)}">${esc(text)}</span>`, isRemoteTask: (t) => !!t && t.systemKey === 'remote_work', urgentBadge: (t, txt = '⚡ فوری') => `<span class="badge ${t && t.systemKey === 'remote_work' ? 'blue' : 'red'}">${esc(t && t.systemKey === 'remote_work' ? '🏠 دورکاری' : txt)}</span>`, avatar: (n) => `<span>${esc(n)}</span>`,
+    glance: Object.assign((o) => `<section class="card pfx"><h2>${esc(o && o.hero && o.hero.title)}</h2><p>${(o && o.hero && o.hero.metaHtml) || ''}</p>${(o && o.hero && o.hero.actionsHtml) || ''}</section>`, { mount: () => {} }), // glance.js جداگانه تست می‌شود
     ROLE: { admin: 'ادمین', manager: 'سرپرست', employee: 'کارمند', hr: 'منابع انسانی' },
     fmt: { num: (n) => (n == null ? '—' : String(n)), min: (n) => `${n}د`, clock: (v) => `T:${v}`, date: (v) => `D:${v}`, dateLong: (v) => `L:${v}` },
     $: (s, r) => (r && r.querySelector ? r.querySelector(s) : null),
@@ -103,27 +104,27 @@ describe('render', () => {
   test('هفته‌ی جاری + هفته‌ی بعد از /admin/me/week؛ KPI، امروز، نشان برنامه‌ی بعد و ۷ کارت روز', async () => {
     const { def, urls } = setup();
     const { html } = await def.render();
-    assert.deepEqual(urls, ['/admin/me/week', '/admin/me/week?start=2026-10-24', '/admin/me/tasks/today', '/admin/me/tasks/backfill', '/admin/me/urgent/config', '/admin/me/earnings']);
+    assert.deepEqual(urls, ['/admin/me/week', '/admin/me/week?start=2026-10-24', '/admin/me/tasks/today', '/admin/me/tasks/backfill', '/admin/me/urgent/config', '/admin/me/earnings', '/admin/me/commission']);
     assert.match(html, /وضعیت من/);
     assert.match(html, /<span class="tv">20<\/span><span class="tu">ساعت<\/span>/); assert.match(html, /از 2280د مورد انتظار \(53٪\)/);
     assert.match(html, /روز تأخیر/); assert.match(html, /اضافه‌کاری/); assert.match(html, /تکمیل تسک‌ها/);
     assert.match(html, /امروز · D:2026-10-20/);
     assert.match(html, /حاضر/); assert.match(html, /<bdi>07:30–17:00<\/bdi>/); assert.match(html, /125د/); assert.match(html, /هنوز خارج نشده/);
     assert.match(html, /پیش‌نویس/); // برنامه‌ی هفته‌ی بعد
-    assert.equal((html.match(/class="card day-card/g) || []).length, 7);
+    assert.equal((html.match(/class="msb-day/g) || []).length, 7);
     assert.match(html, /این هفته/);
   });
   test('فقط‌خواندنی: دکمه‌های مدیریتی کارت روز حتی با همه‌ی مجوزها ساخته نمی‌شود', async () => {
     const { def } = setup();
     const { html } = await def.render();
-    assert.doesNotMatch(html, /data-act="(urgent|schedule|seen)"/);
+    assert.doesNotMatch(html, /data-act="(urgent|schedule|day-edit|seen)"/);
     assert.doesNotMatch(html, /day-card-actions/);
   });
   test('عنوان تسک escape می‌شود و تسک واجب نشان 🔒 دارد', async () => {
     const { html } = await setup().def.render();
     assert.doesNotMatch(html, /<b>x<\/b>/);
     assert.match(html, /تسک &lt;b&gt;x&lt;\/b&gt;/);
-    assert.match(html, /🔒 واجب/);
+    assert.match(html, /🔒 گزارش تیم/);
   });
   test('لینک دفترچه فقط با team.week_view', async () => {
     assert.match((await setup().def.render()).html, /data-go="nextplan"/);
@@ -132,7 +133,7 @@ describe('render', () => {
   test('خطای هفته‌ی بعد صفحه را نمی‌شکند؛ پیام جایگزین', async () => {
     const { html } = await setup({ nextFail: true }).def.render();
     assert.match(html, /وضعیت برنامه‌ی هفته‌ی بعد در دسترس نیست/);
-    assert.equal((html.match(/class="card day-card/g) || []).length, 7);
+    assert.equal((html.match(/class="msb-day/g) || []).length, 7);
   });
   test('خطای هفته‌ی جاری به روتر پرتاب می‌شود (صفحه‌ی خطا + تلاش دوباره)', async () => {
     const { AP, def } = setup();
@@ -230,7 +231,7 @@ describe('M3: فهرست تعاملی تسک‌های امروز', () => {
     const { html } = await setup().def.render();
     assert.match(html, /1 از 3 \(33٪\)/);
     assert.match(html, /data-act="undo" data-task="3"/);
-    assert.match(html, /data-act="note" data-task="3"[^>]*>ویرایش توضیح/);
+    assert.match(html, /data-act="note" data-task="3"[^>]*>ویرایش ساعت\/توضیح/);
     assert.doesNotMatch(html, /data-act="(undo|note)" data-task="4"/); // تسک سیستمی پاسخ‌داده‌شده
     assert.match(html, /پاسخ دیرهنگام/);
     assert.match(html, /علت: وقت نشد/); assert.match(html, /توضیح انجام: یادداشت/);
@@ -238,7 +239,7 @@ describe('M3: فهرست تعاملی تسک‌های امروز', () => {
   test('فقط «انجام‌شده» دکمه‌ی توضیح دارد؛ بدون توضیح ⇒ «افزودن توضیح»', async () => {
     const daily = DAILY({ answered: [{ taskId: 8, title: 'الف', status: 'done', canUndo: true }, { taskId: 9, title: 'ب', status: 'partial', reasonCode: 'other', reasonText: 'متن علت', canUndo: true }] });
     const { html } = await setup({ daily }).def.render();
-    assert.match(html, /data-act="note" data-task="8"[^>]*>افزودن توضیح/);
+    assert.match(html, /data-act="note" data-task="8"[^>]*>افزودن ساعت\/توضیح/);
     assert.doesNotMatch(html, /data-act="note" data-task="9"/);
     assert.match(html, /data-act="undo" data-task="9"/);
     assert.match(html, /علت: متن علت/);
@@ -253,7 +254,7 @@ describe('M3: فهرست تعاملی تسک‌های امروز', () => {
     assert.match(html, /ثبت وضعیت تسک‌ها اکنون در دسترس نیست: قطع/);
     assert.doesNotMatch(html, /data-act="answer"/);
     assert.match(html, /تسک &lt;b&gt;x&lt;\/b&gt;/);
-    assert.equal(countOf(html, /class="card day-card/g), 7);
+    assert.equal(countOf(html, /class="msb-day/g), 7);
   });
   test('عنوان تسک و علت escape می‌شوند (XSS)', async () => {
     const daily = DAILY({ tasks: [{ id: 1, title: '<img src=x onerror=1>', isSystem: false }], answered: [{ taskId: 3, title: 'ok', status: 'not_done', reasonText: '<script>1</script>', canUndo: true }] });
@@ -357,7 +358,7 @@ describe('M3: اکشن‌ها (سرور فقط با نشست؛ بدنه بدون
     const { s, note } = await mounted();
     note.click(); await flush();
     const m = s.modals[0];
-    assert.match(m.def.title, /^توضیح انجام: /);
+    assert.match(m.def.title, /^ساعت و توضیح انجام: /);
     assert.match(m.def.body, />یادداشت<\/textarea>/);
     assert.match(m.def.body, /maxlength="500"/);
     const form = { values: { note: '' }, listeners: {}, addEventListener(ev, fn) { this.listeners[ev] = fn; }, querySelector: (q) => (q === '[data-cancel]' ? makeEl() : (q === 'button[type=submit]' ? {} : null)) };

@@ -44,20 +44,24 @@ const cellOf = (v) => (v && typeof v === 'object' ? JSON.stringify(v) : v);
 async function writeXlsx(tables, file) {
   const ExcelJS = require('exceljs');
   const style = require('../../utils/xlsxStyle');
+  const brand = require('../../utils/xlsxBrand'); // ردیف «هوالناظر» + لوگوی فرازهنر، مثل همه‌ی اکسل‌های سامانه
   const wb = new ExcelJS.Workbook();
+  const logoId = brand.registerLogo(wb);
   const used = new Set();
   for (const t of tables.slice(0, 6)) {
     let nm = String(t.name).replace(/[\\/*?:[\]]/g, '_').slice(0, 28) || 'sheet';
     while (used.has(nm)) nm = `${nm.slice(0, 26)}_${used.size}`;
     used.add(nm);
-    const ws = wb.addWorksheet(nm, { views: [{ rightToLeft: true, state: 'frozen', xSplit: 0, ySplit: 1 }], ...style.sheetOptions(used.size - 1) });
+    const ws = wb.addWorksheet(nm, { views: [{ rightToLeft: true, state: 'frozen', xSplit: 0, ySplit: 2 }], ...style.sheetOptions(used.size - 1) });
     const cols = [...new Set(t.rows.slice(0, 500).flatMap((r) => Object.keys(r)))];
     const data = t.rows.slice(0, 5000).map((r) => cols.map((c) => cellOf(r[c])));
     const kinds = style.columnKinds(cols, data);
-    ws.columns = cols.map((c, i) => ({ header: c, key: c, width: Math.min(50, Math.max(14, Math.ceil(c.length * 1.5) + 2, ...data.slice(0, 200).map((d) => Math.ceil(String(d[i] == null ? "" : d[i]).length * 1.2) + 2))) }));
-    style.styleHeader(ws.getRow(1));
+    ws.columns = cols.map((c, i) => ({ key: c, width: Math.min(50, Math.max(14, Math.ceil(c.length * 1.5) + 2, ...data.slice(0, 200).map((d) => Math.ceil(String(d[i] == null ? "" : d[i]).length * 1.2) + 2))) }));
+    brand.addBanner(ws, Math.max(cols.length, 1), { logoId, lastColWidthChars: Math.min(50, Math.max(14, Math.ceil(String(cols[cols.length - 1] || '').length * 1.5) + 2)) });
+    const head = ws.addRow(cols); // سرستون ردیف ۲ (ردیف ۱ هوالناظر است)
+    style.styleHeader(head);
     data.forEach((d, ri) => style.styleBodyRow(ws.addRow(d), ri, kinds));
-    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
+    ws.autoFilter = { from: { row: head.number, column: 1 }, to: { row: head.number, column: cols.length } };
   }
   await wb.xlsx.writeFile(file);
 }
