@@ -48,6 +48,7 @@
     if (!it.endAt) return '<span class="muted">پس از ثبت خروج قابل بررسی است</span>';
     if (it.overlapsOnsite) {
       return `<button type="button" class="btn primary small" data-act="overlap" data-id="${it.id}">⚖️ تصمیم هم‌پوشانی</button>
+        <button type="button" class="btn ghost small" data-act="adjust" data-id="${it.id}">اصلاح ساعت</button>
         <button type="button" class="btn ghost small" data-act="reject" data-id="${it.id}">رد</button>`;
     }
     return `<button type="button" class="btn primary small" data-act="approve" data-id="${it.id}">تأیید</button>
@@ -89,18 +90,24 @@
   }
 
   // اصلاح ساعت (و تأیید): ساعت‌ها «YYYY-MM-DDTHH:MM» محلی ⇒ ISO/UTC با fmt.fromLocalInput
+  // در هم‌پوشانی با حضور حضوری، «اصلاح ساعت» یعنی ادغام با ساعت اصلاح‌شده (یادداشت الزامی؛ مالک معاف)
   function adjust(it) {
+    const on = it.overlapsOnsite ? it.onsiteRecord : null;
+    const canMerge = !it.overlapsOnsite || Boolean(on && on.checkOutTime);
+    const noteRequired = it.overlapsOnsite && !AP.reasonOptional();
+    const overlapInfo = !it.overlapsOnsite ? '' : `<p>حضور حضوری همان روز: ${on ? `${esc(fmt.clock(on.checkInTime))} تا ${on.checkOutTime ? esc(fmt.clock(on.checkOutTime)) : 'خروج ثبت نشده'}` : '—'}. ${canMerge ? 'دورکاری با ساعت زیر در رکورد حضوری <b>ادغام</b> می‌شود (ساعت هم‌زمان یک‌بار شمرده می‌شود).' : '<b>تا خروج حضوری ثبت نشود، ادغام ممکن نیست.</b>'}</p>`;
     AP.modal({
       title: 'اصلاح ساعت و تأیید',
       body: `<form class="form" id="rw-adjust">
         <p class="muted">ساعت ثبت‌شده‌ی کارمند: ${esc(fmt.clock(it.startAt))} تا ${esc(fmt.clock(it.endAt))}. فقط اگر لازم است تغییر دهید؛ استراحت‌ها به بازه‌ی جدید بریده می‌شوند.</p>
+        ${overlapInfo}
         <div class="form-grid">
           <label class="field"><span>شروع</span><input type="datetime-local" name="start" required value="${esc(fmt.toLocalInput(it.approvedStartAt || it.startAt))}" /></label>
           <label class="field"><span>پایان</span><input type="datetime-local" name="end" required value="${esc(fmt.toLocalInput(it.approvedEndAt || it.endAt))}" /></label>
-          <label class="field"><span>یادداشت (اختیاری)</span><textarea name="note" rows="2" maxlength="500"></textarea></label>
+          <label class="field"><span>${noteRequired ? 'یادداشت (الزامی)' : 'یادداشت (اختیاری)'}</span><textarea name="note" rows="2" maxlength="500" ${noteRequired ? 'required' : ''}></textarea></label>
         </div>
         <div class="form-msg"></div>
-        <div class="modal-actions"><button class="btn primary" type="submit">اصلاح و تأیید</button><button class="btn ghost" type="button" data-cancel>انصراف</button></div>
+        <div class="modal-actions"><button class="btn primary" type="submit" ${canMerge ? '' : 'disabled'}>اصلاح و تأیید</button><button class="btn ghost" type="button" data-cancel>انصراف</button></div>
       </form>`,
       onMount(body, m) {
         AP.dates.mount(body);
@@ -112,7 +119,9 @@
           const start = fmt.fromLocalInput(f.start);
           const end = fmt.fromLocalInput(f.end);
           if (!start || !end) { $('.form-msg', form).className = 'form-msg err'; $('.form-msg', form).textContent = 'ساعت شروع و پایان را کامل وارد کنید.'; return; }
-          const r = await AP.attempt(() => AP.api(`/admin/remote-work/${it.id}/approve`, { method: 'POST', body: { approved_start_at: start, approved_end_at: end, ...(f.note ? { review_note: f.note } : {}) } }), 'دورکاری با ساعت اصلاح‌شده تأیید شد.', $('button[type=submit]', form));
+          const note = String(f.note || '').trim();
+          if (noteRequired && !note) { $('.form-msg', form).className = 'form-msg err'; $('.form-msg', form).textContent = 'یادداشت الزامی است.'; return; }
+          const r = await AP.attempt(() => AP.api(`/admin/remote-work/${it.id}/approve`, { method: 'POST', body: { approved_start_at: start, approved_end_at: end, ...(it.overlapsOnsite ? { overlap_decision: 'merge' } : {}), ...(note ? { review_note: note } : {}) } }), 'دورکاری با ساعت اصلاح‌شده تأیید شد.', $('button[type=submit]', form));
           if (!r) return;
           m.close();
           after();
