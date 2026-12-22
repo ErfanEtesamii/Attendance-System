@@ -357,6 +357,16 @@
   // ======================================================
   // ثبت دستی رکورد تردد
   // ======================================================
+  // «7:30» یا «8» (ارقام فارسی/عربی هم قبول است) ⇒ دقیقه؛ خالی ⇒ null؛ نامعتبر ⇒ NaN
+  function parseDuration(value) {
+    const s = String(value || '').trim().replace(/[۰-۹٠-٩]/g, (d) => String(d.charCodeAt(0) & 0xf));
+    if (!s) return null;
+    const m = /^(\d{1,2})(?:\s*:\s*([0-5]\d))?$/.exec(s);
+    if (!m) return NaN;
+    const total = Number(m[1]) * 60 + Number(m[2] || 0);
+    return total <= 1440 ? total : NaN;
+  }
+
   AP.openCreateRecord = async function openCreateRecord({ userId, date } = {}) {
     const users = await AP.loadUsers();
     AP.modal({
@@ -368,6 +378,7 @@
           <label class="field"><span>ساعت ورود</span><input type="datetime-local" name="checkInTime" /></label>
           <label class="field"><span>ساعت خروج</span><input type="datetime-local" name="checkOutTime" /></label>
           <label class="field"><span>وضعیت</span><select name="status">${Object.entries(AP.STATUS_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <label class="field"><span>ساعت مفید (اختیاری)</span><input type="text" name="effective" class="ltr" inputmode="numeric" autocomplete="off" placeholder="مثلاً 7:30 — خالی = خودکار" /></label>
           <label class="field full"><span>${AP.reasonOptional() ? 'دلیل (اختیاری)' : 'دلیل (اجباری)'}</span><textarea name="reason" rows="2" ${AP.reasonOptional() ? '' : 'required'}></textarea></label>
         </div>
         <div class="form-msg"></div>
@@ -377,8 +388,14 @@
         $('form', b).addEventListener('submit', async (e) => {
           e.preventDefault();
           const f = AP.formData(e.target);
+          const effectiveMinutes = parseDuration(f.effective);
+          if (Number.isNaN(effectiveMinutes)) {
+            const m = $('.form-msg', b); m.className = 'form-msg err'; m.textContent = 'ساعت مفید را به شکل ساعت:دقیقه وارد کنید (مثلاً 7:30).';
+            return;
+          }
           try {
             await AP.api('/admin/attendance-records', { method: 'POST', body: {
+              effectiveMinutes,
               userId: Number(f.userId), date: f.date, status: f.status, reason: f.reason,
               checkInTime: fmt.fromLocalInput(f.checkInTime), checkOutTime: fmt.fromLocalInput(f.checkOutTime) } });
             h.close();

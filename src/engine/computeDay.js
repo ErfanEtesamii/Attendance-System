@@ -532,7 +532,7 @@ function subtractWindows([a, b], wins) { // [a,b] منهای پنجره‌ها �
   return pieces;
 }
 
-function computeDay(args = {}) {
+function computeDayAuto(args = {}) {
   const { remoteWindows } = args;
   const base = computeDayCore(args);
   const wins = mergeWindows(remoteWindows);
@@ -586,6 +586,14 @@ function computeDay(args = {}) {
   out.remoteMinutes = remoteMinutes;
   out.remoteDetail = { idle, remoteGross: remoteGrossMin, remoteBreak: remoteBreakMin, onsiteEffective: Math.max(0, Math.min(onsite.effective, out.effective)), onsiteBreak: onsite.break, onsiteBreakPaid: onsite.breakPaid, onsiteBreakUnpaid: onsite.breakUnpaid, onsiteBreakAuto: onsite.breakAuto, credited: credited.map(([a, b]) => [a, b]), full: wins.map(([a, b]) => [a, b]) };
   return out;
+}
+
+// ساعت مفیدِ دستی (ثبت دستی رکورد توسط ادمین) عددِ نهایی است و جای محاسبه‌ی خودکار را می‌گیرد؛ تأخیر/زودرفتن/اضافه‌کاری دست‌نخورده می‌مانند.
+function computeDay(args = {}) {
+  const day = computeDayAuto(args);
+  const raw = args.record ? args.record.manual_effective_minutes : null;
+  if (raw === null || raw === undefined || day.effective === null) return day;
+  return { ...day, effective: Number(raw), effectiveWithMission: Number(raw) };
 }
 
 module.exports = { mergeWindows, subtractWindows, computeDay, hhmmToMinutes, sumBreakMinutes, resolveShiftParams };
