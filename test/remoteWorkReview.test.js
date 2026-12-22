@@ -173,4 +173,15 @@ describe('بررسی دورکاری: رد، هم‌پوشانی، دسته‌ا�
     const recs = db.prepare('SELECT record_date, via_remote FROM attendance_records WHERE user_id = ?').all(u.id);
     assert.deepEqual(recs.map((r) => [r.record_date, r.via_remote]), [['2026-10-13', 1]]);
   });
+  test('merge با ساعت اصلاح‌شده (دکمه‌ی «اصلاح ساعت» در ردیف هم‌پوشان): ساعت جدید ذخیره و در رکورد حضوری لحاظ می‌شود', () => {
+    const u = F.makeUser({ managerId: U.mgr.id });
+    const recId = onsite(u, D3, '04:30:00', '12:00:00');
+    const s = mk(u, D3, '11:00:00', '15:00:00');
+    const r = svc.approve(U.mgr, s, { approvedStartAt: `${D3}T12:00:00.000Z`, approvedEndAt: `${D3}T14:00:00.000Z`, overlapDecision: 'merge', reviewNote: 'اصلاح' }, { now });
+    assert.ok(r.ok && r.outcome === 'merged');
+    const row = repo.findSessionFull(s);
+    assert.deepEqual([row.approved_start_at, row.approved_end_at], [`${D3}T12:00:00.000Z`, `${D3}T14:00:00.000Z`]);
+    const rec = db.prepare('SELECT check_in_time i, check_out_time o FROM attendance_records WHERE id = ?').get(recId);
+    assert.deepEqual([rec.i, rec.o], [`${D3}T04:30:00.000Z`, `${D3}T14:00:00.000Z`]);
+  });
 });
