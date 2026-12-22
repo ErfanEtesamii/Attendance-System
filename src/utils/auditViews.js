@@ -16,7 +16,7 @@ const supervisorView = (u) => pick(u, ['manager_id']);
 const supervisorOverrideView = (o) => pick(o, ['value']);
 // فاز D (بخش ۲): جانشین یک سرپرست (entityType='supervisor_deputy'؛ entityId = شناسه‌ی سرپرست)
 const supervisorDeputyView = (u) => pick(u, ['deputy_id']);
-const attendanceRecordView = (r) => pick(r, ['record_date', 'check_in_time', 'check_out_time', 'status']);
+const attendanceRecordView = (r) => ({ ...pick(r, ['record_date', 'check_in_time', 'check_out_time', 'status']), ...(r && r.manual_effective_minutes != null ? { manual_effective_minutes: r.manual_effective_minutes } : {}) });
 const breakView = (b) => pick(b, ['break_type', 'start_time', 'end_time']);
 const leaveRequestView = (l) => pick(l, ['leave_type', 'start_date', 'end_date', 'status', 'reason', 'unit', 'half_day_part', 'start_time', 'end_time', 'duration_minutes', 'substitute_user_id', 'attachment_id']);
 const disputeView = (d) => pick(d, ['status']);

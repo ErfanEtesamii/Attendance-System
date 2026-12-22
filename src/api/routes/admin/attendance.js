@@ -320,7 +320,7 @@ router.patch('/admin/attendance-records/:id/segments/:seq', requirePermission('r
 router.post('/admin/attendance-records', requirePermission('records.edit'), quotaGuard.forNewRecord, (req, res) => {
   const reason = requireReason(req, res);
   if (reason === null) return undefined;
-  const { userId, date, checkInTime, checkOutTime, status } = req.body || {};
+  const { userId, date, checkInTime, checkOutTime, status, effectiveMinutes } = req.body || {};
   const user = usersRepository.findById(parseInt(userId, 10));
   if (!user) return res.status(404).json({ error: 'کارمند یافت نشد.' });
   if (!canAccessUser(req.adminUser, user.id)) return res.status(403).json({ error: 'به این کارمند دسترسی ندارید.' });
@@ -330,6 +330,13 @@ router.post('/admin/attendance-records', requirePermission('records.edit'), quot
   if (ci === 'INVALID' || co === 'INVALID') return res.status(400).json({ error: 'ساعت نامعتبر است.' });
   if (ci && co && new Date(co) < new Date(ci)) {
     return res.status(400).json({ error: 'ساعت خروج نمی‌تواند قبل از ورود باشد.' });
+  }
+  const eff = effectiveMinutes === undefined || effectiveMinutes === null || effectiveMinutes === '' ? null : Number(effectiveMinutes);
+  if (eff !== null && (!Number.isInteger(eff) || eff < 0 || eff > 1440)) {
+    return res.status(400).json({ error: 'ساعت مفید نامعتبر است (بین ۰ تا ۲۴ ساعت).' });
+  }
+  if (eff !== null && (!ci || !co)) {
+    return res.status(400).json({ error: 'برای ثبت ساعت مفید، ساعت ورود و خروج هر دو لازم است.' });
   }
   const st = STATUSES.includes(status) ? status : 'normal';
   const existing = getDb()
@@ -341,7 +348,7 @@ router.post('/admin/attendance-records', requirePermission('records.edit'), quot
   const lock = monthLock.guard(req, res, { from: date, reason });
   if (lock === false) return undefined;
   const created = attendanceRepository.createManual({
-    userId: user.id, recordDate: date, checkInTime: ci, checkOutTime: co, status: st,
+    userId: user.id, recordDate: date, checkInTime: ci, checkOutTime: co, status: st, effectiveMinutes: eff,
   });
   monthLock.adjust(req, lock, { action: 'attendance_record_manually_created', entityType: 'attendance_record', entityId: created.id, userId: user.id, date });
   auditChange(req, {
