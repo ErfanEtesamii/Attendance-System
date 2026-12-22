@@ -4,8 +4,8 @@
 (function () {
   'use strict';
 
-  const tg = window.Telegram ? window.Telegram.WebApp : null;
   const bale = window.Bale ? window.Bale.WebApp : null;
+  const tg = !bale && window.Telegram ? window.Telegram.WebApp : null;
   const TGI = window.MiniAppTelegram && window.MiniAppTelegram.create
     ? window.MiniAppTelegram.create(tg, document)
     : {
@@ -27,9 +27,10 @@
 
   // initData خام (امضاشده توسط تلگرام) - همین رشته مستقیم برای سرور فرستاده می‌شود
   // تا سرور خودش اعتبارش را تأیید کند؛ کلاینت هیچ داده‌ی هویتی را «ادعا» نمی‌کند.
-  // telegram-web-app.js داخل بله هم window.Telegram می‌سازد ولی initData آن خالی است
+  // telegram-web-app.js داخل بله هم window.Telegram می‌سازد؛ به همین دلیل بالاتر، در صورت وجود window.Bale
+  // اصلاً tg ست نمی‌شود تا اشتباهی مسیر احراز هویت تلگرام انتخاب نشود.
   const tgInitData = tg ? tg.initData : '';
-  const baleInitData = !tgInitData && bale ? bale.initData : '';
+  const baleInitData = bale ? (bale.initData || '') : '';
   const initData = tgInitData || baleInitData || '';
   const escapeHtml = window.SafeHtml ? window.SafeHtml.esc : (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // محیط‌های قدیمی/تست ممکن است URLSearchParams یا location کامل نداشته باشند.
