@@ -57,20 +57,20 @@ function buildJobs(bot) {
     // این Job هر روز اجرا می‌شود ولی فقط وقتی «امروز روز اول یک ماه شمسی است» گزارش ماه شمسی قبلی را ارسال می‌کند.
     // (روزهای دیگر هم در job_runs به‌صورت «موفق» ثبت می‌شود: یعنی Job اجرا شد و کاری لازم نبود.)
     { name: 'monthlyReport', run: () => (isFirstDayOfJalaliMonth() ? runAll(() => sendMonthlyReport(bot), () => sendMonthlyXlsxReports(bot), () => sendEmployeeZipReports(bot)) : undefined) },
-    { name: 'autoCloseIncomplete', run: () => autoCloseIncompleteRecords() },
-    { name: 'markNonWorkingDays', run: () => markNonWorkingDays() },
+    { name: 'autoCloseIncomplete', enabled: () => config.runMaintenanceJobs, run: () => autoCloseIncompleteRecords() },
+    { name: 'markNonWorkingDays', enabled: () => config.runMaintenanceJobs, run: () => markNonWorkingDays() },
     // بک‌آپ روزانه (S2-1a): db.backup() به BACKUP_DIR/daily-YYYYMMDD-HHmm.db
-    { name: 'dailyBackup', run: () => runDailyBackup() },
+    { name: 'dailyBackup', enabled: () => config.runMaintenanceJobs, run: () => runDailyBackup() },
     // آرشیو ماهانه‌ی audit (S2-6b/6c): تنظیم auditArchiveEnabled خاموش ⇒ dry-run (شمارش + لاگ)، روشن ⇒ انتقال واقعی با batch
-    { name: 'auditArchive', run: () => runAuditArchive() },
+    { name: 'auditArchive', enabled: () => config.runMaintenanceJobs, run: () => runAuditArchive() },
     // یادآوری تأیید مرخصی/ماموریت (بدون ارجاع خودکار): تنظیم leaveApprovalReminderHours؛ خاموش ⇒ فقط یادآوری ثابت ماموریت
     { name: 'leaveApprovalReminder', run: () => runLeaveApprovalReminder() },
     // یادآوری مهلت ساعتیِ تسک فوری (E1): فقط تسک‌های فوریِ امروزِ بی‌پاسخ؛ بدون تسک فوری ⇒ بی‌اثر
     { name: 'urgentTaskReminder', run: () => runUrgentTaskReminder() },
     // ساخت خودکار تسک واجب «بررسی گزارش روز قبل تیم» برای سرپرست‌ها (H5): هفته‌ی جاری و بعد؛ idempotent، بدون زیردست ⇒ بی‌اثر
-    { name: 'teamReviewEnsure', run: () => runTeamReviewEnsure() },
+    { name: 'teamReviewEnsure', enabled: () => config.runMaintenanceJobs, run: () => runTeamReviewEnsure() },
     // نگهداری ماهانه‌ی دیتابیس (S2-7b): cleanup جدول‌های فرعی ← ANALYZE/optimize ← VACUUM (فقط با فضای دیسک کافی)
-    { name: 'dbMaintenance', run: () => runDbMaintenance() },
+    { name: 'dbMaintenance', enabled: () => config.runMaintenanceJobs, run: () => runDbMaintenance() },
     // Watchdog: فقط شکست‌هایش در job_runs ثبت می‌شود (هر ۵ دقیقه، موفقیت‌ها ردیف‌های بی‌ارزش زیاد می‌ساختند)
     { name: 'watchdog', enabled: () => config.monitor.watchdogEnabled, opts: { recordSuccess: false }, run: () => runWatchdog({ bot }) },
   ];

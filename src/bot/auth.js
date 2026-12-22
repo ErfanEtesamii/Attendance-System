@@ -3,6 +3,7 @@
 
 const usersRepository = require('../repositories/usersRepository');
 const { hasPermission } = require('../middleware/permissions');
+const config = require('../config');
 
 const NOT_REGISTERED_MESSAGE =
   'شما در سیستم ثبت نیستید. لطفاً این عدد را به ادمین بدهید تا شما را در سیستم ثبت کند:\n\n';
@@ -14,6 +15,7 @@ function getRegisteredUser(telegramUserId) {
 }
 
 function notRegisteredMessage(telegramUserId) {
+  if (config.shareDbWithTelegram) return 'حساب بله شما هنوز به سیستم وصل نشده است.\n\nکد پرسنلی خود را همین‌جا (به‌صورت یک پیام) بفرستید تا حسابتان وصل شود. اگر کد را ندارید از مدیر بپرسید.';
   return NOT_REGISTERED_MESSAGE + `\`${telegramUserId}\``;
 }
 

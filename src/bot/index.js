@@ -11,6 +11,7 @@ const panelLinks = require('./panelLinks');
 const { instrumentBot } = require('../utils/botHealth');
 
 const { handleStart } = require('./commands/start');
+const { handleLinkAttempt } = require('./linkAccount');
 const { handlePanelLogin } = require('./commands/panelLogin');
 const { handleHelp } = require('./commands/help');
 const { handleStatus } = require('./commands/status');
@@ -76,6 +77,14 @@ function createBot() {
     }
     if (!msg.text || msg.text.startsWith('/')) return;
     const chatId = msg.chat.id;
+
+    // دیتابیس مشترک با تلگرام: کارمندِ هنوز وصل‌نشده با ارسال کد پرسنلی به کاربر موجود وصل می‌شود
+    try {
+      if (await handleLinkAttempt(bot, msg)) return;
+    } catch (err) {
+      console.error('[bot] خطا در اتصال حساب بله:', err.message);
+      return;
+    }
 
     // E1/E2: دکمه‌های منوی اصلی — پیش از مسیر session؛ تطبیق دقیق متن و چک نقش سمت سرور در menuRouter
     try {

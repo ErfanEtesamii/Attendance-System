@@ -48,7 +48,7 @@ function snapshot(db) {
   for (const t of userTables(db).filter((n) => !OPERATIONAL.includes(n))) {
     out[t] = db.prepare(`SELECT * FROM "${t}" ORDER BY rowid`).all().map((r) => {
       const row = { ...r };
-      if (t === 'users') { delete row.session_version; delete row.shift_id; delete row.hourly_rate_kt; delete row.deputy_id; delete row.insurance_deduction_toman; delete row.didar_email; /* ۰۶۳ */ } // shift_id: ۰۰۹؛ نرخ: ۰۴۳
+      if (t === 'users') { delete row.session_version; delete row.shift_id; delete row.hourly_rate_kt; delete row.deputy_id; delete row.insurance_deduction_toman; delete row.didar_email; /* ۰۶۳ */ delete row.bale_user_id; /* ۰۷۸ */ } // shift_id: ۰۰۹؛ نرخ: ۰۴۳
       // leave_type_id/rejected_reason: migration ۰۱۴ (S4-7b) — ستون‌های جدید؛ نگاشت و حفظ داده در test/leaveRequestType.test.js بررسی می‌شود
       if (t === 'leave_requests') { delete row.source; delete row.destination; /* migration ۰۲۳ (C1) */ delete row.leave_type_id; delete row.rejected_reason; delete row.unit; delete row.half_day_part; delete row.start_time; delete row.end_time; delete row.duration_minutes; delete row.current_step; delete row.substitute_user_id; delete row.attachment_id; delete row.attachment_mime; delete row.attachment_size; delete row.attachment_name; } // ستون‌های ۰۱۵ (S4-8a): test/leaveUnits.test.js
       // ستون‌های kind/half_end_time/scope/department (migration ۰۱۰، S3-7b) روی ردیف‌های قدیمی مقدار پیش‌فرض می‌گیرند؛ در تست migration 010 جدا بررسی می‌شوند
@@ -259,7 +259,8 @@ describe('rebuildTable — تغییر CHECK روی جدول مرجع‌شده', 
     session_version INTEGER NOT NULL DEFAULT 0,
     shift_id INTEGER, -- migration ۰۰۹ (S3-6a)؛ بدون FK چون این fixture جدول work_shifts ندارد
     hourly_rate_kt INTEGER NULL CHECK (hourly_rate_kt IS NULL OR hourly_rate_kt >= 0),
-    deputy_id INTEGER REFERENCES users(id) ON DELETE SET NULL -- migration ۰۵۴
+    deputy_id INTEGER REFERENCES users(id) ON DELETE SET NULL, -- migration ۰۵۴
+    bale_user_id TEXT -- migration ۰۷۸
   )`;
 
   function migrationSource(foreignKeysLine) {
@@ -355,7 +356,7 @@ describe('migration 002 — session_version', () => {
     assert.equal(usersAfter.length, usersBefore.length);
     usersAfter.forEach((u, i) => {
       assert.equal(u.session_version, 0);
-      const { session_version: _sv, shift_id: _shift, hourly_rate_kt: _rate, deputy_id: _dep, insurance_deduction_toman: _ins, didar_email: _de, ...rest } = u; // ستون نرخ: migration ۰۴۳
+      const { session_version: _sv, shift_id: _shift, hourly_rate_kt: _rate, deputy_id: _dep, insurance_deduction_toman: _ins, didar_email: _de, bale_user_id: _bu, ...rest } = u; // ستون نرخ: migration ۰۴۳
       assert.deepEqual(rest, usersBefore[i]);
     });
   });

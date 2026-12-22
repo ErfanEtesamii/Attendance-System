@@ -1,16 +1,24 @@
 const { getDb } = require('../db/connection');
+const config = require('../config');
+
+// حالت اشتراک با تلگرام: «آیدی پلتفرم» در ستون bale_user_id است و در خروجی با نام telegram_user_id دیده می‌شود،
+// تا همه‌ی کدهای بات/اعلان (که user.telegram_user_id را مقصد پیام می‌گیرند) بدون تغییر به آیدی بله پیام بدهند.
+function idColumn() { return config.shareDbWithTelegram ? 'bale_user_id' : 'telegram_user_id'; }
 
 // Phase 20: نرخ ساعتی (hourly_rate_kt) یک داده‌ی حساس است و عمداً در «SELECT *» نمی‌آید تا هیچ route/خروجی/لاگی
 // که ردیف کاربر را کامل برمی‌گرداند آن را درز ندهد. فقط getHourlyRateKt / setHourlyRateKt به آن دست می‌زنند.
 const SENSITIVE_COLUMNS = new Set(['hourly_rate_kt', 'insurance_deduction_toman']);
 const columnListCache = new WeakMap();
 function userColumns(db) {
-  let list = columnListCache.get(db);
-  if (!list) {
-    list = db.prepare("PRAGMA table_info('users')").all().map((c) => c.name).filter((n) => !SENSITIVE_COLUMNS.has(n)).join(', ');
-    columnListCache.set(db, list);
+  const mode = idColumn();
+  let entry = columnListCache.get(db);
+  if (!entry || entry.mode !== mode) {
+    let names = db.prepare("PRAGMA table_info('users')").all().map((c) => c.name).filter((n) => !SENSITIVE_COLUMNS.has(n));
+    if (mode === 'bale_user_id') names = names.filter((n) => n !== 'telegram_user_id' && n !== 'bale_user_id').concat('bale_user_id AS telegram_user_id');
+    entry = { mode, list: names.join(', ') };
+    columnListCache.set(db, entry);
   }
-  return list;
+  return entry.list;
 }
 
 // owner جزو کارمندان شرکت نیست: به‌طور پیش‌فرض در فهرست نمی‌آید (کارمندان، حضور و غیاب، گزارش‌ها، عملکرد).
@@ -42,18 +50,23 @@ function listByDeputy(deputyId) {
 
 function findByTelegramId(telegramUserId) {
   const db = getDb();
-  return db.prepare(`SELECT ${userColumns(db)} FROM users WHERE telegram_user_id = ?`).get(telegramUserId);
+  return db.prepare(`SELECT ${userColumns(db)} FROM users WHERE ${idColumn()} = ?`).get(telegramUserId);
 }
 
 function createUser({ telegramUserId, fullName, personnelCode, department, role, managerId }) {
   const db = getDb();
   const result = db
     .prepare(
-      `INSERT INTO users (telegram_user_id, full_name, personnel_code, department, role, manager_id)
+      `INSERT INTO users (${idColumn()}, full_name, personnel_code, department, role, manager_id)
        VALUES (?, ?, ?, ?, ?, ?)`
     )
     .run(telegramUserId || null, fullName, personnelCode || null, department || null, role || 'employee', managerId || null);
   return findById(result.lastInsertRowid);
+}
+
+function findByPersonnelCode(code) {
+  const db = getDb();
+  return db.prepare(`SELECT ${userColumns(db)} FROM users WHERE personnel_code = ?`).get(String(code));
 }
 
 function updateUser(id, fields) {
@@ -76,7 +89,7 @@ function updateUser(id, fields) {
     }
   }
 
-  const setClause = keys.map((k) => `${k} = ?`).join(', ');
+  const setClause = keys.map((k) => `${k === 'telegram_user_id' ? idColumn() : k} = ?`).join(', ');
   const values = keys.map((k) => fields[k]);
   const bumpSql = bump ? ', session_version = session_version + 1' : '';
   db.prepare(`UPDATE users SET ${setClause}${bumpSql}, updated_at = datetime('now') WHERE id = ?`).run(...values, id);
@@ -230,6 +243,7 @@ module.exports = {
   findById,
   listByDeputy,
   findByTelegramId,
+  findByPersonnelCode,
   createUser,
   updateUser,
   deactivateUser,

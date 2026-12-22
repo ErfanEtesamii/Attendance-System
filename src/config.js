@@ -105,6 +105,12 @@ const config = {
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
   // توکن بازوی بله از @botfather در بله. در صورت تنظیم، کانال عملیاتی سیستم بله است.
   baleBotToken: process.env.BALE_BOT_TOKEN || '',
+  // اشتراک دیتابیس با نسخه‌ی تلگرام: آیدی بله در ستون جدا (bale_user_id) نگه‌داری می‌شود و ستون telegram_user_id دست‌نخورده می‌ماند.
+  shareDbWithTelegram: String(process.env.SHARE_DB_WITH_TELEGRAM || '').toLowerCase() === 'true',
+  // در حالت اشتراک، Jobهای نگهداری/نوشتن دیتابیس فقط در پروسه‌ی تلگرام اجرا می‌شوند (جلوگیری از اجرای دوباره)
+  runMaintenanceJobs: process.env.RUN_MAINTENANCE_JOBS
+    ? String(process.env.RUN_MAINTENANCE_JOBS).toLowerCase() === 'true'
+    : String(process.env.SHARE_DB_WITH_TELEGRAM || '').toLowerCase() !== 'true',
   baleBotUsername: process.env.BALE_BOT_USERNAME || '',
 
   // آدرس Mini App برای دکمه منوی بات (فعلاً placeholder - Mini App واقعی در فاز ۴ ساخته می‌شود).
