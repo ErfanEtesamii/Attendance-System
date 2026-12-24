@@ -90,6 +90,10 @@ Employee check-in / check-out / break tracking through a **Telegram bot** and a 
 - A watchdog that sends Telegram alerts to admins (disk, polling, Jobs, backup) and records Job runs
 - **Android alarm app** (separate project, see [Android Alarm App](#android-alarm-app)): a synchronized break / lunch / end-of-work alarm on the phones of employees who are in the office, plus one-off alarms and device management from the panel
 
+### Home page (web panel)
+
+After sign-in, an empty address hash opens `#/home`: a full-screen Persian garden image (day/night by theme, portrait variant at 900px and below) with a Tehran-time greeting and the Jalali date. Every role can see it; it has no menu item and makes no API call. Direct links and `?go=` keep their destination, and the sidebar logo links back home. Images are `public/images/home-*.webp`.
+
 ## Payroll and Payslips
 
 Payroll (`GET /api/admin/payroll`, panel: **Payroll**) is computed from the same monthly report as every other export, so useful hours match the analytic report exactly (re-entry segments are summed; days with an open dispute or a missing check-out are excluded). Hourly rate and the monthly **insurance deduction** (toman) are stored per employee as *sensitive columns*: they are excluded from `SELECT *` and only returned to roles with `payroll.read`.

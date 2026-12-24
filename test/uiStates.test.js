@@ -123,6 +123,7 @@ describe('توست به‌جای alert/confirm و تأیید عملیات مخر
 // فهرست پوشش صفحه‌ها (همان جدول docs/DOCUMENTATION.md): هر صفحه‌ی ثبت‌شده در AP.view باید اینجا باشد.
 const PAGES = {
   // name: [فایل، حالت خالی چطور: 'inline' | 'chart' | 'helper' | 'n/a']
+  home: ['views-home.js', 'n/a'], // «خانه»: فقط سلام و تاریخ روی تصویر؛ داده و حالت خالی ندارد
   reports: ['views-admin.js', 'inline'], broadcast: ['views-admin.js', 'n/a'], settings: ['views-admin.js', 'inline'], holidays: ['views-admin.js', 'inline'],
   audit: ['views-admin.js', 'inline'], system: ['views-admin.js', 'n/a'], status: ['views-admin.js', 'n/a'], analytics: ['views-analytics.js', 'chart'],
   teamCalendar: ['views-calendar.js', 'helper'], dashboard: ['views-main.js', 'inline'], live: ['views-main.js', 'inline'], employees: ['views-main.js', 'inline'],

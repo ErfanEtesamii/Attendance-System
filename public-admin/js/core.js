@@ -510,7 +510,7 @@
 
   function parseHash() {
     const m = location.hash.replace(/^#\/?/, '').split('/');
-    return { id: m[0] || 'dashboard', param: m[1] || null };
+    return { id: m[0] || 'home', param: m[1] || null };
   }
 
   // صفحه‌ی اول: داشبورد (اگر مجوزش را دارد) ← پروفایل خودش ← اولین صفحه‌ی مجاز ← null (هیچ صفحه‌ای مجاز نیست)
