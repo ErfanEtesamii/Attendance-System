@@ -21,7 +21,7 @@ html.ap-home body { background: transparent; }
 html.ap-home body::after { display: none; }
 html.ap-home body::before {
   content: ""; position: fixed; inset: 0; width: auto; height: auto; border-radius: 0; z-index: -1; pointer-events: none; filter: none;
-  background: var(--home-image) center top / cover no-repeat;
+  background: var(--home-image) var(--home-pos, right) top / cover no-repeat;
   opacity: 0;
 }
 html.ap-home.ap-home-ready body::before { opacity: 1; transition: opacity .4s ease; }
@@ -37,14 +37,34 @@ html.ap-home .topbar .icon-btn, html.ap-home .topbar-date, html.ap-home .search-
   html.ap-home .sidebar { opacity: .94; }
 }
 
-/* ---------- سلام و تاریخ ---------- */
+/* ---------- سلام و تاریخ: در آسمان، کنار ماه (روز و شب یک جا) ----------
+   --home-u = اندازه‌ی یک پیکسل تصویر روی صفحه (همان مقیاس cover)، تا متن همراه تصویر جابه‌جا شود.
+   دسکتاپ (۱۶۷۲×۹۴۱، چسبیده به راست): وسطِ فاصله‌ی تابلوی مغازه (x=۱۰۹۰) تا منوی کناری (۲۷۲px)؛ ماه در x=۱۱۹۰. */
+html.ap-home { --home-u: max(calc(100vw / 1672), calc(100vh / 941)); }
+html.ap-home .page > * { animation: none; } /* transform مانع position:fixed نسبت به صفحه می‌شود */
 .home-hello {
-  width: fit-content; max-width: 100%; margin: clamp(8px, 3vh, 36px) auto 0; padding: 18px 36px; text-align: center; color: var(--home-ink);
+  position: fixed; z-index: 1; width: max-content; margin: 0; padding: 10px 14px; text-align: center; color: var(--home-ink);
+  left: calc(100vw - var(--home-u) * 291 - 136px);
+  top: max(112px, calc(var(--home-u) * 150));
+  max-width: max(180px, calc(var(--home-u) * 582 - 276px));
+  transform: translate(-50%, -50%);
   background: radial-gradient(closest-side, color-mix(in srgb, var(--home-halo) 72%, transparent), color-mix(in srgb, var(--home-halo) 48%, transparent) 60%, transparent);
   text-shadow: 0 0 10px var(--home-halo), 0 1px 2px var(--home-halo);
 }
-.home-hello h1 { margin: 0; color: inherit; font-size: clamp(1.4rem, 3.2vw, 2.3rem); line-height: 1.7; overflow-wrap: anywhere; }
-.home-hello p { margin: 0; color: inherit; font-size: var(--fs-md); font-weight: 600; }
+.home-hello h1 { margin: 0; color: inherit; font-size: clamp(1rem, 1.3vw, 1.6rem); line-height: 1.7; overflow-wrap: anywhere; }
+.home-hello p { margin: 0; color: inherit; font-size: var(--fs-sm); font-weight: 600; }
+
+/* موبایل (۹۴۱×۱۶۷۲، وسط‌چین): ماه در (۷۹۵، ۲۶۰)؛ متن درست جلوی آن */
+@media (max-width: 900px) {
+  html.ap-home { --home-pos: center; --home-u: max(calc(100vw / 941), calc(100vh / 1672)); }
+  .home-hello {
+    left: calc(50vw + var(--home-u) * 284);
+    top: calc(var(--home-u) * 260);
+    max-width: calc(50vw + var(--home-u) * 284 - 8px);
+    transform: translate(-100%, -50%);
+  }
+  .home-hello h1 { font-size: clamp(1.1rem, 2.8vw, 1.5rem); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   html.ap-home.ap-home-ready body::before { transition: none; }
