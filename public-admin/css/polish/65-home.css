@@ -5,20 +5,13 @@
 .sidebar a.brand-mark { text-decoration: none; }
 .sidebar a.brand-mark:focus-visible { outline: 2px solid var(--rail-text); outline-offset: 2px; }
 
-/* ---------- تصویر هر تم ---------- */
-html.ap-home,
-html.ap-home[data-theme="dark"] { --home-image: url('/images/home-night.webp'); }
-html.ap-home[data-theme="light"] { --home-image: url('/images/home-day.webp'); }
-@media (prefers-color-scheme: light) {
-  html.ap-home:not([data-theme]) { --home-image: url('/images/home-day.webp'); }
-}
+/* ---------- تصویر روز/شب (بر اساس طلوع و غروب تهران، مستقل از تم) ----------
+   رنگ سلام هم با تصویر عوض می‌شود؛ --on-accent در هر دو تم تیره و --rail-text در هر دو تم روشن است. */
+html.ap-home { --home-image: url('/images/home-day.webp'); --home-ink: var(--on-accent); --home-halo: var(--rail-text); }
+html.ap-home.ap-home-night { --home-image: url('/images/home-night.webp'); --home-ink: var(--rail-text); --home-halo: var(--rail); }
 @media (max-width: 900px) {
-  html.ap-home,
-  html.ap-home[data-theme="dark"] { --home-image: url('/images/home-night-mobile.webp'); }
-  html.ap-home[data-theme="light"] { --home-image: url('/images/home-day-mobile.webp'); }
-}
-@media (max-width: 900px) and (prefers-color-scheme: light) {
-  html.ap-home:not([data-theme]) { --home-image: url('/images/home-day-mobile.webp'); }
+  html.ap-home { --home-image: url('/images/home-day-mobile.webp'); }
+  html.ap-home.ap-home-night { --home-image: url('/images/home-night-mobile.webp'); }
 }
 
 /* ---------- زمینه: تصویر قبلی خاموش، تصویر خانه پشت همه‌چیز ---------- */
@@ -46,12 +39,12 @@ html.ap-home .topbar .icon-btn, html.ap-home .topbar-date, html.ap-home .search-
 
 /* ---------- سلام و تاریخ ---------- */
 .home-hello {
-  width: fit-content; max-width: 100%; margin: clamp(8px, 3vh, 36px) auto 0; padding: 18px 36px; text-align: center; color: var(--text);
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--bg) 72%, transparent), color-mix(in srgb, var(--bg) 48%, transparent) 60%, transparent);
-  text-shadow: 0 0 10px var(--bg), 0 1px 2px var(--bg);
+  width: fit-content; max-width: 100%; margin: clamp(8px, 3vh, 36px) auto 0; padding: 18px 36px; text-align: center; color: var(--home-ink);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--home-halo) 72%, transparent), color-mix(in srgb, var(--home-halo) 48%, transparent) 60%, transparent);
+  text-shadow: 0 0 10px var(--home-halo), 0 1px 2px var(--home-halo);
 }
-.home-hello h1 { margin: 0; font-size: clamp(1.4rem, 3.2vw, 2.3rem); line-height: 1.7; overflow-wrap: anywhere; }
-.home-hello p { margin: 0; font-size: var(--fs-md); font-weight: 600; }
+.home-hello h1 { margin: 0; color: inherit; font-size: clamp(1.4rem, 3.2vw, 2.3rem); line-height: 1.7; overflow-wrap: anywhere; }
+.home-hello p { margin: 0; color: inherit; font-size: var(--fs-md); font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
   html.ap-home.ap-home-ready body::before { transition: none; }

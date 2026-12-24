@@ -96,7 +96,7 @@ For the employee Mini App on Bale, set `MINI_APP_URL` to the public HTTPS addres
 
 ### Home page (web panel)
 
-After sign-in, an empty address hash opens `#/home`: a full-screen Persian garden image (day/night by theme, portrait variant at 900px and below) with a Tehran-time greeting and the Jalali date. Every role can see it; it has no menu item and makes no API call. Direct links and `?go=` keep their destination, and the sidebar logo links back home. Images are `public/images/home-*.webp`.
+After sign-in, an empty address hash opens `#/home`: a full-screen Persian garden image (day image from sunrise to sunset in Tehran, night image otherwise, independent of the theme; portrait variant at 900px and below) with a Tehran-time greeting and the Jalali date. Every role can see it; it has no menu item and makes no API call. Direct links and `?go=` keep their destination, and the sidebar logo links back home. Images are `public/images/home-*.webp`.
 
 ## Payroll and Payslips
 
