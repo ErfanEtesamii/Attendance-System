@@ -27,6 +27,9 @@ data/attachments/
 
 deploy/nssm.exe
 
+# تصاویر خام صفحه‌ی خانه (خروجی WebP در public/images است)
+home-images/
+
 # Phase 20: نرخ‌های ساعتی کارمندان (داده‌ی حساس) هرگز commit نشود
 data/hourly-rates.json
 work/

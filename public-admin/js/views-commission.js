@@ -224,7 +224,7 @@
       AP.state.sales = !!r.commission; AP.state.salesTeam = !!r.canViewTeam; AP.state.salesDemo = !r.commission && AP.isOwnerMe();
       if (!AP.state.sales && !AP.state.salesTeam && !AP.state.salesDemo) return;
       AP.rebuildNav();
-      const key = (String(location.hash).match(/^#\/([^/?]+)/) || [])[1] || 'dashboard';
+      const key = (String(location.hash).match(/^#\/([^/?]+)/) || [])[1] || 'home';
       if (AP.setActiveNav) AP.setActiveNav(key);
     } catch (_) { /* غیرحیاتی */ }
   };

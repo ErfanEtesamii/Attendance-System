@@ -1,0 +1,59 @@
+/* ===== ۶۵) صفحه‌ی خانه (views-home.js): تصویر تمام‌صفحه با سلام و تاریخ =====
+   همه‌چیز زیر html.ap-home است تا بقیه‌ی صفحه‌ها تغییری نکنند. فقط توکن‌های tokens.css. */
+
+/* لوگوی منوی کناری لینک خانه است */
+.sidebar a.brand-mark { text-decoration: none; }
+.sidebar a.brand-mark:focus-visible { outline: 2px solid var(--rail-text); outline-offset: 2px; }
+
+/* ---------- تصویر هر تم ---------- */
+html.ap-home,
+html.ap-home[data-theme="dark"] { --home-image: url('/images/home-night.webp'); }
+html.ap-home[data-theme="light"] { --home-image: url('/images/home-day.webp'); }
+@media (prefers-color-scheme: light) {
+  html.ap-home:not([data-theme]) { --home-image: url('/images/home-day.webp'); }
+}
+@media (max-width: 900px) {
+  html.ap-home,
+  html.ap-home[data-theme="dark"] { --home-image: url('/images/home-night-mobile.webp'); }
+  html.ap-home[data-theme="light"] { --home-image: url('/images/home-day-mobile.webp'); }
+}
+@media (max-width: 900px) and (prefers-color-scheme: light) {
+  html.ap-home:not([data-theme]) { --home-image: url('/images/home-day-mobile.webp'); }
+}
+
+/* ---------- زمینه: تصویر قبلی خاموش، تصویر خانه پشت همه‌چیز ---------- */
+html.ap-home { background: var(--bg); }
+html.ap-home::before, html.ap-home::after { display: none; }
+html.ap-home body { background: transparent; }
+html.ap-home body::after { display: none; }
+html.ap-home body::before {
+  content: ""; position: fixed; inset: 0; width: auto; height: auto; border-radius: 0; z-index: -1; pointer-events: none; filter: none;
+  background: var(--home-image) center top / cover no-repeat;
+  opacity: 0;
+}
+html.ap-home.ap-home-ready body::before { opacity: 1; transition: opacity .4s ease; }
+
+/* ---------- قاب: نوار بالا و محتوا شفاف ---------- */
+html.ap-home .content { background: transparent; }
+html.ap-home .topbar {
+  background: transparent; border-bottom-color: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.ap-home .topbar .icon-btn, html.ap-home .topbar-date, html.ap-home .search-box input { color: var(--text); }
+@media (min-width: 901px) {
+  html.ap-home .sidebar { opacity: .94; }
+}
+
+/* ---------- سلام و تاریخ ---------- */
+.home-hello {
+  width: fit-content; max-width: 100%; margin: clamp(8px, 3vh, 36px) auto 0; padding: 18px 36px; text-align: center; color: var(--text);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--bg) 72%, transparent), color-mix(in srgb, var(--bg) 48%, transparent) 60%, transparent);
+  text-shadow: 0 0 10px var(--bg), 0 1px 2px var(--bg);
+}
+.home-hello h1 { margin: 0; font-size: clamp(1.4rem, 3.2vw, 2.3rem); line-height: 1.7; overflow-wrap: anywhere; }
+.home-hello p { margin: 0; font-size: var(--fs-md); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  html.ap-home.ap-home-ready body::before { transition: none; }
+  html.ap-home .page > * { animation: none; }
+}
