@@ -27,7 +27,7 @@ function buildView(state, access, now = new Date()) {
     return { text: `🏠 دورکاری\n${line}\n⛔️ ${access.error}`, reply_markup: { inline_keyboard: rows } };
   }
   if (!open) {
-    const closed = state.sessions.filter((s) => s.end_at);
+    const closed = state.sessions.filter((s) => s.end_at && s.status !== 'cancelled'); // لغوشده‌ها ثبت نمی‌شوند؛ در خلاصه‌ی امروز نمی‌آیند
     const fa = (n) => n.toLocaleString('fa-IR');
     const dur = (mins) => { const h = Math.floor(mins / 60); const m = mins % 60; return h && m ? `${fa(h)} ساعت و ${fa(m)} دقیقه` : h ? `${fa(h)} ساعت` : `${fa(m)} دقیقه`; };
     const net = (s) => { const g = duration(s.start_at, s.end_at); const b = Math.min(g, sessionBreakMinutes(s)); return { g, b, u: g - b }; };
@@ -43,8 +43,8 @@ function buildView(state, access, now = new Date()) {
   const breaks = open.breaks || [];
   const breakMinutes = breaks.reduce((n, b) => n + duration(b.start_at, b.end_at || now), 0);
   const total = duration(open.start_at, now);
-  if (openBreak) return { text: ['🏠 دورکاری', line, `وضعیت: ☕ در حال استراحت (از ${time(openBreak.start_at)}، ${formatMinutes(duration(openBreak.start_at, now))})`, `شروع دورکاری: ${time(open.start_at)} | مدت کل: ${formatMinutes(total)}`, line].join('\n'), reply_markup: { inline_keyboard: [[button('▶️ ادامه‌ی کار', 'rw:r', 'success')], [button('🔴 پایان دورکاری', `rw:e:${open.id}`, 'danger')], [button('🔄 به‌روزرسانی', 'rw:o'), button('🏠 منوی اصلی', 'rw:m')]] } };
-  return { text: ['🏠 دورکاری', line, 'وضعیت: 🟢 در حال کار', `شروع: ${time(open.start_at)} | مدت: ${formatMinutes(total)}`, `استراحت‌ها: ${formatMinutes(breakMinutes)} (${breaks.length.toLocaleString('fa-IR')} بار)`, line, '⏳ تأییدنشده — پس از بررسی سرپرست لحاظ می‌شود.'].join('\n'), reply_markup: { inline_keyboard: [[button('☕ شروع استراحت', 'rw:b', 'primary'), button('🔴 پایان دورکاری', `rw:e:${open.id}`, 'danger')], [button('🔄 به‌روزرسانی', 'rw:o'), button('🏠 منوی اصلی', 'rw:m')]] } };
+  if (openBreak) return { text: ['🏠 دورکاری', line, `وضعیت: ☕ در حال استراحت (از ${time(openBreak.start_at)}، ${formatMinutes(duration(openBreak.start_at, now))})`, `شروع دورکاری: ${time(open.start_at)} | مدت کل: ${formatMinutes(total)}`, line].join('\n'), reply_markup: { inline_keyboard: [[button('▶️ ادامه‌ی کار', 'rw:r', 'success')], [button('🔴 پایان دورکاری', `rw:e:${open.id}`, 'danger')], [button('🚫 لغو دورکاری', `rw:c:${open.id}`)], [button('🔄 به‌روزرسانی', 'rw:o'), button('🏠 منوی اصلی', 'rw:m')]] } };
+  return { text: ['🏠 دورکاری', line, 'وضعیت: 🟢 در حال کار', `شروع: ${time(open.start_at)} | مدت: ${formatMinutes(total)}`, `استراحت‌ها: ${formatMinutes(breakMinutes)} (${breaks.length.toLocaleString('fa-IR')} بار)`, line, '⏳ تأییدنشده — پس از بررسی سرپرست لحاظ می‌شود.'].join('\n'), reply_markup: { inline_keyboard: [[button('☕ شروع استراحت', 'rw:b', 'primary'), button('🔴 پایان دورکاری', `rw:e:${open.id}`, 'danger')], [button('🚫 لغو دورکاری', `rw:c:${open.id}`)], [button('🔄 به‌روزرسانی', 'rw:o'), button('🏠 منوی اصلی', 'rw:m')]] } };
 }
 
 function dashboard(user, now) { const state = remoteWork.getToday(user.id, { now }); return buildView(state, state.openSession ? { ok: true } : gate.checkStart(user, { now }), now); }
@@ -196,7 +196,7 @@ async function handleRemoteWorkCallback(bot, query) {
   if (data === 'rw:m') return require('../menu/menuRouter').sendMenu(bot, chat.id, user);
   if (data === 'rw:o' || data === 'rw:x') return show();
   const state = remoteWork.getToday(user.id, { now });
-  if (data === 'rw:h') return replace(bot, query, { text: '🏠 سوابق دورکاری\n' + line + '\n' + (remoteWork.getHistory(user.id, { days: 7, now }).sessions.slice(0, 20).map((s) => `${s.work_date}: ${time(s.start_at)} تا ${s.end_at ? time(s.end_at) : 'باز'} — ${s.status === 'approved' ? '✅ تأیید شد' : s.status === 'rejected' ? '❌ رد شد' : '⏳ منتظر بررسی'}`).join('\n') || 'سابقه‌ای نیست.'), reply_markup: { inline_keyboard: [[button('↩️ برگشت', 'rw:x')]] } });
+  if (data === 'rw:h') return replace(bot, query, { text: '🏠 سوابق دورکاری\n' + line + '\n' + (remoteWork.getHistory(user.id, { days: 7, now }).sessions.slice(0, 20).map((s) => `${s.work_date}: ${time(s.start_at)} تا ${s.end_at ? time(s.end_at) : 'باز'} — ${s.status === 'approved' ? '✅ تأیید شد' : s.status === 'rejected' ? '❌ رد شد' : s.status === 'cancelled' ? '🚫 لغو شد' : '⏳ منتظر بررسی'}`).join('\n') || 'سابقه‌ای نیست.'), reply_markup: { inline_keyboard: [[button('↩️ برگشت', 'rw:x')]] } });
   if (data === 'rw:s') { const a = gate.checkStart(user, { now }); if (!a.ok) { reject(user, a.code); return show(); } return replace(bot, query, { text: `🟢 شروع دورکاری\n${line}\nشما در فرازهنر حضور ندارید. می‌توانید ساعت خود را به‌عنوان دورکار ثبت کنید و پس از بررسی سرپرست مربوطه، در آخر هفته ساعتتان لحاظ می‌شود.\nشروع کنم؟`, reply_markup: { inline_keyboard: [[button('✅ بله، شروع کن', 'rw:s!', 'success')], [button('↩️ انصراف', 'rw:x')]] } }); }
   if (data === 'rw:s!') { const a = gate.checkStart(user, { now }); if (!a.ok) { reject(user, a.code); return show(); } const r = remoteWork.start(user, { ip: null, now, source: 'bot' }); if (!r.ok) return show(); await show(); return; }
   if (data === 'rw:b' || data === 'rw:r') { const r = data === 'rw:b' ? remoteWork.breakStart(user, { ip: null, now, source: 'bot' }) : remoteWork.breakEnd(user, { ip: null, now, source: 'bot' }); if (!r.ok) return bot.sendMessage(chat.id, r.error); return show(); }
@@ -206,6 +206,15 @@ async function handleRemoteWorkCallback(bot, query) {
     if (report.requirements().required) return startEndFlow(bot, chat.id, query, user, open, now); // گزارش تسک‌ها پیش از پایان
     if (!endId[1]) return replace(bot, query, { text: `🔴 پایان دورکاری\n${line}\nشروع: ${time(open.start_at)} | مدت: ${formatMinutes(duration(open.start_at, now))}\n${state.openBreak ? '☕ استراحت بازِ شما هم همین حالا بسته می‌شود.\n' : ''}پایان بدهم؟`, reply_markup: { inline_keyboard: [[button('✅ بله، پایان بده', `rw:e!:${open.id}`, 'danger')], [button('↩️ ادامه‌ی کار', 'rw:x')]] } });
     const r = remoteWork.end(user, { ip: null, now, source: 'bot' }); if (!r.ok) return show(); return show();
+  }
+  const cancelId = /^rw:c(!?)\:(\d+)$/.exec(data);
+  if (cancelId) {
+    const open = state.openSession; if (!open || String(open.id) !== cancelId[2]) return show();
+    if (!cancelId[1]) return replace(bot, query, { text: [`🚫 لغو دورکاری`, line, `شروع: ${time(open.start_at)} | مدت: ${formatMinutes(duration(open.start_at, now))}`, state.openBreak ? '☕ استراحت بازِ شما هم همین حالا بسته می‌شود.' : '', 'لغو یعنی این نشست اصلاً ثبت نمی‌شود، نیازی به گزارش تسک نیست و در حضور و غیاب لحاظ نخواهد شد. مطمئنی؟'].filter(Boolean).join('\n'), reply_markup: { inline_keyboard: [[button('🚫 بله، لغو کن', `rw:c!:${open.id}`, 'danger')], [button('↩️ ادامه‌ی کار', 'rw:x')]] } });
+    session.clear(chat.id); // اگر گزارش تسک نیمه‌کاره‌ای باز بود، با لغوِ خودِ نشست دیگر لازم نیست
+    const r = remoteWork.cancel(user, { ip: null, now, source: 'bot' });
+    if (!r.ok) return show();
+    return replace(bot, query, { text: ['✅ دورکاری لغو شد', line, 'این نشست ثبت نشد و نیازی به کار دیگری نیست.'].join('\n'), reply_markup: { inline_keyboard: [[button('🏠 دورکاری', 'rw:o'), button('🏠 منوی اصلی', 'rw:m')]] } });
   }
   const rv = /^rw:rv([adstTxXs]):(\d+)$/.exec(data);
   if (rv) {

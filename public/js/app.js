@@ -3978,7 +3978,7 @@
   // انتخاب کاربر (remoteUi.accepted) در حافظه‌ی همین نشست می‌ماند تا هر رندر دوباره دیالوگ نیاید.
   // همه‌ی متن‌ها (از جمله یادداشت سرپرست) فقط با textContent درج می‌شوند.
   const REMOTE_MSG = 'شما در فرازهنر حضور ندارید. می‌توانید ساعت خود را به‌عنوان دورکار ثبت کنید و پس از بررسی سرپرست مربوطه، در آخر هفته ساعتتان لحاظ می‌شود.';
-  const REMOTE_STATUS = { pending: 'در انتظار بررسی', approved: 'تأیید شده', rejected: 'رد شده' };
+  const REMOTE_STATUS = { pending: 'در انتظار بررسی', approved: 'تأیید شده', rejected: 'رد شده', cancelled: 'لغو شده' };
   const REMOTE_VIEWS = ['remote', 'remote-history'];
   const OUT_OF_NETWORK_PATHS = ['/check-in', '/check-out', '/re-check-in', '/temp-check-out', '/break/start', '/break/end'];
 
@@ -4394,10 +4394,13 @@
       return;
     }
     if (openBreak) {
-      box.classList.add('single');
       remoteTile(box, {
         title: 'پایان استراحت', sub: 'بازگشت به کار', color: 'orange', icon: 'resume', wide: true,
         handler: () => remoteAction('/remote/break/end', 'استراحت پایان یافت.'),
+      });
+      remoteTile(box, {
+        title: 'لغو دورکاری', sub: 'این نشست اصلاً ثبت نمی‌شود', color: 'blue', icon: 'out',
+        handler: () => remoteCancelFlow(),
       });
       return;
     }
@@ -4409,6 +4412,24 @@
       title: 'ثبت خروج دورکاری', sub: 'پایان ساعت دورکاری', color: 'red', icon: 'out',
       handler: () => remoteEndFlow(),
     });
+    remoteTile(box, {
+      title: 'لغو دورکاری', sub: 'این نشست اصلاً ثبت نمی‌شود', color: 'blue', icon: 'out',
+      handler: () => remoteCancelFlow(),
+    });
+  }
+
+  // لغوِ نشستِ باز (مثلاً ورودِ اشتباه/فراموش‌شده): برخلاف خروج، گزارش تسک لازم نیست و نشست در تاریخچه «لغو شده» می‌ماند.
+  async function remoteCancelFlow() {
+    if (remoteUi.busy) return;
+    const ok = await confirmSheet({
+      title: 'لغو دورکاری',
+      message: 'این نشست اصلاً ثبت نمی‌شود، نیازی به گزارش تسک نیست و در حضور و غیاب لحاظ نخواهد شد. مطمئنی؟',
+      confirmLabel: 'بله، لغو کن',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    await remoteAction('/remote/cancel', 'دورکاری لغو شد.');
+    loadMyDay();
   }
 
   // کارت جمع تاریخچه: مجموع ساعت دورکاری به تفکیک وضعیت (بدون ثبت‌های باز)
@@ -4456,6 +4477,7 @@
       el.appendChild(rEl('div', 'remote-note', `ساعت لحاظ‌شده: ${fmtClock(s.approved_start_at)} — ${fmtClock(s.approved_end_at)}`));
     }
     if (s.status === 'rejected' && s.review_note) el.appendChild(rEl('div', 'remote-note', `دلیل رد: ${s.review_note}`));
+    if (s.status === 'cancelled' && s.review_note) el.appendChild(rEl('div', 'remote-note', `یادداشت لغو: ${s.review_note}`));
     if (s.start_note) el.appendChild(rEl('div', 'remote-note', `📝 ${s.start_note}`));
     if (s.status === 'pending' && s.end_at) {
       if (s.req_end_at) el.appendChild(rEl('div', 'remote-note', `⏰ درخواست اصلاح خروج (${fmtClock(s.req_end_at)}) برای سرپرست ارسال شده است.`));
@@ -4477,7 +4499,7 @@
     if (!open) {
       stopTimer();
       if (sessions.length) {
-        const total = sessions.filter((s) => s.status !== 'rejected').reduce((sum, s) => sum + (remoteEffectiveMinutes(s) || 0), 0);
+        const total = sessions.filter((s) => s.status !== 'rejected' && s.status !== 'cancelled').reduce((sum, s) => sum + (remoteEffectiveMinutes(s) || 0), 0);
         setRemoteStatus('خروج دورکاری ثبت شد', 'is-done');
         timerEl.textContent = fmtDuration(total);
         timerEl.classList.add('is-text');
@@ -4501,7 +4523,7 @@
     }
 
     // حلقه‌ی پیشرفت (هدف ۸ ساعت) و چیپ‌های ورود/استراحت
-    const doneMin = sessions.filter((s) => s.status !== 'rejected').reduce((sum, s) => sum + (remoteEffectiveMinutes(s) || 0), 0);
+    const doneMin = sessions.filter((s) => s.status !== 'rejected' && s.status !== 'cancelled').reduce((sum, s) => sum + (remoteEffectiveMinutes(s) || 0), 0);
     const liveMin = open ? Math.max(0, Math.round((Date.now() - new Date(open.start_at).getTime()) / 60000)) : 0;
     setRemoteRing(((doneMin + liveMin) / 480) * 100);
     const chips = $('#remote-chips');

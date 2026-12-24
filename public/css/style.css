@@ -440,6 +440,7 @@ html[data-text-size="small"] { font-size: 90%; } html[data-text-size="large"] { 
 .badge.normal, .badge.approved { background: var(--green-soft); color: var(--green); }
 .badge.late, .badge.pending { background: rgba(245, 184, 61, 0.15); color: var(--yellow); }
 .badge.incomplete, .badge.rejected { background: rgba(240, 80, 110, 0.15); color: var(--red); }
+.badge.cancelled { background: rgba(148, 163, 184, 0.18); color: var(--text-muted, #64748b); }
 .badge.leave { background: var(--purple-soft); color: var(--purple-text); }
 .badge.holiday { background: var(--ov-08); color: var(--hint); }
 

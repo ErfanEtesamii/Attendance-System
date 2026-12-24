@@ -38,7 +38,7 @@ const PERM_CREATE = 'remote_work.create';
 const ERROR_STATUS = {
   FORBIDDEN: 403, SELF_NOT_ALLOWED: 403, NOT_IN_SCOPE: 403,
   USER_NOT_FOUND: 404, SESSION_NOT_FOUND: 404, NOT_APPROVED: 409,
-  SESSION_OPEN: 409, NOT_PENDING: 409, MONTH_CLOSED: 409, ONSITE_OVERLAP: 409, TIME_CONFLICT: 409, NO_OVERLAP: 409, ONSITE_NOT_CLOSED: 409,
+  SESSION_OPEN: 409, SESSION_NOT_OPEN: 409, NOT_PENDING: 409, MONTH_CLOSED: 409, ONSITE_OVERLAP: 409, TIME_CONFLICT: 409, NO_OVERLAP: 409, ONSITE_NOT_CLOSED: 409,
 };
 const statusOf = (code) => ERROR_STATUS[code] || 400;
 const fail = (code, error) => ({ ok: false, code, error, status: statusOf(code) });
@@ -88,7 +88,7 @@ function queueScope(actor) {
 }
 
 // ---------- R5-۳: صف بررسی ----------
-const QUEUE_STATUSES = ['pending', 'approved', 'rejected', 'all'];
+const QUEUE_STATUSES = ['pending', 'approved', 'rejected', 'cancelled', 'all'];
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 const isId = (v) => /^\d+$/.test(String(v));
@@ -183,6 +183,8 @@ function toQueueItem(row, breaks, employee, actor, tasks = []) {
     canReview: row.status === 'pending' && !!employee && reviewScopeFailure(actor, employee) === null,
     // آیا همین کاربر می‌تواند ساعتِ نشستِ «تأییدشده» را اصلاح کند (PATCH /admin/remote-work/:id): approved، بسته‌شده، در اسکوپ تصمیم
     canAdjust: row.status === 'approved' && !!row.end_at && !!employee && reviewScopeFailure(actor, employee) === null,
+    // آیا همین کاربر می‌تواند این نشستِ «باز» (بدون خروج) را لغو کند (فقط اسکوپ تصمیم؛ وضعیتِ نشستِ باز همیشه pending است)
+    canCancel: !row.end_at && !!employee && reviewScopeFailure(actor, employee) === null,
   };
 }
 
@@ -552,6 +554,37 @@ function reject(actor, sessionId, input = {}, { ip = null, now = new Date() } = 
   return r;
 }
 
+/**
+ * لغوِ نشستِ «باز»ی (خروج هنوز ثبت نشده) — مثلاً ورودی فراموش‌شده که کارمند هرگز ادامه نداده. review_note اختیاری است (برخلاف reject).
+ * هیچ رکورد رسمی‌ای ساخته نمی‌شود و گزارش تسک لازم نیست. idempotent نیست: نشستِ از پیش بسته‌شده ⇒ SESSION_NOT_OPEN (چیزی تغییر نمی‌کند).
+ */
+function cancelOpen(actor, sessionId, input = {}, { ip = null, now = new Date() } = {}) {
+  if (!actor || !hasPermission(actor.role, PERM_REVIEW)) return fail('FORBIDDEN', 'برای لغو دورکاری مجوز لازم را ندارید.');
+  if (!isId(sessionId) || Number(sessionId) < 1) return fail('SESSION_NOT_FOUND', 'ثبت دورکاری یافت نشد.');
+  const body = input && typeof input === 'object' ? input : {};
+  const noteR = normalizeNote(body.reviewNote);
+  if (!noteR.ok) return fail('INVALID_NOTE', `یادداشت باید رشته و حداکثر ${MAX_NOTE} نویسه باشد.`);
+  const nowIso = now.toISOString();
+  return getDb().transaction(() => {
+    const row = remoteRepo.findSessionFull(Number(sessionId));
+    if (!row) return fail('SESSION_NOT_FOUND', 'ثبت دورکاری یافت نشد.');
+    const denied = reviewScopeFailure(actor, usersRepository.findById(row.user_id) || null);
+    if (denied) return denied;
+    if (row.end_at) return fail('SESSION_NOT_OPEN', 'این نشست بسته شده است؛ لغو فقط برای نشستِ بازِ بدون خروج ممکن است.');
+    const openBreak = remoteRepo.findOpenBreak(row.id);
+    if (openBreak) remoteRepo.closeBreak(openBreak.id, nowIso);
+    const changed = remoteRepo.markCancelled(row.id, { cancelledBy: actor.id, cancelledAt: nowIso, note: noteR.note });
+    if (changed !== 1) return fail('SESSION_NOT_OPEN', 'وضعیتِ این نشست هم‌زمان تغییر کرد؛ صفحه را تازه کنید.');
+    const after = remoteRepo.findSessionFull(row.id);
+    auditRepository.logChange({
+      actor: actor.id, action: 'remote_work_cancel', entityType: 'remote_work_session', entityId: row.id,
+      before: auditSession(row), after: auditSession(after), reason: noteR.note, ip,
+      meta: { source: 'admin_panel', targetUserId: row.user_id, sessionId: row.id, workDate: row.work_date, autoClosedBreak: Boolean(openBreak), selfReview: row.user_id === actor.id },
+    });
+    return { ok: true, session: presentSession(after) };
+  })();
+}
+
 // ---------- R5-۷: تأیید دسته‌ای ----------
 const BATCH_MAX = 500;
 
@@ -799,4 +832,4 @@ function reminderTargets() {
   return out;
 }
 
-module.exports = { sessionMinutes, PERM_READ, PERM_REVIEW, PERM_CREATE, createManual, adjustApproved, statusOf, readScopeFailure, reviewScopeFailure, queueScope, checkRead, checkReview, listQueue, approve, reject, approveBatch, pendingSummary, reminderTargets, rebuildMergedRecord, knownOnsiteSpan};
+module.exports = { sessionMinutes, PERM_READ, PERM_REVIEW, PERM_CREATE, createManual, adjustApproved, statusOf, readScopeFailure, reviewScopeFailure, queueScope, checkRead, checkReview, listQueue, approve, reject, cancelOpen, approveBatch, pendingSummary, reminderTargets, rebuildMergedRecord, knownOnsiteSpan};

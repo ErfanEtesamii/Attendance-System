@@ -574,6 +574,10 @@ router.post('/miniapp/remote/end', (req, res) => {
   }
   sendRemote(res, remoteWorkService.end(req.miniAppUser, { ip: req.ip }), 200, (r) => ({ ...r.session, autoClosedBreak: r.autoClosedBreak }));
 });
+// لغوِ نشستِ باز (مثلاً ورودِ اشتباه/فراموش‌شده)؛ برخلاف «پایان» گزارش تسک لازم نیست و رکورد وارد صفِ بررسی نمی‌شود.
+router.post('/miniapp/remote/cancel', (req, res) => {
+  sendRemote(res, remoteWorkService.cancel(req.miniAppUser, { ip: req.ip, note: req.body && req.body.note }), 200, (r) => ({ ...r.session, autoClosedBreak: r.autoClosedBreak }));
+});
 router.post('/miniapp/remote/break/start', (req, res) => {
   sendRemote(res, remoteWorkService.breakStart(req.miniAppUser, { ip: req.ip }), 201, (r) => r.break);
 });

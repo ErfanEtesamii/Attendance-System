@@ -20,6 +20,9 @@
 // بخش R5-۵ (رد؛ audit + اعلان):
 //   POST /admin/remote-work/:id/reject    remote_work.review؛ body: { review_note (الزامی) }
 //     ⇒ ۲۰۰ { ok, alreadyRejected, session }؛ رکورد رسمی ساخته نمی‌شود؛ کارمند اعلان می‌گیرد. خطا: ۴۰۰ REVIEW_NOTE_REQUIRED|INVALID_NOTE؛ ۴۰۹ SESSION_OPEN|NOT_PENDING.
+// لغوِ نشستِ باز (خروج ثبت نشده؛ مثلاً ورودِ فراموش‌شده):
+//   POST /admin/remote-work/:id/cancel    remote_work.review؛ body: { review_note? (اختیاری، ≤۵۰۰) }
+//     ⇒ ۲۰۰ { ok, session }؛ گزارش تسک لازم نیست، رکورد رسمی ساخته نمی‌شود. خطا: ۴۰۰ INVALID_NOTE؛ ۴۰۹ SESSION_NOT_OPEN (نشست قبلاً بسته شده).
 // بخش R6 (شمارنده): GET /admin/remote-work/count  remote_work.read ⇒ { ok, pending (مجموع نشست‌های بسته‌شده‌ی منتظر)، employees: [{userId, fullName, count, oldestWorkDate}] } — بدون دورکاریِ خودِ کاربر.
 // بخش R5-۷ (تأیید دسته‌ای):
 //   POST /admin/remote-work/approve-batch remote_work.review؛ body: { user_id? , week? (هر تاریخ داخل هفته)، review_note? } — حداقل یکی از user_id/week الزامی (۴۰۰ BATCH_SCOPE_REQUIRED).
@@ -85,6 +88,12 @@ router.post('/admin/remote-work/:id/approve', requirePermission('remote_work.rev
 router.post('/admin/remote-work/:id/reject', requirePermission('remote_work.review'), (req, res) => {
   const b = bodyOf(req);
   return send(res, service.reject(req.adminUser, req.params.id, { reviewNote: pickFrom(b, 'review_note', 'reviewNote') }, { ip: req.ip }));
+});
+
+// لغوِ نشستِ «باز» (خروج هنوز ثبت نشده): body.review_note اختیاری. ⇒ ۲۰۰ { ok, session }؛ خطا: ۴۰۹ SESSION_NOT_OPEN، ۴۰۰ INVALID_NOTE.
+router.post('/admin/remote-work/:id/cancel', requirePermission('remote_work.review'), (req, res) => {
+  const b = bodyOf(req);
+  return send(res, service.cancelOpen(req.adminUser, req.params.id, { reviewNote: pickFrom(b, 'review_note', 'reviewNote') }, { ip: req.ip }));
 });
 
 // اصلاح ساعت نشستِ تأییدشده (مودال رکورد تردد): body = { start_at?, end_at? (ISO)، review_note (الزامی) } — camelCase هم پذیرفته می‌شود.
