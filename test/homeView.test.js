@@ -29,7 +29,7 @@ function load({ hash = '', perms = ['me.read'], role = 'employee', fullName = '�
   const requests = [];
   const sandbox = {
     document: { querySelector: $, querySelectorAll: () => [], addEventListener() {}, createElement: makeEl, documentElement: html },
-    console, URL, URLSearchParams, Intl, setTimeout, clearTimeout,
+    console, URL, URLSearchParams, Intl, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {},
     location: { href: '/admin/', hash, reload() {} }, history: { replaceState() {} },
     scrollTo() {}, addEventListener() {},
     localStorage: { getItem: () => null, setItem: (k, v) => stored.push([k, v]) },
@@ -90,6 +90,19 @@ describe('صفحه‌ی خانه', () => {
     const { AP, $ } = load({ fullName: '<img src=x>' });
     await AP.refresh();
     assert.doesNotMatch($('#page').innerHTML, /<img/);
+  });
+
+  test('تصویر روز/شب با طلوع و غروب تهران', () => {
+    const { AP } = load();
+    const day = (iso) => AP.homeUi.isDaylight(new Date(iso));
+    // ۳ دی: طلوع حدود ۰۷:۱۲ و غروب حدود ۱۶:۵۷ به وقت تهران
+    assert.equal(day('2026-12-24T07:00:00+03:30'), false);
+    assert.equal(day('2026-12-24T07:30:00+03:30'), true);
+    assert.equal(day('2026-12-24T16:40:00+03:30'), true);
+    assert.equal(day('2026-12-24T17:15:00+03:30'), false);
+    // اول تیر: غروب حدود ۱۹:۲۴ (ایران دیگر ساعت تابستانی ندارد)
+    assert.equal(day('2026-06-22T19:00:00+03:30'), true);
+    assert.equal(day('2026-06-22T19:45:00+03:30'), false);
   });
 
   test('متن سلام و ساعت تهران', () => {

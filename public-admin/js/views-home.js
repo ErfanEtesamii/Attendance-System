@@ -1,10 +1,28 @@
 // صفحه‌ی «خانه»: تصویر تمام‌صفحه با سلام و تاریخ شمسی. بدون آیتم منو و بدون درخواست API.
+// تصویر روز/شب با طلوع و غروب آفتاب تهران انتخاب می‌شود (نه با تم).
 // ظاهر در css/polish/65-home.css؛ کلاس ap-home روی <html> تصویر خانه را روشن می‌کند و با خروج از صفحه برداشته می‌شود.
 (function () {
   'use strict';
 
   const AP = window.AP;
   const ZONE = 'Asia/Tehran';
+  const LAT = 35.69; // تهران
+  const LON = 51.39;
+  const RAD = Math.PI / 180;
+
+  // روز است؟ ارتفاع خورشید در تهران بالاتر از افق (-۰٫۸۳ درجه = لحظه‌ی طلوع/غروب). فرمول تقریبی NOAA؛ خطا حدود یک دقیقه.
+  function isDaylight(now) {
+    const d = now.getTime() / 86400000 + 2440587.5 - 2451545; // روز از J2000
+    const g = (357.529 + 0.98560028 * d) * RAD;
+    const q = 280.459 + 0.98564736 * d;
+    const l = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD;
+    const e = (23.439 - 0.00000036 * d) * RAD;
+    const dec = Math.asin(Math.sin(e) * Math.sin(l));
+    const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l));
+    const sidereal = (280.46061837 + 360.98564736629 * d + LON) * RAD;
+    const alt = Math.asin(Math.sin(LAT * RAD) * Math.sin(dec) + Math.cos(LAT * RAD) * Math.cos(dec) * Math.cos(sidereal - ra));
+    return alt > -0.833 * RAD;
+  }
 
   // تاریخ (YYYY-MM-DD) و ساعت به وقت تهران، مستقل از منطقه‌ی زمانی دستگاه
   function tehranNow(now) {
@@ -34,8 +52,20 @@
     img.src = m[1];
   }
 
+  let timer = null;
+
+  // کلاس ap-home-night تصویر شب را روشن می‌کند؛ اگر عوض شد دوباره محو‌به‌ظاهر می‌شود
+  function paint(root) {
+    const night = !isDaylight(new Date());
+    if (root.classList.contains('ap-home-night') === night && root.classList.contains('ap-home-ready')) return;
+    root.classList.remove('ap-home-ready');
+    root.classList.toggle('ap-home-night', night);
+    revealWhenLoaded(root);
+  }
+
   function leave() {
-    document.documentElement.classList.remove('ap-home', 'ap-home-ready');
+    clearInterval(timer);
+    document.documentElement.classList.remove('ap-home', 'ap-home-night', 'ap-home-ready');
     AP.rail.apply(AP.rail.read(), false); // برگشت به حالت انتخابی کاربر
   }
 
@@ -44,7 +74,8 @@
     root.classList.add('ap-home');
     AP.rail.apply('expanded', false); // فقط در خانه؛ در localStorage ذخیره نمی‌شود
     AP.onLeave = leave;
-    revealWhenLoaded(root);
+    paint(root);
+    timer = setInterval(() => paint(root), 60000); // اگر صفحه باز بماند، هنگام طلوع/غروب تصویر عوض شود
   }
 
   AP.view('home', {
@@ -59,5 +90,5 @@
     },
   });
 
-  AP.homeUi = { tehranNow, greeting };
+  AP.homeUi = { tehranNow, greeting, isDaylight };
 })();
