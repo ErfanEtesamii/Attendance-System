@@ -18,6 +18,8 @@ const { integrityCheckFile } = require('../../repositories/monitorRepository');
 const settingsRepository = require('../../repositories/settingsRepository');
 const { mirrorAttachments } = require('../../utils/attachmentsBackup');
 const logger = require('../../utils/logger');
+const { latestBackup } = require('../../utils/systemHealth');
+const { wrapJob } = require('../../utils/jobRunner');
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -136,4 +138,21 @@ async function runPreResetBackup({ db = getDb(), dir = config.monitor.backupDir,
   return { file, path: dest, sizeBytes: fs.statSync(dest).size };
 }
 
-module.exports = { runDailyBackup, runPreResetBackup, backupStamp };
+// جبران بک‌آپ جاافتاده: node-cron اجرای ازدست‌رفته (سرور خاموش/خواب یا ری‌استارت در ساعت بک‌آپ) را تکرار نمی‌کند.
+const OVERDUE_MS = 25 * 3600 * 1000;
+const RETRY_MS = 3600 * 1000;
+let lastCatchUpMs = 0;
+
+/** @returns {Promise<boolean>} true یعنی تلاش برای بک‌آپ جبرانی انجام شد */
+async function catchUpBackup({ now = Date.now(), run = wrapJob('dailyBackup', () => runDailyBackup()) } = {}) {
+  if (!config.monitor.backupCheck) return false;
+  const last = latestBackup();
+  if (last && now - last.mtimeMs <= OVERDUE_MS) return false;
+  if (now - lastCatchUpMs < RETRY_MS) return false;
+  lastCatchUpMs = now;
+  logger.warn('backup_catch_up', { lastBackup: last ? last.name : null });
+  await run(); // خطا در job_runs ثبت می‌شود و هشدار job_failed می‌رود
+  return true;
+}
+
+module.exports = { catchUpBackup, runDailyBackup, runPreResetBackup, backupStamp };
