@@ -55,7 +55,7 @@ const config = {
     watchdogEnabled: process.env.WATCHDOG_ENABLED !== 'false',
     watchdogCron: process.env.CRON_WATCHDOG || '*/5 * * * *',
     // حداقل فاصله‌ی دو هشدار «از یک نوع» (دقیقه). هشدار Job شکست‌خورده هر ۲۴ ساعت تکرار می‌شود (نه ساعتی).
-    alertThrottleMinutes: parseInt(process.env.ALERT_THROTTLE_MINUTES || '60', 10),
+    alertThrottleMinutes: parseInt(process.env.ALERT_THROTTLE_MINUTES || '360', 10),
     // اگر فضای آزاد دیسکِ پوشه‌ی دیتابیس کمتر از این مقدار (مگابایت) شد هشدار
     diskMinFreeMb: parseInt(process.env.MONITOR_DISK_MIN_FREE_MB || '1024', 10),
     // اگر این‌قدر ثانیه از آخرین getUpdates موفق بات گذشته باشد، polling «قطع» حساب می‌شود
