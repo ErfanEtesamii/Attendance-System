@@ -3,7 +3,7 @@
 // قواعد:
 //   • هر «نوع هشدار» (db_error، bot_polling، disk_low، backup_stale، job_failed:<job>) وضعیت جدا دارد.
 //   • اولین بار که مشکل دیده شد ⇒ فوراً هشدار. تا وقتی ادامه دارد: حداکثر یک هشدار در هر alertThrottleMinutes
-//     (برای شکست Job و فایل بک‌آپ مشکوک: هر ۲۴ ساعت، چون تا اجرای بعدیِ Job همان‌طور می‌مانند).
+//     (برای شکست Job و هشدارهای بک‌آپ: هر ۲۴ ساعت، چون تا اجرای بعدیِ Job همان‌طور می‌مانند).
 //   • وقتی مشکل رفع شد ⇒ یک پیام «رفع شد».
 //   • وضعیت هشدارها در دیتابیس است (monitor_alerts) تا با ری‌استارت هشدار تکراری/گم‌شده نداشته باشیم؛
 //     اگر خودِ دیتابیس خراب باشد، به نگهداری در حافظه برمی‌گردیم تا هشدار «خرابی دیتابیس» حداقل یک‌بار برود.
@@ -19,7 +19,7 @@ const { sanitizeText } = require('../../utils/sanitize');
 const logger = require('../../utils/logger');
 
 const { isAdmin } = require('../../utils/roles');
-// فاصله‌ی یادآوری برای هشدارهایی که فقط با اجرای بعدیِ یک Job رفع می‌شوند (job_failed:*، backup_suspect)
+// فاصله‌ی یادآوری برای هشدارهایی که فقط با اجرای بعدیِ یک Job رفع می‌شوند (job_failed:*، backup_*)
 const JOB_REMINDER_MS = 24 * 3600 * 1000;
 
 // وضعیت حافظه‌ای (فقط وقتی DB در دسترس نیست استفاده می‌شود) و آخرین فهرست گیرنده‌ها
@@ -204,7 +204,7 @@ async function runWatchdog({ bot, now = Date.now(), collect = systemHealth.colle
     }
 
     const lastSentMs = wasFiring && existing.last_sent_at ? Date.parse(existing.last_sent_at) : null;
-    const interval = key.startsWith('job_failed:') || key === 'backup_suspect' ? JOB_REMINDER_MS : throttleMs;
+    const interval = key.startsWith('job_failed:') || key.startsWith('backup_') ? JOB_REMINDER_MS : throttleMs;
     const due = lastSentMs === null || now - lastSentMs >= interval;
     if (!due || !bot) continue;
 
