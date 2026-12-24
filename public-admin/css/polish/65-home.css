@@ -37,10 +37,12 @@ html.ap-home .topbar .icon-btn, html.ap-home .topbar-date, html.ap-home .search-
   html.ap-home .sidebar { opacity: .94; }
 }
 
-/* ---------- صفحه‌ی افقی دسکتاپ: تصویر کل صفحه را (زیر منو هم) پر می‌کند و با هر تغییر اندازه همراهش کش می‌آید ---------- */
+/* ---------- صفحه‌ی افقی دسکتاپ: تصویر کل صفحه را (زیر منو هم) بدون کشیدگی پر می‌کند؛ اضافه‌ی لبه‌ها بریده می‌شود ---------- */
 html.ap-home .page > * { animation: none; } /* transform مانع position:fixed نسبت به صفحه می‌شود */
 @media (min-width: 901px) and (orientation: landscape) {
-  html.ap-home body::before { background-size: 100% 100%; }
+  /* cover + جای عمودی ۴۵٪: ماه، سلام و گلدان‌ها در قاب می‌مانند */
+  html.ap-home { --home-u: max(calc(100vw / 1672), calc(100vh / 941)); }
+  html.ap-home body::before { background-position: center 45%; }
   /* نوار بالا سمت چپ جمع می‌شود تا آسمان، ماه و سلام دیده شوند */
   html.ap-home .topbar .search-box { flex: 0 1 260px; margin-inline-start: auto; }
 }
@@ -61,8 +63,8 @@ html.ap-home .page > * { animation: none; } /* transform مانع position:fixed
 /* ---------- سلام و تاریخ: در آسمان، جلوی ماه (روز و شب یک جا) ---------- */
 .home-hello {
   position: fixed; z-index: 1; width: max-content; max-width: 260px; margin: 0; padding: 8px 12px; text-align: center; color: var(--home-ink);
-  left: min(76.5vw, calc(100vw - 420px)); /* جلوی ماه، ولی نه زیر منوی باز */
-  top: max(56px, 10.5vh);
+  left: min(calc(50vw + var(--home-u) * 443), calc(100vw - 420px)); /* جلوی ماه، ولی نه زیر منوی باز */
+  top: max(56px, calc(45vh - var(--home-u) * 325));
   transform: translate(-50%, -50%);
   background: radial-gradient(closest-side, color-mix(in srgb, var(--home-halo) 72%, transparent), color-mix(in srgb, var(--home-halo) 48%, transparent) 60%, transparent);
   text-shadow: 0 0 10px var(--home-halo), 0 1px 2px var(--home-halo);
