@@ -9,7 +9,7 @@
    رنگ سلام هم با تصویر عوض می‌شود؛ --on-accent در هر دو تم تیره و --rail-text در هر دو تم روشن است. */
 html.ap-home { --home-image: url('/images/home-day.webp'); --home-ink: var(--on-accent); --home-halo: var(--rail-text); }
 html.ap-home.ap-home-night { --home-image: url('/images/home-night.webp'); --home-ink: var(--rail-text); --home-halo: var(--rail); }
-@media (max-width: 900px) {
+@media (max-width: 900px), (orientation: portrait) {
   html.ap-home { --home-image: url('/images/home-day-mobile.webp'); }
   html.ap-home.ap-home-night { --home-image: url('/images/home-night-mobile.webp'); }
 }
@@ -40,7 +40,7 @@ html.ap-home .topbar .icon-btn, html.ap-home .topbar-date, html.ap-home .search-
 /* ---------- دسکتاپ: کل تصویر (۱۶۷۲×۹۴۱) در فضای کنار منو (۲۷۲px) دیده می‌شود، بدون بریدن ----------
    اگر نسبت صفحه نزدیک باشد تصویر دقیقاً پر می‌کند (کشیدگی حداکثر ۱۲٪)؛ فضای باقی‌مانده و پشت منو با همان تصویرِ محو پر می‌شود. */
 html.ap-home .page > * { animation: none; } /* transform مانع position:fixed نسبت به صفحه می‌شود */
-@media (min-width: 901px) {
+@media (min-width: 901px) and (orientation: landscape) {
   html.ap-home {
     --home-aw: calc(100vw - 272px);
     --home-iw: min(var(--home-aw), calc(100vh * 1.99));
@@ -60,6 +60,16 @@ html.ap-home .page > * { animation: none; } /* transform مانع position:fixed
   html.ap-home .topbar .search-box { flex: 0 1 260px; margin-inline-start: auto; }
 }
 
+/* ---------- صفحه‌ی پهن ولی عمودی (مثل «حالت دسکتاپ» گوشی): تصویر عمودی فضای کنار منو را کامل پر می‌کند ---------- */
+@media (min-width: 901px) and (orientation: portrait) {
+  html.ap-home { --home-aw: calc(100vw - 272px); }
+  html.ap-home::before {
+    content: ""; display: block; position: fixed; inset: -40px; width: auto; height: auto; z-index: -2; pointer-events: none;
+    background: var(--home-image) center / cover no-repeat; filter: blur(22px);
+  }
+  html.ap-home body::before { right: 272px; }
+}
+
 /* ---------- سلام و تاریخ: در آسمان، جلوی ماه (روز و شب یک جا) ---------- */
 .home-hello {
   position: fixed; z-index: 1; width: max-content; max-width: 260px; margin: 0; padding: 8px 12px; text-align: center; color: var(--home-ink);
@@ -73,12 +83,12 @@ html.ap-home .page > * { animation: none; } /* transform مانع position:fixed
 .home-hello p { margin: 0; color: inherit; font-size: var(--fs-sm); font-weight: 600; }
 
 /* موبایل (۹۴۱×۱۶۷۲، وسط‌چین): ماه در (۷۹۵، ۲۶۰)؛ متن درست جلوی آن */
-@media (max-width: 900px) {
-  html.ap-home { --home-u: max(calc(100vw / 941), calc(100vh / 1672)); }
+@media (max-width: 900px), (orientation: portrait) {
+  html.ap-home { --home-u: max(calc(var(--home-aw, 100vw) / 941), calc(100vh / 1672)); }
   .home-hello {
-    left: calc(50vw + var(--home-u) * 284);
+    left: calc(var(--home-aw, 100vw) / 2 + var(--home-u) * 284);
     top: calc(var(--home-u) * 260);
-    max-width: calc(50vw + var(--home-u) * 284 - 8px);
+    max-width: calc(var(--home-aw, 100vw) / 2 + var(--home-u) * 284 - 8px);
     transform: translate(-100%, -50%);
   }
   .home-hello h1 { font-size: clamp(1.1rem, 2.8vw, 1.5rem); }
