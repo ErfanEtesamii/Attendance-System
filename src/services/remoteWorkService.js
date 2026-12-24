@@ -136,6 +136,28 @@ function end(user, { ip = null, now = new Date(), source = 'miniapp', tasks = nu
   return result;
 }
 
+// لغوِ خودِ کارمند روی نشستِ «باز»ش (خروج هنوز ثبت نشده): برخلاف «پایان»، گزارش تسک لازم نیست و رکورد وارد صفِ بررسی نمی‌شود.
+// end_at = لحظه‌ی لغو (ایندکس «یک نشست باز» آزاد می‌شود)، status = 'cancelled'. استراحتِ باز هم (در صورت وجود) بسته می‌شود.
+function cancel(user, { ip = null, now = new Date(), source = 'miniapp', note = null } = {}) {
+  const nowIso = now.toISOString();
+  return getDb().transaction(() => {
+    const open = repo.findOpenSession(user.id);
+    if (!open) return ERR.NOT_STARTED();
+    const cancelAt = isoMax(nowIso, open.start_at);
+    let closedBreak = null;
+    const openBreak = repo.findOpenBreak(open.id);
+    if (openBreak) {
+      closedBreak = repo.closeBreak(openBreak.id, isoMax(cancelAt, openBreak.start_at));
+      auditRepository.logEvent({ userId: user.id, action: 'remote_break_end', ipAddress: ip, details: { source, sessionId: open.id, breakId: openBreak.id, autoClosedByCancel: true } });
+    }
+    const changed = repo.markCancelled(open.id, { cancelledBy: user.id, cancelledAt: cancelAt, note: cleanNote(note, 300) || null });
+    if (!changed) return ERR.NOT_STARTED(); // هم‌زمانی: نشست بین findOpenSession و اینجا بسته/لغو شده
+    const session = repo.findSessionById(open.id);
+    auditRepository.logEvent({ userId: user.id, action: 'remote_work_cancel', ipAddress: ip, details: { source, sessionId: open.id, workDate: open.work_date, autoClosedBreak: Boolean(closedBreak) } });
+    return { ok: true, session: publicSession(session, repo.listBreaks(open.id)), autoClosedBreak: closedBreak };
+  })();
+}
+
 function breakStart(user, { ip = null, now = new Date(), source = 'miniapp' } = {}) {
   const nowIso = now.toISOString();
   try {
@@ -185,4 +207,4 @@ function autoCloseStale({ now = new Date() } = {}) {
   return closed;
 }
 
-module.exports = { requestCorrection, notifyStarted, getToday, getHistory, start, end, breakStart, breakEnd, autoCloseStale };
+module.exports = { requestCorrection, notifyStarted, getToday, getHistory, start, end, cancel, breakStart, breakEnd, autoCloseStale };

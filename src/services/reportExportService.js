@@ -164,6 +164,7 @@ function buildEmployeeReportSheets({ users, from, to }) {
   }
 
   for (const s of closedRemote) {
+    if (s.status === 'cancelled') continue; // لغوشده یعنی اصلاً ثبت نشده؛ در گزارش نمی‌آید (مثل منصرف‌شدن از ورود)
     const u = userMap.get(s.user_id) || {};
     const minutes = remoteMinutesOf(s);
     remoteRows.push([...ident(u), s.work_date, jalali(s.work_date), timeOf(s.start_at, tz), timeOf(s.end_at, tz), minutes, hhmm(minutes), s.status === 'pending' ? 'در انتظار تأیید' : (s.status === 'approved' ? 'تأییدشده' : 'ردشده'), weekday(s.work_date)]);

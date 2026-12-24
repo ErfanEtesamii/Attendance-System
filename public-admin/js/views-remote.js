@@ -8,8 +8,8 @@
   const { $, $$, esc, fmt } = AP;
 
   const PAGE_SIZE = 50;
-  const STATUSES = [['pending', 'منتظر بررسی'], ['approved', 'تأیید شده'], ['rejected', 'رد شده'], ['all', 'همه']];
-  const STATUS_BADGE = { pending: ['pending', 'منتظر بررسی'], approved: ['approved', 'تأیید شده'], rejected: ['rejected', 'رد شده'] };
+  const STATUSES = [['pending', 'منتظر بررسی'], ['approved', 'تأیید شده'], ['rejected', 'رد شده'], ['cancelled', 'لغوشده'], ['all', 'همه']];
+  const STATUS_BADGE = { pending: ['pending', 'منتظر بررسی'], approved: ['approved', 'تأیید شده'], rejected: ['rejected', 'رد شده'], cancelled: ['holiday', 'لغوشده'] };
   const WEEK_MODES = [['recent', 'هفته‌ی جاری و قبل'], ['all', 'همه‌ی هفته‌ها'], ['pick', 'یک هفته‌ی مشخص']];
 
   // وضعیت صفحه (بین رفرش‌ها می‌ماند)
@@ -44,8 +44,10 @@
 
   function actions(it) {
     if (it.canAdjust) return `<button type="button" class="btn ghost small" data-act="edit" data-id="${it.id}">اصلاح ساعت</button>`;
+    if (!it.endAt) {
+      return it.canCancel ? `<button type="button" class="btn ghost small" data-act="cancelOpen" data-id="${it.id}">🚫 لغو (خروج ثبت نشده)</button>` : '<span class="muted">پس از ثبت خروج قابل بررسی است</span>';
+    }
     if (!it.canReview) return '';
-    if (!it.endAt) return '<span class="muted">پس از ثبت خروج قابل بررسی است</span>';
     if (it.overlapsOnsite) {
       return `<button type="button" class="btn primary small" data-act="overlap" data-id="${it.id}">⚖️ تصمیم هم‌پوشانی</button>
         <button type="button" class="btn ghost small" data-act="adjust" data-id="${it.id}">اصلاح ساعت</button>
@@ -86,6 +88,17 @@
     const note = await AP.askReason({ title: 'رد دورکاری', label: 'دلیل رد (الزامی — برای کارمند ارسال می‌شود)', confirmText: 'رد کردن', danger: true });
     if (note === null || note === false) return;
     const r = await AP.attempt(() => AP.api(`/admin/remote-work/${it.id}/reject`, { method: 'POST', body: { review_note: note } }), 'دورکاری رد شد و به کارمند اطلاع داده شد.');
+    if (r) after();
+  }
+
+  // لغوِ نشستِ «باز» (خروج هنوز ثبت نشده) — مثلاً ورودِ فراموش‌شده که کارمند هرگز ادامه نداده؛ یادداشت اختیاری است
+  async function cancelOpen(it) {
+    const note = await AP.askReason({
+      title: 'لغو دورکاری', label: 'یادداشت (اختیاری)', confirmText: 'لغو کن', danger: true, required: false,
+      message: `نشستِ بازِ ${it.employee ? it.employee.fullName : 'کارمند'} از ${fmt.clock(it.startAt)} (${fmt.date(it.workDate)}) لغو می‌شود؛ این نشست اصلاً ثبت نخواهد شد.`,
+    });
+    if (note === null) return;
+    const r = await AP.attempt(() => AP.api(`/admin/remote-work/${it.id}/cancel`, { method: 'POST', body: { review_note: note || '' } }), 'نشستِ باز لغو شد.');
     if (r) after();
   }
 
@@ -238,7 +251,7 @@
       box.innerHTML = `${readOnly}<div class="card flush"><div class="table-wrap"><table>
         <thead><tr><th>کارمند</th><th>روز</th><th>ساعت ثبت‌شده</th><th>کار خالص</th><th>وضعیت</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>${pager}`;
       const byId = new Map(r.items.map((i) => [String(i.id), i]));
-      const handlers = { approve, reject, adjust, overlap, edit };
+      const handlers = { approve, reject, adjust, overlap, edit, cancelOpen };
       $$('[data-act]', box).forEach((b) => b.addEventListener('click', () => handlers[b.dataset.act](byId.get(b.dataset.id))));
       $$('[data-page]', box).forEach((b) => b.addEventListener('click', () => {
         ui.offset = Math.max(0, ui.offset + (b.dataset.page === 'next' ? PAGE_SIZE : -PAGE_SIZE));

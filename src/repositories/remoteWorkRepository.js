@@ -213,6 +213,16 @@ function markApproved(id, { reviewedBy, reviewedAt, reviewNote, approvedStartAt,
     .run(reviewedBy, reviewedAt, reviewNote, approvedStartAt, approvedEndAt, attendanceRecordId, id).changes;
 }
 
+// لغوِ نشستِ «باز» (خروج ثبت نشده): end_at با لحظه‌ی لغو پر می‌شود (ایندکس «یک نشست باز» آزاد می‌شود)، status = 'cancelled'.
+// فقط WHERE end_at IS NULL ⇒ همزمانی/درخواست تکراری فقط یک‌بار موفق می‌شود. reviewedBy لغوکننده است (خودِ کارمند یا ادمین/سرپرست).
+function markCancelled(id, { cancelledBy, cancelledAt, note }) {
+  return getDb()
+    .prepare(`UPDATE remote_work_sessions
+              SET status = 'cancelled', end_at = ?, reviewed_by = ?, reviewed_at = ?, review_note = ?
+              WHERE id = ? AND end_at IS NULL`)
+    .run(cancelledAt, cancelledBy, cancelledAt, note || null, id).changes;
+}
+
 // R5-۵/۶: رد (فقط pending) و ادغام در رکورد حضوری
 function markRejected(id, { reviewedBy, reviewedAt, reviewNote }) {
   return getDb()
@@ -309,7 +319,7 @@ function setSessionTaskPlanTask(id, planTaskId) {
 module.exports = {
   setCorrectionRequest, listRejectedForUser, trimSessionEnd, deleteSessionTasks, markResubmitted, insertSessionTasks, listSessionTasks, listTasksForSessions, setSessionTaskPlanTask,
   listQueue, listBreaksForSessions,
-  findSessionFull, listInRangeForRecords, listApprovedForDay, listApprovedInRange, listClosedInRange, findOfficialRecord, insertRemoteRecord, updateRemoteRecord, adoptPlaceholder, replaceRemoteBreaks, markApproved, markRejected, updateApprovedTimes, setOnsiteSpan, syncRecordSegments, updateRecordTimes, insertRemoteBreaks, pendingClosedByUser,
+  findSessionFull, listInRangeForRecords, listApprovedForDay, listApprovedInRange, listClosedInRange, findOfficialRecord, insertRemoteRecord, updateRemoteRecord, adoptPlaceholder, replaceRemoteBreaks, markApproved, markRejected, markCancelled, updateApprovedTimes, setOnsiteSpan, syncRecordSegments, updateRecordTimes, insertRemoteBreaks, pendingClosedByUser,
   findOpenSession, findSessionById, listForUserDate, listForUserRange, insertSession, insertClosedSession, closeSession, listStaleOpenSessions,
   listBreaks, findOpenBreak, insertBreak, closeBreak,
 };
