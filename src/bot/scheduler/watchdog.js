@@ -28,10 +28,14 @@ let cachedRecipients = [];
 
 // منبع حقیقت: دیتابیس. فقط اگر یک هشدار در زمان خرابی دیتابیس در حافظه ثبت شده باشد، تا «رفع شد» همان‌جا می‌ماند
 // (وگرنه بعد از برگشتن دیتابیس، هشدار فعال دوباره «جدید» حساب می‌شد و پیام تکراری می‌رفت).
+// کلید ذخیره‌سازی هر نسخه (تلگرام بدون پیشوند، بله با «bale:»)
+const storageKey = (key) => `${config.monitor.alertKeyPrefix}${key}`;
+const isOwnStorageKey = (stored) => (config.monitor.alertKeyPrefix ? stored.startsWith(config.monitor.alertKeyPrefix) : !stored.startsWith('bale:'));
+
 function loadAlert(key) {
   if (memoryAlerts.has(key)) return memoryAlerts.get(key);
   try {
-    return monitorRepository.getAlert(key);
+    return monitorRepository.getAlert(storageKey(key));
   } catch (_) {
     return null;
   }
@@ -44,7 +48,7 @@ function saveFiring(key, detail, nowIso) {
     return;
   }
   try {
-    monitorRepository.markFiring(key, detail, nowIso);
+    monitorRepository.markFiring(storageKey(key), detail, nowIso);
   } catch (_) {
     memoryAlerts.set(key, { alert_key: key, state: 'firing', first_seen_at: nowIso, last_sent_at: null, detail });
   }
@@ -57,7 +61,7 @@ function saveSent(key, nowIso) {
     return;
   }
   try {
-    monitorRepository.markSent(key, nowIso);
+    monitorRepository.markSent(storageKey(key), nowIso);
   } catch (_) {
     /* ثبت نشد؛ بدترین حالت یک هشدار تکراری در چرخه‌ی بعد */
   }
@@ -66,7 +70,7 @@ function saveSent(key, nowIso) {
 function saveOk(key, nowIso) {
   memoryAlerts.delete(key);
   try {
-    monitorRepository.markOk(key, nowIso);
+    monitorRepository.markOk(storageKey(key), nowIso);
   } catch (_) {
     /* دیتابیس در دسترس نیست؛ حافظه پاک شد */
   }
@@ -75,7 +79,9 @@ function saveOk(key, nowIso) {
 function listFiringKeys() {
   const keys = new Set([...memoryAlerts.values()].filter((a) => a.state === 'firing').map((a) => a.alert_key));
   try {
-    monitorRepository.listAlerts().filter((a) => a.state === 'firing').forEach((a) => keys.add(a.alert_key));
+    monitorRepository.listAlerts()
+      .filter((a) => a.state === 'firing' && isOwnStorageKey(a.alert_key))
+      .forEach((a) => keys.add(a.alert_key.slice(config.monitor.alertKeyPrefix.length)));
   } catch (_) {
     /* فقط حافظه */
   }

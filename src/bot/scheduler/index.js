@@ -22,7 +22,7 @@ const { sendNightlyReview } = require('./nightlyReview');
 const { sendMorningDigest } = require('./morningDigest');
 const { sendAiDigest } = require('./aiDigest');
 const { runWatchdog } = require('./watchdog');
-const { runDailyBackup } = require('./backup');
+const { runDailyBackup, catchUpBackup } = require('./backup');
 const { runAuditArchive } = require('./auditArchive');
 const { runDbMaintenance } = require('./dbMaintenance');
 const { runLeaveApprovalReminder } = require('./leaveApprovalReminder');
@@ -72,7 +72,7 @@ function buildJobs(bot) {
     // نگهداری ماهانه‌ی دیتابیس (S2-7b): cleanup جدول‌های فرعی ← ANALYZE/optimize ← VACUUM (فقط با فضای دیسک کافی)
     { name: 'dbMaintenance', run: () => runDbMaintenance() },
     // Watchdog: فقط شکست‌هایش در job_runs ثبت می‌شود (هر ۵ دقیقه، موفقیت‌ها ردیف‌های بی‌ارزش زیاد می‌ساختند)
-    { name: 'watchdog', enabled: () => config.monitor.watchdogEnabled, opts: { recordSuccess: false }, run: () => runWatchdog({ bot }) },
+    { name: 'watchdog', enabled: () => config.monitor.watchdogEnabled, opts: { recordSuccess: false }, run: async () => { await catchUpBackup(); await runWatchdog({ bot }); } },
   ];
 }
 

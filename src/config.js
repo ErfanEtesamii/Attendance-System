@@ -26,6 +26,10 @@ function nonNegativeIntEnv(value, fallback) {
   return parseInt(raw, 10);
 }
 
+// دیتابیس مشترک دو نسخه (تلگرام + بله): بک‌آپ فقط کار پروسه‌ای است که Jobهای نگهداری را اجرا می‌کند.
+const ownsBackups = String(process.env.SHARE_DB_WITH_TELEGRAM || '').toLowerCase() !== 'true'
+  || String(process.env.RUN_MAINTENANCE_JOBS || '').toLowerCase() === 'true';
+
 const config = {
   port: parseInt(process.env.PORT || '443', 10),
   dbPath: path.resolve(process.cwd(), process.env.DB_PATH || './data/attendance.db'),
@@ -64,7 +68,10 @@ const config = {
     jobFailureWindowHours: parseInt(process.env.MONITOR_JOB_FAILURE_WINDOW_HOURS || '72', 10),
     // بررسی بک‌آپ (سن آخرین بک‌آپ سالم + فایل‌های .suspect). از S2-1c پیش‌فرض روشن است (فقط مقدار دقیق 'false' خاموشش می‌کند).
     // بک‌آپ‌های pre-migration و فایل‌های .suspect به‌عنوان «آخرین بک‌آپ» حساب نمی‌شوند.
-    backupCheck: process.env.MONITOR_BACKUP_CHECK !== 'false',
+    backupCheck: ownsBackups && process.env.MONITOR_BACKUP_CHECK !== 'false',
+    // پیشوند وضعیت هشدارها در monitor_alerts: هر نسخه فقط ردیف‌های خودش را می‌خواند/«رفع‌شده» می‌کند،
+    // وگرنه دو watchdog روی دیتابیس مشترک وضعیت هم را ریست می‌کنند و هشدار هر ۵ دقیقه تکرار می‌شود.
+    alertKeyPrefix: process.env.BALE_BOT_TOKEN ? 'bale:' : '',
     backupDir: path.resolve(process.cwd(), process.env.BACKUP_DIR || './data/backups'),
     backupMaxAgeHours: parseInt(process.env.MONITOR_BACKUP_MAX_AGE_HOURS || '36', 10),
   },
@@ -78,7 +85,7 @@ const config = {
     // تعداد بک‌آپ روزانه‌ی نگه‌داشته‌شده (جدیدترین‌ها) و تعداد کپی ماهانه (اولین بک‌آپ هر ماه میلادی)
     keepDaily: positiveIntEnv(process.env.BACKUP_KEEP_DAILY, 14),
     keepMonthly: positiveIntEnv(process.env.BACKUP_KEEP_MONTHLY, 6),
-    copyDir: process.env.BACKUP_COPY_DIR ? path.resolve(process.env.BACKUP_COPY_DIR) : '',
+    copyDir: ownsBackups && process.env.BACKUP_COPY_DIR ? path.resolve(process.env.BACKUP_COPY_DIR) : '',
   },
 
   // ===== پورسانت فروش: اتصال به دیدار (فقط‌خواندنی: جستجوی معامله‌های موفق) =====
