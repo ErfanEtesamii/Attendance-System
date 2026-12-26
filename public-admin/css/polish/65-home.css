@@ -84,6 +84,17 @@ html.ap-home .page > * { animation: none; } /* transform مانع position:fixed
   .home-hello h1 { font-size: clamp(1.1rem, 2.8vw, 1.5rem); }
 }
 
+/* ---------- صفحه‌ی خیلی پهن (نسبت ۲ به ۱ و بیشتر): تصویر ۲۱:۹ (۳۸۴۰×۱۶۴۶) ---------- */
+@media (min-width: 901px) and (min-aspect-ratio: 2/1) {
+  html.ap-home { --home-image: url('/images/home-day-ultrawide.webp'); --home-u: max(calc(100vw / 3840), calc(100vh / 1646)); }
+  html.ap-home.ap-home-night { --home-image: url('/images/home-night-ultrawide.webp'); }
+  html.ap-home body::before { background-position: center; }
+  .home-hello {
+    left: min(calc(50vw + var(--home-u) * 768), calc(100vw - 420px));
+    top: max(56px, calc(50vh - var(--home-u) * 658));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html.ap-home.ap-home-ready body::before { transition: none; }
   html.ap-home .page > * { animation: none; }
