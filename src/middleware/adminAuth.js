@@ -17,6 +17,7 @@ const { SESSION_COOKIE_NAME, buildClearCookie } = require('../utils/sessionCooki
 const { ROLES } = require('./permissions');
 
 const { isAdmin, isManagerUp } = require('../utils/roles');
+const { DEMO_ROLE, demoMayAccess } = require('../utils/demoAccess');
 // فقط خواندنِ داده‌های خود کارمند. (اسکوپ «فقط خودش» در scopedUserIds هر route اعمال می‌شود.)
 const EMPLOYEE_ALLOWED = [
   ['GET', /^\/admin\/me$/],
@@ -94,6 +95,14 @@ function requireAdminAuth(req, res, next) {
 
   if (user.role === 'employee' && !employeeMayAccess(req)) {
     return res.status(403).json({ error: 'این بخش برای کارمندان در دسترس نیست.' });
+  }
+
+  if (user.role === DEMO_ROLE) {
+    if (!demoMayAccess(req.method, requestPath(req))) {
+      return res.status(403).json({ error: 'حساب دمو فقط برای مشاهده است.', code: 'DEMO_READ_ONLY' });
+    }
+    req.adminUser = { ...user, role: 'owner', isDemo: true };
+    return next();
   }
 
   req.adminUser = user;

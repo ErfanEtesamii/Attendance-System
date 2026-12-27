@@ -27,12 +27,17 @@ const { userView } = require('../../../utils/auditViews');
 const teamReviewService = require('../../../services/teamReviewService');
 
 const { isAdmin } = require('../../../utils/roles');
+const { generateCode, hashCode } = require('../../../utils/demoAccess');
 
 // مدیریت adminها فقط با مجوز «admins.manage» (فقط owner). نقش owner هرگز از طریق API/پنل داده یا گرفته نمی‌شود
 // (فقط با اسکریپت promote-owner یا OWNER_TELEGRAM_ID)، و کاربر owner را کس دیگری نمی‌تواند تغییر دهد.
 // targetRole = نقش فعلی هدف (یا null برای کاربر جدید)؛ nextRole = نقش درخواستی (یا undefined اگر تغییر نمی‌کند).
 function adminManagementDenied(req, targetRole, nextRole) {
-  const touchesPrivileged = ['admin', 'owner'].includes(targetRole) || ['admin', 'owner'].includes(nextRole);
+  // ادمین دمو همه‌چیز را می‌بیند ⇒ مثل admin فقط owner مدیریتش می‌کند؛ و تبدیل نقش از/به demo ممنوع (فقط ساخت تازه)
+  if (targetRole !== null && nextRole !== undefined && nextRole !== targetRole && (targetRole === 'demo' || nextRole === 'demo')) {
+    return 'تبدیل نقش از/به «ادمین دمو» ممکن نیست؛ یک حساب تازه بسازید.';
+  }
+  const touchesPrivileged = ['admin', 'owner', 'demo'].includes(targetRole) || ['admin', 'owner', 'demo'].includes(nextRole);
   if (!touchesPrivileged) return null;
   if (targetRole === 'owner' && req.adminUser.role !== 'owner') return 'حساب owner را فقط خود owner می‌تواند مدیریت کند.';
   if (nextRole === 'owner' && targetRole !== 'owner') return 'نقش owner از طریق پنل قابل تعیین نیست.';
@@ -51,6 +56,8 @@ router.get('/admin/users', requirePermission('users.read'), (req, res) => {
   const allowedIds = scopedUserIds(req.adminUser);
   let users = usersRepository.listUsers({});
   if (allowedIds !== null) users = users.filter((u) => allowedIds.includes(u.id));
+  // حساب‌های دمو فقط با درخواست صریح صفحه‌ی «کارمندان» و فقط برای دارنده‌ی admins.manage
+  if (req.query.demo === '1' && hasPermission(req.adminUser.role, 'admins.manage')) users = users.concat(usersRepository.listDemoUsers());
 
   const today = todayDateString();
   // S3-7c: «تعطیل» بودن امروز برای هر کاربر از getCalendarDay (تعطیلی کامل؛ شامل دامنه‌ی دپارتمان). یک‌بار خواندن تنظیمات/ردیف‌های امروز
@@ -107,12 +114,12 @@ router.post('/admin/users', requirePermission('users.write'), (req, res) => {
   }
 
   const user = usersRepository.createUser({
-    telegramUserId: telegramUserId ? String(telegramUserId) : null,
+    telegramUserId: telegramUserId && role !== 'demo' ? String(telegramUserId) : null,
     fullName: fullName.trim(),
     personnelCode,
     department,
     role: ROLES.includes(role) ? role : 'employee',
-    managerId: managerId || null,
+    managerId: role === 'demo' ? null : managerId || null,
   });
   refreshTeamReview([user.manager_id, user.id]);
 
@@ -126,6 +133,18 @@ router.post('/admin/users', requirePermission('users.write'), (req, res) => {
   });
 
   res.status(201).json(user);
+});
+
+// ---------- لینک/کد ورود ادمین دمو (فقط owner؛ کد فقط همین یک‌بار برگردانده می‌شود) ----------
+
+router.post('/admin/users/:id/demo-code', requirePermission('admins.manage'), (req, res) => {
+  const user = usersRepository.findById(parseInt(req.params.id, 10));
+  if (!user || user.role !== 'demo') return res.status(404).json({ error: 'حساب دمو یافت نشد.' });
+  const code = generateCode();
+  usersRepository.setDemoAccessHash(user.id, hashCode(code));
+  auditChange(req, { action: 'demo_access_code_issued', entityType: 'user', entityId: user.id, before: null, after: null, meta: { targetUserId: user.id } });
+  res.set('Cache-Control', 'no-store');
+  res.json({ code });
 });
 
 // ---------- فاز ۶: خروجی CSV کارمندان (باید قبل از /admin/users/:id ثبت شود، وگرنه
@@ -305,6 +324,10 @@ router.patch('/admin/users/:id', requirePermission('users.write'), (req, res) =>
   if (managerId !== undefined) fields.manager_id = managerId || null;
   if (isActive !== undefined) fields.is_active = isActive ? 1 : 0;
   if (telegramUserId !== undefined) fields.telegram_user_id = telegramUserId || null;
+  if (user.role === 'demo') {
+    delete fields.telegram_user_id; // دمو فقط سایت: بدون بات و بدون سرپرست
+    delete fields.manager_id;
+  }
 
   let updated;
   try {

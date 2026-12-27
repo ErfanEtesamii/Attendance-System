@@ -17,6 +17,7 @@ const { consumeCode, consumeLinkToken } = require('../../utils/panelLoginCodes')
 const { requireAdminAuth } = require('../../middleware/adminAuth');
 const { ROLES } = require('../../middleware/permissions');
 const settingsRepository = require('../../repositories/settingsRepository');
+const { DEMO_ROLE, hashCode, looksLikeDemoCode } = require('../../utils/demoAccess');
 const { buildSessionCookie, buildClearCookie } = require('../../utils/sessionCookie');
 const { panelAutoLoginLimiter, failedLoginLimiter } = require('../../middleware/rateLimiter');
 
@@ -41,7 +42,13 @@ function finishLogin(req, res, user, source) {
   });
   res.json({
     ok: true,
-    user: { id: user.id, fullName: user.full_name, role: user.role, department: user.department },
+    user: {
+      id: user.id,
+      fullName: user.full_name,
+      role: user.role === DEMO_ROLE ? 'owner' : user.role,
+      department: user.department,
+      isDemo: user.role === DEMO_ROLE,
+    },
   });
 }
 
@@ -77,14 +84,16 @@ router.post('/admin/auth/token', panelAutoLoginLimiter, (req, res) => {
 });
 
 // ورود با کد ۸ رقمی (منوی بات ← «🖥 پنل»)
+// کد ۱۶ نویسه‌ای «ادمین دمو» هم از همین مسیر می‌آید (چندبارمصرف تا وقتی حساب فعال است و کد تازه ساخته نشده).
 router.post('/admin/auth/code', (req, res) => {
-  const userId = consumeCode(req.body && req.body.code);
+  const code = req.body && req.body.code;
+  const userId = looksLikeDemoCode(code) ? usersRepository.findDemoIdByHash(hashCode(code)) : consumeCode(code);
   const user = userId ? usersRepository.findById(userId) : null;
   if (!usableUser(user)) {
     if (failedLoginLimiter(req, res, req.body && req.body.code)) return;
     return res.status(401).json({ error: 'کد نامعتبر یا منقضی شده است. در بات از «📂 منو» گزینه‌ی «🖥 پنل» را بزنید و کد تازه بگیرید.' });
   }
-  finishLogin(req, res, user, 'bot_one_time_code');
+  finishLogin(req, res, user, user.role === DEMO_ROLE ? 'demo_code' : 'bot_one_time_code');
 });
 
 router.get('/admin/public-config', (req, res) => {

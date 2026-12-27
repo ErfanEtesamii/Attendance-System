@@ -162,7 +162,7 @@ async function announceNewDeals({ now = new Date(), rng = Math.random, sendTeleg
   }
   const done = new Set(db.prepare('SELECT didar_id FROM sales_announced').all().map((r) => r.didar_id));
   const freshFrom = tehranDate(new Date(now.getTime() - WINDOW_DAYS * 86400000));
-  const users = db.prepare("SELECT id, full_name, didar_email FROM users WHERE is_active = 1 AND role <> 'owner' AND didar_email IS NOT NULL AND didar_email <> ''").all();
+  const users = db.prepare("SELECT id, full_name, didar_email FROM users WHERE is_active = 1 AND role NOT IN ('owner','demo') AND didar_email IS NOT NULL AND didar_email <> ''").all();
   const byEmail = new Map(users.map((u) => [String(u.didar_email).toLowerCase(), u]));
   const groupId = String(settings.salesGroupChatId || '').trim();
   const finished = []; let sent = 0;

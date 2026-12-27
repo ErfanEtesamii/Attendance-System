@@ -21,12 +21,32 @@ function listUsers({ onlyActive = false, managerId = null, includeOwner = false 
   const params = [];
   if (onlyActive) conditions.push('is_active = 1');
   if (!includeOwner) conditions.push("role <> 'owner'");
+  conditions.push("role <> 'demo'"); // ادمین دمو کارمند نیست؛ فقط listDemoUsers
   if (managerId != null) {
     conditions.push('manager_id = ?');
     params.push(managerId);
   }
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   return db.prepare(`SELECT ${userColumns(db)} FROM users ${where} ORDER BY full_name`).all(...params);
+}
+
+function listDemoUsers() {
+  const db = getDb();
+  return db.prepare(`SELECT ${userColumns(db)} FROM users WHERE role = 'demo' ORDER BY full_name`).all();
+}
+
+// کد تازه، کد و نشست‌های قبلی را باطل می‌کند
+function setDemoAccessHash(id, hash) {
+  const db = getDb();
+  db.transaction(() => {
+    db.prepare('INSERT INTO demo_access (user_id, code_hash) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET code_hash = excluded.code_hash').run(id, hash);
+    revokeSessions(id);
+  })();
+}
+
+function findDemoIdByHash(hash) {
+  const row = getDb().prepare("SELECT u.id FROM demo_access d JOIN users u ON u.id = d.user_id WHERE u.role = 'demo' AND d.code_hash = ?").get(hash);
+  return row ? row.id : null;
 }
 
 function findById(id) {
@@ -224,6 +244,9 @@ function deleteUserPermanently(id) {
 }
 
 module.exports = {
+  listDemoUsers,
+  setDemoAccessHash,
+  findDemoIdByHash,
   getRateTimeline,
   rateOn,
   listUsers,
