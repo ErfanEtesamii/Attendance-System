@@ -287,7 +287,7 @@ function ensureNonWorkingDayRecord(userId, dateStr, status) {
 }
 
 // owner کارمند شرکت نیست: رکوردهای تستیِ ورود/خروج او در آمار، فهرست حضور و تشخیص موارد مشکوک نمی‌آید.
-const NOT_OWNER_SQL = "user_id NOT IN (SELECT id FROM users WHERE role = 'owner')";
+const NOT_OWNER_SQL = "user_id NOT IN (SELECT id FROM users WHERE role IN ('owner','demo'))";
 
 // همه رکوردهای امروز (برای گزارش پایان روز و بررسی «ورود دیرهنگام»/«ناقص»)
 function listAllToday() {
@@ -350,7 +350,7 @@ function search({ from, to, userIds = null, status = null, limit = 500 }) {
   const db = getDb();
   const where = ['r.record_date BETWEEN ? AND ?'];
   const params = [from, to];
-  if (userIds === null) where.push("r.user_id NOT IN (SELECT id FROM users WHERE role = 'owner')");
+  if (userIds === null) where.push("r.user_id NOT IN (SELECT id FROM users WHERE role IN ('owner','demo'))");
   if (userIds !== null) {
     if (!userIds.length) return [];
     where.push(`r.user_id IN (${userIds.map(() => '?').join(',')})`);

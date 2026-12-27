@@ -25,7 +25,7 @@ const { requirePermission, permissionsFor, hasPermission } = require('../../../m
 const { isAdmin } = require('../../../utils/roles');
 router.get('/admin/me', requirePermission('me.read'), (req, res) => {
   const u = req.adminUser;
-  res.json({ id: u.id, fullName: u.full_name, role: u.role, department: u.department });
+  res.json({ id: u.id, fullName: u.full_name, role: u.role, department: u.department, isDemo: !!u.isDemo });
 });
 
 // S4-4b: فهرست مجوزهای کاربر جاری برای نمایش/پنهان‌کردن منو و دکمه‌ها در پنل.

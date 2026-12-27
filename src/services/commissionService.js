@@ -164,7 +164,7 @@ function myCommission(user, q = {}, { floor = null } = {}) {
 // مالک‌های معامله‌ی دیدار که کارمند فعالِ نگاشت‌شده نیستند؛ کلید: ایمیل یا «name:نام» (وقتی دیدار ایمیل نمی‌دهد)
 function formerOwners() {
   const db = getDb();
-  const active = new Set(db.prepare("SELECT didar_email FROM users WHERE is_active = 1 AND didar_email IS NOT NULL AND didar_email <> '' AND role <> 'owner'").all().map((u) => String(u.didar_email).toLowerCase()));
+  const active = new Set(db.prepare("SELECT didar_email FROM users WHERE is_active = 1 AND didar_email IS NOT NULL AND didar_email <> '' AND role NOT IN ('owner','demo')").all().map((u) => String(u.didar_email).toLowerCase()));
   const inactiveName = new Map(db.prepare("SELECT didar_email, full_name FROM users WHERE is_active = 0 AND didar_email IS NOT NULL AND didar_email <> ''").all().map((u) => [String(u.didar_email).toLowerCase(), u.full_name]));
   return db.prepare("SELECT owner_email, MAX(owner_name) AS owner_name FROM sales_deals GROUP BY owner_email, CASE WHEN owner_email = '' THEN owner_name ELSE '' END").all()
     .map((r) => (r.owner_email ? { key: String(r.owner_email).toLowerCase(), name: r.owner_name } : (r.owner_name ? { key: `name:${r.owner_name}`, name: r.owner_name } : null)))
@@ -184,7 +184,7 @@ function leaderboard(viewer, q = {}) {
   const { jy, jm } = q;
   const month = monthOf(jy, jm);
   const periods = { month, season: seasonOf(month.jy, month.jm) };
-  const members = getDb().prepare("SELECT id, full_name, didar_email, manager_id, role FROM users WHERE is_active = 1 AND didar_email IS NOT NULL AND didar_email <> '' AND role <> 'owner'").all();
+  const members = getDb().prepare("SELECT id, full_name, didar_email, manager_id, role FROM users WHERE is_active = 1 AND didar_email IS NOT NULL AND didar_email <> '' AND role NOT IN ('owner','demo')").all();
   const isAdmin = ['admin', 'owner'].includes(viewer.role);
   const isSupervisor = members.some((u) => u.manager_id === viewer.id);
   const canSee = null; // سرپرستِ فروش مثل ادمین همه‌ی مبالغِ تیم فروش (حتی سابق‌ها) را می‌بیند (استثنا به تصریح مالک)
@@ -228,7 +228,7 @@ function canViewTeam(viewer) {
 
 // اعضایی که این کاربر می‌تواند کارت پورسانتشان را ببیند: ادمین/مالک همه؛ سرپرست فقط زیرمجموعه‌ی مستقیم
 function visibleMembers(viewer) {
-  const all = getDb().prepare("SELECT id, full_name, didar_email, manager_id FROM users WHERE is_active = 1 AND didar_email IS NOT NULL AND didar_email <> '' AND role <> 'owner' ORDER BY full_name").all();
+  const all = getDb().prepare("SELECT id, full_name, didar_email, manager_id FROM users WHERE is_active = 1 AND didar_email IS NOT NULL AND didar_email <> '' AND role NOT IN ('owner','demo') ORDER BY full_name").all();
   if (canViewTeam(viewer)) return all; // ادمین/مالک و سرپرستِ فروش
   return [];
 }
@@ -273,7 +273,7 @@ function canSetTarget(viewer, member) {
   return member.manager_id === viewer.id || (member.id === viewer.id && canViewTeam(viewer));
 }
 function targetMember(id) {
-  return getDb().prepare("SELECT id, full_name, manager_id, didar_email FROM users WHERE id = ? AND is_active = 1 AND didar_email IS NOT NULL AND didar_email <> '' AND role <> 'owner'").get(Number(id)) || null;
+  return getDb().prepare("SELECT id, full_name, manager_id, didar_email FROM users WHERE id = ? AND is_active = 1 AND didar_email IS NOT NULL AND didar_email <> '' AND role NOT IN ('owner','demo')").get(Number(id)) || null;
 }
 const failT = (status, code, error) => ({ ok: false, status, code, error });
 function parseMonth(body) {

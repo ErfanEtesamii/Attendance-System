@@ -144,6 +144,8 @@ const ROLE_PERMISSIONS = Object.freeze({
   admin: Object.freeze(new Set(ADMIN_PERMISSIONS)),
   owner: Object.freeze(new Set(PERMISSIONS)),
   hr: Object.freeze(new Set(HR_PERMISSIONS)),
+  // ادمین دمو: خودش مجوزی ندارد؛ فقط requireAdminAuth پنل او را (فقط‌خواندنی) به دید owner می‌برد. بقیه‌جا ⇒ default-deny.
+  demo: Object.freeze(new Set()),
 });
 
 // فهرست نقش‌های معتبر (منبع واحد برای اعتبارسنجی نقش در route ها و middleware)

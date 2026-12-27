@@ -167,7 +167,7 @@
     },
   });
 
-  AP.ROLE = { employee: 'کارمند', manager: 'سرپرست', admin: 'ادمین کل', hr: 'منابع انسانی', owner: 'مالک سیستم' };
+  AP.ROLE = { employee: 'کارمند', manager: 'سرپرست', admin: 'ادمین کل', hr: 'منابع انسانی', owner: 'مالک سیستم', demo: 'ادمین دمو' };
   AP.STATE_LABEL = {
     present: 'حاضر', on_break: 'در استراحت', checked_out: 'خارج شده', absent: 'غایب / نیامده',
     leave: 'مرخصی', holiday: 'تعطیل', incomplete: 'ناقص',
@@ -871,11 +871,12 @@
     await AP.loadPermissions(); // قبل از ساخت منو؛ بدون آن همه‌چیز بسته می‌ماند
     // فقط برچسب نمایشی زیر لوگو (کنترل دسترسی نیست)
     $('.brand-sub').textContent = { owner: 'پنل مالک', admin: 'پنل مدیریتی', manager: 'پنل سرپرست', hr: 'پنل منابع انسانی', employee: 'پنل کارمند' }[me.role] || 'پنل';
+    if (me.isDemo) $('.brand-sub').textContent = 'نسخه‌ی دمو';
     if (AP.selfOnly()) $('#global-search').placeholder = 'جستجوی صفحه یا اقدام…'; // بدون users.read فقط فرمان‌ها/صفحه‌ها، نه افراد
     $('#me-avatar').textContent = AP.initials(me.fullName);
     if (AP.profilePhoto) AP.profilePhoto.mount(me); // عکس پروفایل
     $('#me-name').textContent = me.fullName;
-    $('#me-role').textContent = AP.ROLE[me.role] || me.role;
+    $('#me-role').textContent = me.isDemo ? 'ادمین دمو (فقط مشاهده)' : AP.ROLE[me.role] || me.role;
     $('#topbar-date').textContent = fmt.dateFull(fmt.today());
     $('.me-box').setAttribute('title', me.fullName);
     AP.rail.apply(AP.rail.read(), false);
@@ -961,6 +962,9 @@
     const token = url.searchParams.get('t');
     const go = url.searchParams.get('go');
     const hash = location.hash.replace(/^#/, '');
+    // لینک ادمین دمو: #demo=CODE (در fragment است تا در لاگ سرور نماند)
+    const demo = hash.startsWith('demo=') ? hash.slice(5) : null;
+    if (demo) history.replaceState(null, '', url.pathname + url.search);
     // initData را مستقیم از hash می‌خوانیم (نیازی به telegram-web-app.js نیست که روی شبکه‌های فیلتر لود نمی‌شود)
     const initData = hash.includes('tgWebAppData=') ? new URLSearchParams(hash).get('tgWebAppData') : null;
     if (token || go || initData) {
@@ -968,7 +972,7 @@
       url.searchParams.delete('go');
       history.replaceState(null, '', url.pathname + url.search); // توکن/initData از آدرس پاک شود
     }
-    return { token, go, initData };
+    return { token, go, initData, demo };
   }
 
   AP.boot = async function boot() {
@@ -978,7 +982,8 @@
     // ورود تازه از بات همیشه بر کوکی قدیمی ارجح است (مثلاً حساب تلگرام دیگری روی همین دستگاه کوکی گذاشته)
     const viaBot = launch.token
       ? ['/admin/auth/token', { token: launch.token }]
-      : launch.initData ? ['/admin/auth/webapp', null, { 'X-Telegram-Init-Data': launch.initData }] : null;
+      : launch.initData ? ['/admin/auth/webapp', null, { 'X-Telegram-Init-Data': launch.initData }]
+        : launch.demo ? ['/admin/auth/code', { code: launch.demo }] : null;
     if (viaBot) {
       try {
         const result = await AP.api(viaBot[0], { method: 'POST', body: viaBot[1], headers: viaBot[2] });
@@ -992,7 +997,7 @@
 
     try {
       const me = await AP.api('/admin/me');
-      AP.state.me = { id: me.id, fullName: me.fullName, role: me.role, department: me.department };
+      AP.state.me = { id: me.id, fullName: me.fullName, role: me.role, department: me.department, isDemo: me.isDemo };
       enterApp();
     } catch (_) {
       // بدون initData، بدون توکن و بدون نشست معتبر: راهنمای روشن به‌جای صفحه‌ی خالی/خطای فنی

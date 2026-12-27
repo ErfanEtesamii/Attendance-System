@@ -348,7 +348,9 @@
         <label class="field"><span>نقش</span><select name="role">
           ${Object.entries(AP.ROLE)
             // owner از پنل قابل تعیین نیست؛ نقش admin فقط برای دارنده‌ی مجوز admins.manage (owner) قابل انتخاب است. نقش فعلیِ خود کاربر همیشه دیده می‌شود.
-            .filter(([k]) => (u && u.role === k) || (k !== 'owner' && (k !== 'admin' || AP.can('admins.manage'))))
+            .filter(([k]) => (u && u.role === 'demo' ? k === 'demo'
+              : k === 'demo' ? !u && AP.can('admins.manage')
+                : (u && u.role === k) || (k !== 'owner' && (k !== 'admin' || AP.can('admins.manage')))))
             .map(([k, v]) => `<option value="${k}" ${u && u.role === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <label class="field"><span>سرپرست مستقیم</span><select name="managerId"><option value="">— ندارد —</option>
           ${managers.map((m) => `<option value="${m.id}" ${u && u.managerId === m.id ? 'selected' : ''}>${esc(m.fullName)}</option>`).join('')}</select></label>
@@ -366,24 +368,27 @@
     async render() {
       // چیدمان پیش‌فرض: مدیریت (مالک/ادمین/منابع انسانی) ← سرپرست‌ها ← کارمندان ساده؛ داخل هر گروه الفبایی
       const ROLE_ORDER = { owner: 0, admin: 0, hr: 1, manager: 2 };
-      const users = [...(await AP.loadUsers(true))].sort((a, b) => (ROLE_ORDER[a.role] ?? 3) - (ROLE_ORDER[b.role] ?? 3) || String(a.fullName).localeCompare(String(b.fullName), 'fa'));
+      // حساب‌های دمو در فهرست دیده می‌شوند (برای مدیریت) ولی در آمار و منوهای انتخاب کارمند نه
+      const demoUsers = AP.can('admins.manage') ? (await AP.api('/admin/users?demo=1')).filter((u) => u.role === 'demo') : [];
+      const users = [...(await AP.loadUsers(true)), ...demoUsers].sort((a, b) => (ROLE_ORDER[a.role] ?? 3) - (ROLE_ORDER[b.role] ?? 3) || String(a.fullName).localeCompare(String(b.fullName), 'fa'));
       const byId = new Map(users.map((u) => [u.id, u]));
       const depts = [...new Set(users.map((u) => u.department).filter(Boolean))];
-      const actU = users.filter((u) => u.isActive);
+      const staff = users.filter((u) => u.role !== 'demo');
+      const actU = staff.filter((u) => u.isActive);
       const SEARCH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
       const html = `
         <div class="emp-v2">
         ${AP.glance({
           hero: {
             title: 'کارمندان', icon: 'employees',
-            metaHtml: `${fmt.num(users.length)} نفر ثبت‌شده`,
+            metaHtml: `${fmt.num(staff.length)} نفر ثبت‌شده`,
             actionsHtml: `<span id="emp-export" class="header-actions"></span>${AP.can('users.write') ? `<button class="btn primary small" id="add-emp">${icon('plus')} افزودن کارمند</button>` : ''}`,
           },
           groups: [{
             label: 'امروز', tone: 'blue',
             tiles: [
-              { tone: 'brand', icon: 'employees', label: 'کل', valueHtml: `<span class="prk-v">${fmt.num(users.length)}</span>`, hint: 'کارمند' },
-              { tone: 'green', icon: 'check', label: 'فعال', valueHtml: `<span class="prk-v">${fmt.num(actU.length)}</span>`, hint: `${fmt.num(users.length - actU.length)} غیرفعال` },
+              { tone: 'brand', icon: 'employees', label: 'کل', valueHtml: `<span class="prk-v">${fmt.num(staff.length)}</span>`, hint: 'کارمند' },
+              { tone: 'green', icon: 'check', label: 'فعال', valueHtml: `<span class="prk-v">${fmt.num(actU.length)}</span>`, hint: `${fmt.num(staff.length - actU.length)} غیرفعال` },
               ...[['blue', 'in', 'داخل شرکت', 'checked_in'], ['purple', 'out', 'خارج‌شده', 'checked_out'], ['red', 'alert', 'غایب', 'not_checked_in']].map(([tn, ic, lb, st]) => {
                 const n = actU.filter((u) => u.todayStatus === st).length;
                 return { tone: tn, icon: ic, label: lb, valueHtml: `<span class="prk-v">${fmt.num(n)}</span>`, hint: 'نمایش لیست', zero: !n, go: st };
@@ -432,7 +437,7 @@
                 <td>${AP.badge(['admin', 'owner'].includes(u.role) ? 'purple' : u.role === 'manager' ? 'blue' : '', AP.ROLE[u.role])}</td>
                 <td>${esc(u.managerId && byId.get(u.managerId) ? byId.get(u.managerId).fullName : '—')}</td>
                 <td>${u.shiftName ? `${esc(u.shiftName)} <span class="ltr muted">${esc(u.shiftTime)}</span>` : '<span class="muted">پیش‌فرض</span>'}</td>
-                <td>${AP.stateBadge(todayMap[u.todayStatus] || 'absent')}</td>
+                <td>${u.role === 'demo' ? '—' : AP.stateBadge(todayMap[u.todayStatus] || 'absent')}</td>
                 <td><span class="ltr muted">${esc(u.telegramUserId || '—')}</span></td>
                 <td>${u.isActive ? AP.badge('green', 'فعال') : AP.badge('red', 'غیرفعال')}</td></tr>`).join('')
               : `<tr><td colspan="9">${emptyBox('کارمندی با این فیلتر پیدا نشد.')}</td></tr>`;
@@ -446,7 +451,7 @@
                 <span class="emp-card-top">
                   ${AP.avatar(u.fullName, 'sm', u.id)}
                   <span class="emp-card-id"><b>${esc(u.fullName)}</b><span class="muted">${esc(u.department || 'بدون دپارتمان')}</span></span>
-                  <span class="emp-card-badges">${AP.stateBadge(st)}${u.isActive ? '' : AP.badge('red', 'حساب غیرفعال')}</span>
+                  <span class="emp-card-badges">${u.role === 'demo' ? '' : AP.stateBadge(st)}${u.isActive ? '' : AP.badge('red', 'حساب غیرفعال')}</span>
                 </span>
                 <span class="emp-card-meta">
                   <span><em>کد پرسنلی</em><b>${esc(faD(u.personnelCode || '—'))}</b></span>
@@ -457,7 +462,7 @@
               </button>`;
             }).join('') : emptyBox('کارمندی با این فیلتر پیدا نشد.');
           };
-          const active = users.filter((u) => u.isActive);
+          const active = users.filter((u) => u.isActive && u.role !== 'demo');
           // کاشی‌های «داخل شرکت / خارج‌شده / غایب» کلیک‌پذیرند و لیست کارمندانِ همان وضعیت را زیر کاشی‌ها باز می‌کنند
           const DRILL = { checked_in: 'داخل شرکت', checked_out: 'خارج‌شده', not_checked_in: 'غایب / نیامده' };
           const drill = $('#emp-drill', page);
@@ -636,6 +641,7 @@
             ${u.telegramUserId && AP.can('users.message') ? `<button class="btn ghost small" id="pf-msg">${icon('mail')} پیام تلگرام</button>` : ''}
             ${AP.can('records.edit') ? `<button class="btn ghost small" id="pf-rec">${icon('plus')} ثبت تردد</button>` : ''}${AP.can('leave.edit') ? `<button class="btn ghost small" id="pf-leave">${icon('leave')} ثبت مرخصی</button>` : ''}
             ${AP.can('users.write') ? `<button class="btn ghost small" id="pf-revoke" title="باطل‌کردن همه‌ی نشست‌های ورود این کاربر در پنل">پایان نشست‌ها</button>` : ''}
+            ${u.role === 'demo' && AP.can('admins.manage') ? '<button class="btn primary small" id="pf-demo-link">ساخت لینک ورود دمو</button>' : ''}
             ${AP.can('users.write') && u.id !== AP.state.me.id ? `<button class="btn danger small" id="pf-del">حذف</button>` : ''}`}
             ${AP.isOwnerMe() ? `<button class="btn ${demo ? 'primary' : 'ghost'} small" id="pf-demo" title="نمایش نمونه‌ی داده برای معرفی صفحه">${demo ? 'بازگشت به داده‌ی واقعی' : 'نمونه'}</button>` : ''}`,
         },
@@ -937,6 +943,20 @@
               const r = await AP.api(`/admin/users/${u.id}/revoke-sessions`, { method: 'POST', body: { reason } });
               if (r.selfLoggedOut) { location.reload(); return; }
               AP.toast('نشست‌های کاربر باطل شد.');
+            } catch (err) { AP.toast(err.message, true); }
+          });
+          const link = $('#pf-demo-link', page);
+          if (link) link.addEventListener('click', async () => {
+            const ok = await AP.confirmBox({ title: 'ساخت لینک ورود دمو', confirmText: 'ساخت لینک', message: 'لینک و کد قبلی و نشست‌های باز این حساب باطل می‌شوند.' });
+            if (!ok) return;
+            try {
+              const { code } = await AP.api(`/admin/users/${u.id}/demo-code`, { method: 'POST', body: {} });
+              AP.modal({
+                title: 'لینک ورود دمو',
+                body: `<p class="muted">همین حالا کپی کنید؛ دوباره نمایش داده نمی‌شود.</p>
+                  <label class="field"><span>لینک</span><input class="ltr" readonly value="${esc(`${location.origin}/admin/#demo=${code}`)}" /></label>
+                  <label class="field"><span>یا کد ورود (برای صفحه‌ی ورود)</span><input class="ltr" readonly value="${esc(code)}" /></label>`,
+              });
             } catch (err) { AP.toast(err.message, true); }
           });
           const del = $('#pf-del', page);

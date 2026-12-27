@@ -42,7 +42,7 @@ function refreshReviewers(ids) {
 function teamCounts() {
   const rows = getDb().prepare(
     `SELECT manager_id AS id, COUNT(*) AS total, SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active
-       FROM users WHERE manager_id IS NOT NULL AND role <> 'owner' GROUP BY manager_id`
+       FROM users WHERE manager_id IS NOT NULL AND role NOT IN ('owner','demo') GROUP BY manager_id`
   ).all();
   return new Map(rows.map((r) => [r.id, { total: r.total, active: r.active || 0 }]));
 }
