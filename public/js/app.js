@@ -3047,7 +3047,7 @@
     try {
       const data = await api('/plan?week=' + planUi.week);
       // C2: هفته‌ی جاری (شروع‌شده/قفل) ⇒ تخته‌ی عملکرد از /week-board؛ شکست آن مانع نمایش برنامه نیست (برمی‌گردد به نمای فقط‌خواندنی ساده)
-      if (planUi.week === 'current' && data.editMode === 'readonly' && PL) {
+      if (planUi.week === 'current' && (data.editMode === 'readonly' || data.status === 'submitted') && PL) {
         try { await refreshBoard(); } catch (_) { planUi.board = null; }
       }
       planUi.data = data;
@@ -3111,7 +3111,7 @@
       else card.appendChild(planEl('div', { text: data.status === 'submitted' ? 'برنامه‌ی این هفته ثبت شده است ✅' : 'برنامه هنوز ثبت نشده است.' }));
       if (data.supervisorComment) card.appendChild(planEl('div', { class: 'plan-meta', text: 'یادداشت سرپرست: ' + data.supervisorComment }));
       body.appendChild(card);
-      body.appendChild(readonly && planUi.board && PL ? planBoard(planUi.board) : planReadonlyBoard(data));
+      body.appendChild(planUi.week === 'current' && planUi.board && PL ? planBoard(planUi.board) : planReadonlyBoard(data));
       if (!readonly) body.appendChild(planEl('button', { type: 'button', class: 'btn secondary', text: 'ویرایش برنامه', on: { click: () => go('tasks') } }));
       return;
     }

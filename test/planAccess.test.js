@@ -29,6 +29,10 @@ test('دسترسی برنامه: بستن تیم/دپارتمان، باز کر�
   assert.ok(access.revoke(openId));
   assert.strictEqual(plans.saveDraft(emp, 'current', tasks).code, 'PLAN_LOCKED');
 
+  // سرپرست بدون هیچ تنظیمی هفته‌ی شروع‌شده را می‌نویسد
+  assert.strictEqual(plans.getPlan(boss, 'current').editMode, 'free');
+  assert.strictEqual(plans.saveDraft(boss, 'current', tasks).ok, true);
+
   // بستن برای تیم (سرپرست هم) و دپارتمان
   for (const [scope, target] of [['team', String(boss.id)], ['department', 'روابط عمومی']]) {
     const id = access.create({ kind: 'closed', scope, target, createdBy: boss.id });
