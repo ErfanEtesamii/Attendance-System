@@ -69,7 +69,7 @@
     daily_report_submitted: 'ارسال گزارش روزانه', task_report_sent: 'ارسال گزارش تسک', report_reviewed: 'بررسی گزارش', task_answer_undone: 'بازگردانی پاسخ تسک', task_done_note_edited: 'ویرایش یادداشت تسک',
     weekly_plan_changed: 'تغییر برنامه‌ی هفتگی', weekly_plan_submitted: 'ثبت برنامه‌ی هفتگی', weekly_plan_supervisor_comment: 'نظر سرپرست روی برنامه',
     urgent_task_assigned: 'ارجاع تسک فوری', urgent_task_removed: 'حذف تسک فوری', self_urgent_task_added: 'افزودن تسک فوری شخصی', self_urgent_task_edited: 'ویرایش تسک فوری شخصی', self_urgent_task_removed: 'حذف تسک فوری شخصی',
-    plan_gate_exemption_granted: 'معافیت از قفل برنامه', plan_gate_exemption_used: 'استفاده از معافیت برنامه',
+    plan_access_closed: 'بستن دسترسی برنامه', plan_access_opened: 'باز کردن دسترسی برنامه', plan_access_removed: 'برداشتن تنظیم دسترسی برنامه', plan_gate_exemption_granted: 'معافیت از قفل برنامه', plan_gate_exemption_used: 'استفاده از معافیت برنامه',
     ai_assistant_query: 'پرسش از تحلیلگر هوشمند', ai_action_executed: 'اجرای اقدام هوشمند', ai_action_cancelled: 'لغو اقدام هوشمند',
     audit_archived: 'آرشیو گزارش رویدادها', historical_data_purged: 'پاکسازی داده‌های قدیمی', system_reset: 'بازنشانی سیستم', system_reset_failed: 'بازنشانی سیستم ناموفق',
     owner_promoted: 'ارتقا به مالک', owner_created: 'ایجاد مالک', admin_bootstrapped_via_script: 'ساخت ادمین با اسکریپت',

@@ -229,6 +229,7 @@
     'overtime.approve': 'تأیید اضافه‌کاری',
     'suspicious.review': 'بررسی تردد مشکوک',
     'plans.exempt': 'معافیت از گیت برنامه‌ی هفتگی',
+    'plans.access': 'بستن و باز کردن دسترسی برنامه',
     'reviews.write': 'مشاهده و کامنت روی گزارش تیم',
     'checkin_permissions.decide': 'تصمیم درباره‌ی اجازه‌ی ورود',
     'tasks.assign_urgent': 'تعیین تسک فوری',

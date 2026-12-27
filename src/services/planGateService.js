@@ -14,6 +14,7 @@ const monthClosuresRepository = require('../repositories/monthClosuresRepository
 const attendanceRepository = require('../repositories/attendanceRepository');
 const auditRepository = require('../repositories/auditRepository');
 const calendarService = require('../engine/calendarService');
+const planAccess = require('./planAccessService');
 const { addDays } = require('../utils/shiftDay');
 const { report } = require('../utils/degradedEvents');
 const logger = require('../utils/logger');
@@ -32,6 +33,7 @@ function evaluate(user, recordDate, { settings } = {}) {
   const base = { applies: false, warn: false, mode, satisfied: false, exemption: null, weekStart: null, planDay: null };
   if (mode !== 'enforce' && mode !== 'soft') return base;
   if (s.planGateStartDate && recordDate < s.planGateStartDate) return base;
+  if (planAccess.isClosed(user, recordDate)) return base; // ادمین برنامه را برای این کاربر بسته است
   const thisWeek = calendarService.weekStartOf(recordDate, s.weekStartDay);
   const weekStart = addDays(thisWeek, 7);
   const planDay = calendarService.getPlanDay(user, thisWeek, { settings: s });
@@ -94,6 +96,14 @@ function grantExemption({ user, grantedBy, reason, today }) {
   return { ok: true, exemption };
 }
 
+// هفته‌ای که ادمین برای کاربر باز کرده و برنامه‌اش هنوز ثبت نشده: 'current' | 'next' | null
+function openedWeek(user, today, s) {
+  const thisWeek = calendarService.weekStartOf(today, s.weekStartDay);
+  const found = [['current', thisWeek], ['next', addDays(thisWeek, 7)]]
+    .find(([, w]) => planAccess.isOpened(user, w, today) && !planSatisfied(user.id, w, s.planMinTasks));
+  return found ? found[0] : null;
+}
+
 /**
  * وضعیت برای UI: آیا امروز گیت می‌شود؟ و «بنر اجباری روز بعد»:
  * اگر روز ثبتِ هفته‌ی قبل خروجِ خودکار بسته شد (رکورد ناقص) و برنامه‌ی همین هفته ثبت نشده، بنر نشان داده می‌شود.
@@ -108,7 +118,7 @@ function status(user, today) {
       const prevWeek = addDays(thisWeek, -7);
       const prevPlanDay = calendarService.getPlanDay(user, prevWeek, { settings: s });
       const closed = monthClosuresRepository.findClosedOverlapping(thisWeek, addDays(thisWeek, 6)).length > 0;
-      if (prevPlanDay && !closed && !planSatisfied(user.id, thisWeek, s.planMinTasks)) {
+      if (prevPlanDay && !closed && !planAccess.isClosed(user, today) && !planAccess.isClosed(user, prevPlanDay) && !planSatisfied(user.id, thisWeek, s.planMinTasks)) {
         banner = attendanceRepository.listByUserAndRange(user.id, prevPlanDay, addDays(prevWeek, 6))
           .some((r) => r.check_in_time && !r.check_out_time);
       }
@@ -120,6 +130,7 @@ function status(user, today) {
   return {
     mode: info.mode, applies: info.applies, warn: info.warn, satisfied: info.satisfied, exempt: !!info.exemption,
     weekStart: info.weekStart, planDay: info.planDay, banner,
+    opened: openedWeek(user, today, s),
     blocked: info.applies && !info.satisfied && !info.exemption && info.mode === 'enforce',
   };
 }

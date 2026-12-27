@@ -47,6 +47,7 @@ router.use(require('./shifts'));
 router.use(require('./userSchedule')); // B2: برنامه‌ی کاری روزبه‌روز هر کارمند
 router.use(require('./audit'));
 router.use(require('./suspicious'));
+router.use(require('./planAccess')); // بستن/باز کردن دسترسی برنامه‌ی هفتگی
 router.use(require('./planGate')); // D5: معافیت یک‌باره از گیت خروجِ برنامه‌ی هفتگی
 router.use(require('./teamReview')); // D9: مشاهده‌ی گزارش روزانه‌ی تیم (سرپرست/ادمین)
 router.use(require('./urgentTasks')); // E1: تسک فوری (تعیین/حذف/فهرست)

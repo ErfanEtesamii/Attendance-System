@@ -51,6 +51,7 @@ function memberReport(member, date, settings) {
   const planDay = calendarService.getPlanDay(member, weekStart, { settings });
   const nextWeek = addDays(weekStart, 7);
   const planMissing = settings.planGateMode !== 'off' && planDay === date
+    && !require('./planAccessService').isClosed(member, date)
     && !planSatisfied(member.id, nextWeek, settings.planMinTasks);
   if (!tally.relevant && !planMissing) return null;
   return {
