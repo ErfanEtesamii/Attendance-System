@@ -1409,17 +1409,19 @@
       const g = await api('/plan-gate');
       box.textContent = '';
       const done = state.today && state.today.record && state.today.record.check_out_time;
-      const show = g && (g.banner || ((g.blocked || g.warn) && !done));
+      const show = g && (g.opened || g.banner || ((g.blocked || g.warn) && !done));
       if (!show) { box.classList.add('hidden'); return; }
       const msg = document.createElement('div');
-      msg.textContent = g.banner
+      msg.textContent = g.opened
+        ? `دسترسی ثبت برنامه‌ی ${g.opened === 'current' ? 'این هفته' : 'هفته‌ی بعد'} برای شما باز شده است.`
+        : g.banner
         ? 'خروج دیروز به‌صورت خودکار بسته شد و برنامه‌ی هفته‌ی بعد ثبت نشده بود. لطفاً همین حالا برنامه را ثبت کنید.'
         : (g.blocked
           ? 'امروز روز ثبت برنامه‌ی هفته‌ی بعد است؛ بدون ثبت برنامه، خروج ثبت نمی‌شود.'
           : 'برنامه‌ی هفته‌ی بعد را هنوز ثبت نکرده‌اید؛ اگر فردا نمی‌آیید، امروز آخرین مهلت شماست.');
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'btn primary'; btn.textContent = 'ثبت برنامه‌ی هفتگی';
-      btn.addEventListener('click', () => { planUi.week = g.banner ? 'current' : 'next'; switchView('plan'); });
+      btn.addEventListener('click', () => { planUi.week = g.opened || (g.banner ? 'current' : 'next'); switchView('plan'); });
       box.appendChild(msg); box.appendChild(btn);
       box.classList.remove('hidden');
     } catch (_) { box.classList.add('hidden'); }
@@ -3105,7 +3107,7 @@
     if (planUi.step === 'done') {
       const readonly = data.editMode === 'readonly';
       const card = planEl('div', { class: 'card' + (readonly ? ' plan-lock' : '') });
-      if (readonly) card.appendChild(planEl('div', { role: 'status', text: data.lockReason === 'week_started' ? (planUi.msg || PLAN_LOCKED_MSG) : PLAN_MONTH_CLOSED_MSG }));
+      if (readonly) card.appendChild(planEl('div', { role: 'status', text: data.lockReason === 'access_closed' ? 'ثبت برنامه برای شما فعلاً بسته است و لازم نیست برنامه وارد کنید.' : data.lockReason === 'week_started' ? (planUi.msg || PLAN_LOCKED_MSG) : PLAN_MONTH_CLOSED_MSG }));
       else card.appendChild(planEl('div', { text: data.status === 'submitted' ? 'برنامه‌ی این هفته ثبت شده است ✅' : 'برنامه هنوز ثبت نشده است.' }));
       if (data.supervisorComment) card.appendChild(planEl('div', { class: 'plan-meta', text: 'یادداشت سرپرست: ' + data.supervisorComment }));
       body.appendChild(card);

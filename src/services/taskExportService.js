@@ -183,7 +183,7 @@ function taskKpis(viewer, input = {}, { now = new Date() } = {}) {
     if (p && p.status !== 'submitted' && plansRepo.countManagerTasks(p.id) > 0) {
       managerConfiguredNotSubmitted.push({ userId: u.id, fullName: u.full_name, department: u.department || null });
     }
-    return !planSatisfied(u.id, nextWeek, settings.planMinTasks);
+    return !require('./planAccessService').isClosed(u) && !planSatisfied(u.id, nextWeek, settings.planMinTasks);
   }).map((u) => ({ userId: u.id, fullName: u.full_name, department: u.department || null }));
 
   return {

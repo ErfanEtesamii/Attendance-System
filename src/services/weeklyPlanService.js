@@ -20,6 +20,7 @@ const auditRepository = require('../repositories/auditRepository');
 const calendarService = require('../engine/calendarService');
 const notificationEvents = require('./notificationEvents');
 const teamReview = require('./teamReviewService');
+const planAccess = require('./planAccessService');
 const teamReviewProgress = require('./teamReviewProgress');
 const { sanitizeText } = require('../utils/sanitize');
 const { todayInZone } = require('../utils/time');
@@ -107,6 +108,21 @@ function lockFailure(weekStart, ctx) {
   return null;
 }
 
+// قفل از دیدِ خودِ کارمند: ماه بسته همیشه قفل است؛ بعد «باز شده توسط ادمین» ⇒ آزاد؛ «بسته توسط ادمین» ⇒ access_closed؛ وگرنه قاعده‌ی عادی.
+// (ویرایش مدیر از weeklyPlanAdminService همان lockReason عادی است و از این قانون‌ها اثر نمی‌گیرد.)
+function userLockReason(user, weekStart, ctx) {
+  if (isMonthClosed(weekStart)) return 'month_closed';
+  if (planAccess.isOpened(user, weekStart, ctx.today)) return null;
+  if (planAccess.isClosed(user, ctx.today)) return 'access_closed';
+  return lockReason(weekStart, ctx);
+}
+
+function userLockFailure(user, weekStart, ctx) {
+  const reason = userLockReason(user, weekStart, ctx);
+  if (reason === 'access_closed') return fail('PLAN_LOCKED', 'ثبت برنامه برای شما فعلاً بسته است و لازم نیست برنامه وارد کنید.');
+  return reason ? lockFailure(weekStart, ctx) : null;
+}
+
 // A3-۲: خلاصه‌ی تغییرهای مدیر بعد از آخرین مشاهده‌ی کارمند. برنامه‌ی ناموجود ⇒ بدون تغییر.
 function managerChangeOf(plan) {
   if (!plan) return { changed: false, count: 0, lastEditedAt: null };
@@ -159,8 +175,8 @@ function getPlan(user, which, { now } = {}) {
     // A3-۲: آیا مدیر/سرپرست بعد از آخرین «دیده شد»ِ کارمند چیزی را (افزودن/ویرایش/حذف تسک) عوض کرده؟ (بنر Mini App)
     employeeSeenAt: plan ? plan.employee_seen_at || null : null,
     managerChange: managerChangeOf(plan),
-    editMode: editMode(weekStart, ctx),
-    lockReason: lockReason(weekStart, ctx),
+    editMode: userLockReason(user, weekStart, ctx) ? 'readonly' : 'free',
+    lockReason: userLockReason(user, weekStart, ctx),
     minTasks: ctx.settings.planMinTasks,
     maxTasks: MAX_TASKS,
     // H5-ب: تسک واجبِ سرپرست با پیشرفت زنده‌ی «x از y گزارش مشاهده شد» (فقط برای تسک review_team_reports؛ بقیه بی‌تغییر)
@@ -235,7 +251,7 @@ function saveDraft(user, which, tasksInput, { now } = {}) {
   const ctx = context(now);
   const weekStart = targetWeek(which, ctx);
   if (!weekStart) return fail('INVALID_WEEK', 'week باید next یا current باشد.');
-  const locked = lockFailure(weekStart, ctx);
+  const locked = userLockFailure(user, weekStart, ctx);
   if (locked) return locked;
   // E1 + A3-۱: تسک فوری و تسکِ قفل‌شده‌ی مدیر فقط‌خواندنی‌اند، و تسکی که قبلاً soft-delete شده (مثلاً مدیر حذفش کرده) دیگر وجود ندارد؛
   // اگر کلاینت (کهنه) این‌ها را همراه فهرست برگرداند نادیده گرفته می‌شوند (نه خطا، نه بازنویسی). شناسه‌ی تسکِ برنامه‌ی دیگران همچنان TASK_NOT_FOUND می‌دهد.
@@ -286,7 +302,7 @@ function submit(user, which, { now } = {}) {
   const ctx = context(now);
   const weekStart = targetWeek(which, ctx);
   if (!weekStart) return fail('INVALID_WEEK', 'week باید next یا current باشد.');
-  const locked = lockFailure(weekStart, ctx);
+  const locked = userLockFailure(user, weekStart, ctx);
   if (locked) return locked;
   const plan = plansRepo.findByUserWeek(user.id, weekStart);
   const count = plan ? plansRepo.listTasks(plan.id).filter((t) => !t.is_system && !t.is_urgent).length : 0;
