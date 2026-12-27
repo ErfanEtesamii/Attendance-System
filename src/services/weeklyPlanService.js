@@ -114,6 +114,7 @@ function userLockReason(user, weekStart, ctx) {
   if (isMonthClosed(weekStart)) return 'month_closed';
   if (planAccess.isOpened(user, weekStart, ctx.today)) return null;
   if (planAccess.isClosed(user, ctx.today)) return 'access_closed';
+  if (user.role === 'manager') return null; // سرپرست برنامه‌ی خودش را در طول هفته هم می‌نویسد
   return lockReason(weekStart, ctx);
 }
 
