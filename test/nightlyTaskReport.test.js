@@ -47,15 +47,11 @@ describe('گزارش شبانه‌ی تسک‌ها (D11)', () => {
     task(b, D, 'تسک بدون پاسخ', null);
     const r = reportFor(boss);
     const text = r.messages.join('\n');
-    assert.match(text, /علی — 4 از 5 انجام شد \(80٪\) · 1 نیمه\/انجام‌نشده/);
-    assert.match(text, /✗ کار ناتمام — وقت نشد \(منتقل به /);
-    assert.match(text, /➕ 1 کار خارج از برنامه/);
-    assert.match(text, /بهزاد — 0 از 1 انجام شد · ⏳ 1 بدون وضعیت/);
-    assert.doesNotMatch(text, /گزارش نداده/);
-    assert.match(text, /⏳ تسک بدون پاسخ/);
-    assert.match(text, /خلاصه‌ی تیم: 67٪ انجام \(4 از 6\)/);
-    assert.match(text, /⏳ 1 تسک بدون وضعیت/);
-    assert.match(text, /وقت نشد \(1\)/);
+    assert.match(text, /پیشرفت کل: ۶۷٪/);
+    assert.match(text, /۴ از ۶ کار/);
+    assert.match(text, /🟡 ناقص[^]*▫️ علی: ۴ از ۵/);
+    assert.match(text, /⚪️ بدون ثبت[^]*▫️ بهزاد: ۱/);
+    assert.doesNotMatch(text, /تسک بدون پاسخ|کار ناتمام/, 'عنوان تسک‌ها در پیام نمی‌آید');
     assert.deepEqual(r.commentTargets.map((t) => t.userId), [a.id]);
   });
 
@@ -67,12 +63,11 @@ describe('گزارش شبانه‌ی تسک‌ها (D11)', () => {
     logs.upsert({ taskId: t.id, userId: a.id, logDate: '2026-08-02', status: 'not_done', reasonCode: 'no_time', rescheduleTo: '2026-08-03' });
     logs.upsert({ taskId: t.id, userId: a.id, logDate: D, status: 'not_done', reasonCode: 'no_time', rescheduleTo: '2026-08-04' });
     const text = reportFor(boss).messages.join('\n');
-    assert.match(text, /\(حذف شد\)/);
-    assert.match(text, /🔴 معطل‌مانده: گیر کرده \(2 بار منتقل شده\)/);
-    assert.doesNotMatch(text, /برنامه‌ی هفته‌ی بعد ثبت نشده/, 'D روز ثبت برنامه نیست');
+    assert.match(text, /پیگیری فوری[^]*علی<\/b>: گیر کرده \(۲ بار عقب افتاده\)/);
+    assert.doesNotMatch(text, /بدون برنامه‌ی هفته‌ی بعد/, 'D روز ثبت برنامه نیست');
     db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('plan_gate_mode', 'soft')").run();
     task(a, THU, 'x', 'done');
-    assert.match(reportFor(boss, THU).messages.join('\n'), /علی[^]*⚠️ برنامه‌ی هفته‌ی بعد ثبت نشده/);
+    assert.match(reportFor(boss, THU).messages.join('\n'), /بدون برنامه‌ی هفته‌ی بعد:<\/b> .*علی/);
   });
 
   test('پیش‌نویس با تسک سرپرست در گزارش شبانه «برنامه ثبت نشده» نیست', () => {
@@ -86,44 +81,39 @@ describe('گزارش شبانه‌ی تسک‌ها (D11)', () => {
     assert.equal(svc.memberReport(a, THU, require('../src/repositories/settingsRepository').getAll()).planMissing, true);
   });
 
-  test('گیرنده‌ها: هر تیم فقط اعضای خودش؛ سرپرست ⇒ مدیر بالادست؛ بدون سرپرست ⇒ ادمین؛ خلاصه‌ی شرکت فقط ادمین', () => {
+  test('گیرنده‌ها: هر تیم فقط اعضای خودش؛ سرپرست ⇒ مدیر بالادست؛ بدون سرپرست ⇒ ادمین؛ بررسی‌نشده‌ها فقط ادمین', () => {
     reset();
     task(a, D, 't1', 'done'); task(c, D, 't2', 'done'); task(solo, D, 't3', 'done'); task(boss, D, 't4', 'done');
     const t1 = reportFor(boss).messages.join('\n');
     assert.match(t1, /علی/); assert.doesNotMatch(t1, /ناهید|بی‌سرپرست/);
-    assert.doesNotMatch(t1, /خلاصه‌ی کل شرکت/);
+    assert.doesNotMatch(t1, /سرپرست‌های بدون بررسی/);
     const t2 = reportFor(boss2).messages.join('\n');
     assert.match(t2, /ناهید/); assert.doesNotMatch(t2, /علی/);
     const ta = reportFor(admin).messages.join('\n');
     assert.match(ta, /سرپرست‌الف/, 'سرپرست به ادمین گزارش می‌شود');
     assert.match(ta, /بی‌سرپرست/);
-    assert.match(ta, /خلاصه‌ی کل شرکت/);
-    assert.match(ta, /تیم سرپرست‌الف: 100٪/);
-    assert.match(ta, /ناهید/, 'H2: ادمین همه‌ی کاربران را می‌بیند');
-    assert.match(ta, /👥 تیم سرپرست‌ب\n• ناهید/);
-    assert.match(ta, /👥 بدون سرپرست\n• بی‌سرپرست/);
   });
 
-  test('تیم بدون هیچ عضوِ کاری ⇒ پیام ساخته نمی‌شود؛ تیم‌های بدون بررسی در خلاصه‌ی ادمین', () => {
+  test('تیم بدون هیچ عضوِ کاری ⇒ پیام ساخته نمی‌شود؛ سرپرست‌های بدون بررسی در پیام ادمین', () => {
     reset();
     assert.equal(reportFor(boss2, '2026-08-07'), undefined, 'جمعه غیرکاری');
     task(c, D, 't', 'done');
-    assert.match(reportFor(admin).messages.join('\n'), /تیم‌های بدون بررسی: .*سرپرست‌ب/);
+    assert.match(reportFor(admin).messages.join('\n'), /سرپرست‌های بدون بررسی:<\/b> .*سرپرست‌ب/);
     rr.upsert({ reviewerId: boss2.id, subjectUserId: c.id, reportDate: D });
-    assert.doesNotMatch(reportFor(admin).messages.join('\n'), /تیم‌های بدون بررسی: .*سرپرست‌ب/);
+    assert.doesNotMatch(reportFor(admin).messages.join('\n'), /سرپرست‌های بدون بررسی:<\/b> .*سرپرست‌ب/);
   });
 
   test('تقسیم طول: هیچ پیامی بیش از ۴۰۹۶؛ حداکثر ۳ پیام؛ باقی ⇒ خلاصه + پنل', () => {
     reset();
     const many = [];
-    for (let i = 0; i < 40; i += 1) many.push(F.makeUser({ managerId: boss2.id, name: `عضو-${i}` }));
-    many.forEach((u) => { for (let j = 0; j < 6; j += 1) task(u, D, `عنوان بلند تسک ${'ا'.repeat(100)} ${j}`, 'not_done', { reasonCode: 'no_time', rescheduleTo: '2026-08-04' }); });
+    for (let i = 0; i < 700; i += 1) many.push(F.makeUser({ managerId: boss2.id, name: `عضو-${i}` }));
+    many.forEach((u) => { for (let j = 0; j < 1; j += 1) task(u, D, `عنوان بلند تسک ${'ا'.repeat(100)} ${j}`, 'not_done', { reasonCode: 'no_time', rescheduleTo: '2026-08-04' }); });
     const r = reportFor(boss2);
     assert.ok(r.messages.length >= 2 && r.messages.length <= svc.MAX_PARTS);
-    assert.match(r.messages[r.messages.length - 1], /خلاصه‌ی تیم/, 'خلاصه همیشه در آخرین پیام');
+    assert.match(r.messages[0], /پیشرفت کل/, 'خلاصه همیشه در اولین پیام');
     r.messages.forEach((m) => assert.ok(m.length <= svc.TG_LIMIT, `طول ${m.length}`));
     assert.ok(r.omitted > 0);
-    assert.match(r.messages[r.messages.length - 1], /گزارش کامل در پنل/);
+    assert.match(r.messages[r.messages.length - 1], /نمایش جزئیات/);
     assert.ok(r.commentTargets.length <= 8);
     db.exec('DELETE FROM users WHERE full_name LIKE \'عضو-%\'');
   });
@@ -182,13 +172,8 @@ describe('گزارش شبانه‌ی تسک‌ها (D11)', () => {
     assert.equal(r.total, 4, 'done + partial + 2 پاسخ‌نداده‌ی الزامی');
     assert.equal(r.done, 1);
     assert.equal(r.pendingCount, 2);
-    const text = svc.memberBlock(r, []);
-    assert.match(text, /1 از 4 انجام شد \(25٪\) · 1 نیمه\/انجام‌نشده · 2 بدون وضعیت/);
-    assert.match(text, /⏳ 🔴 مهم/);
-    assert.match(text, /⏳ ⚡ فوری/);
-    assert.doesNotMatch(text, /اختیاری/);
-    assert.match(text, /📝 1 توضیح انجام/);
-    assert.ok(text.indexOf('✗ نیمه') < text.indexOf('⏳'), '✗ قبل از ⏳');
+    const text = svc.reportLines([r], new Map()).join('\n');
+    assert.match(text, /🟡 ناقص[^]*علی: ۱ از ۴/);
   });
 
   test('H1: عدد پنل (teamReports.dailyRow) برابر عدد تلگرام است؛ روز غیرکاری ⇒ بدون پیام', () => {
@@ -199,16 +184,16 @@ describe('گزارش شبانه‌ی تسک‌ها (D11)', () => {
     let row;
     try { row = require('../src/services/teamReportsService').getReports(boss, { date: D }).members.find((m) => m.userId === a.id); } finally { mock.timers.reset(); }
     assert.deepEqual([row.summary.total, row.summary.done, row.summary.pending, row.summary.percent], [3, 1, 1, 33]);
-    assert.match(text, /علی — 1 از 3 انجام شد \(33٪\)/);
+    assert.match(text, /علی: ۱ از ۳/);
     assert.equal(svc.memberReport(a, '2026-08-07', require('../src/repositories/settingsRepository').getAll()), null, 'جمعه');
   });
 
-  test('H1: سقف ۵ خط برای هر عضو با «… و N مورد دیگر»', () => {
+  test('عنوان تسک‌های بی‌پاسخ در پیام نمی‌آید؛ فقط تعداد', () => {
     reset();
     for (let i = 0; i < 8; i += 1) task(a, D, `کار ${i}`, null);
     const text = reportFor(boss).messages.join('\n');
-    assert.match(text, /0 از 8 انجام شد · ⏳ 8 بدون وضعیت/);
-    assert.match(text, /… و 3 مورد دیگر/);
+    assert.match(text, /▫️ علی: ۸/);
+    assert.doesNotMatch(text, /کار 0/);
   });
 
   // ───────── H2: گیرنده‌ها ─────────
@@ -243,17 +228,16 @@ describe('گزارش شبانه‌ی تسک‌ها (D11)', () => {
     db.exec(`DELETE FROM users WHERE id IN (${admin2.id}, ${direct.id})`);
   });
 
-  test('H2: ۱۰۰ عضو ⇒ پیام‌ها ≤ taskReportAdminMaxParts و هرکدام ≤ ۴۰۹۶؛ خلاصه‌ی تیم در آخرین پیام', () => {
+  test('H2: ۱۰۰ عضو ⇒ پیام‌ها ≤ taskReportAdminMaxParts و هرکدام ≤ ۴۰۹۶؛ خلاصه در اولین پیام', () => {
     reset();
     const many = [];
-    for (let i = 0; i < 100; i += 1) many.push(F.makeUser({ managerId: i % 2 ? boss.id : boss2.id, name: `عضو-${i}` }));
-    many.forEach((u) => { for (let j = 0; j < 3; j += 1) task(u, D, `عنوان تسک ${'ا'.repeat(60)} ${j}`, j ? 'not_done' : null, { reasonCode: 'no_time', rescheduleTo: '2026-08-04' }); });
-    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('task_report_admin_max_parts', '3')").run();
+    for (let i = 0; i < 700; i += 1) many.push(F.makeUser({ managerId: i % 2 ? boss.id : boss2.id, name: `عضو-${i}` }));
+    many.forEach((u) => { for (let j = 0; j < 1; j += 1) task(u, D, `عنوان تسک ${'ا'.repeat(60)} ${j}`, j ? 'not_done' : null, { reasonCode: 'no_time', rescheduleTo: '2026-08-04' }); });
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('task_report_admin_max_parts', '2')").run();
     const r = reportFor(admin);
-    assert.ok(r.messages.length <= 3, `parts ${r.messages.length}`);
+    assert.ok(r.messages.length <= 2, `parts ${r.messages.length}`);
     r.messages.forEach((m) => assert.ok(m.length <= svc.TG_LIMIT, `طول ${m.length}`));
-    assert.match(r.messages[r.messages.length - 1], /خلاصه‌ی کل شرکت[^]*تیم سرپرست‌الف/);
-    assert.match(r.messages[r.messages.length - 1], /و \d+ نفر دیگر — جزئیات در «🖥 گزارش کامل در پنل»/);
+    assert.match(r.messages[r.messages.length - 1], /نمایش جزئیات/);
     assert.ok(r.omitted > 0);
     db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('task_report_admin_max_parts', '6')").run();
     assert.ok(reportFor(admin).messages.length <= 6);
@@ -292,7 +276,7 @@ describe('گزارش شبانه‌ی تسک‌ها (D11)', () => {
       await nightly.sendNightlyTaskReports({ sendMessage: async (chat, text) => sent.push({ chat: String(chat), text }) });
       const d = JSON.parse(db.prepare("SELECT details FROM audit_log WHERE action = 'task_report_sent' ORDER BY id DESC").get().details);
       assert.equal(d.date, '2026-08-04');
-      assert.match(sent.find((x) => x.chat === String(boss.telegram_user_id)).text, /علی[^]*⏳ هنوز خروج نزده — وضعیت لحظه‌ای/);
+      assert.match(sent.find((x) => x.chat === String(boss.telegram_user_id)).text, /علی: ۱ 🕓[^]*🕓 = هنوز خروج نزده/);
       void attendance;
     } finally { mock.timers.reset(); }
     db.exec("DELETE FROM attendance_records WHERE record_date = '2026-08-04'");

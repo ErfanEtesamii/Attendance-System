@@ -70,11 +70,9 @@ describe('فاز ۱۰: موارد لبه‌ای و سناریوی کامل (D14)
     // ۵) گزارش شبانه‌ی شنبه برای سرپرست و خلاصه‌ی ادمین
     const rep = nightly.buildNightlyTaskReports(SAT).find((r) => r.reviewer.id === boss.id);
     const text = rep.messages.join('\n');
-    assert.match(text, /علی — 2 از 3 انجام شد \(67٪\)/);
-    assert.match(text, /جلسه با مشتری — زمان بیشتری لازم دارد/);
-    assert.match(text, /➕ 1 کار خارج از برنامه/);
+    assert.match(text, /علی: ۲ از ۳/);
     const adm = nightly.buildNightlyTaskReports(SAT).find((r) => r.reviewer.id === admin.id).messages.join('\n');
-    assert.match(adm, /خلاصه‌ی کل شرکت/);
+    assert.match(adm, /پیشرفت کل/);
     // ۶) کارمند: صفحه‌ی گزارش‌ها کامنت سرپرست را می‌بیند
     assert.equal(teamReports.getReports(a, { date: SAT }).members[0].comment, 'آفرین');
   });

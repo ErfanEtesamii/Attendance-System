@@ -166,14 +166,13 @@ describe('تنظیمات سرپرست‌ها — اثر روی منطق', () => 
     assert.equal(svc.ensureTask(manager, workdayDate(3), settings), null);
   });
 
-  test('nightlyTaskReportService.memberBlock: سقف تسک هر عضو قابل تنظیم است', () => {
+  test('nightlyTaskReportService.reportLines: سقف کار معطلِ هر عضو قابل تنظیم است', () => {
     const svc = require('../src/services/nightlyTaskReportService');
-    const pending = Array.from({ length: 8 }, (_, i) => ({ title: `تسک ${i + 1}`, priority: 'normal', isUrgent: false }));
-    const report = { member: { id: 1, full_name: 'علی' }, total: 8, done: 0, percent: 0, noStatus: true, pendingCount: 8, notDone: [], dropped: [], pending, extra: 0, noteCount: 0, stillOpen: false, planMissing: false, tally: {} };
-    const dflt = svc.memberBlock(report, []);
-    assert.match(dflt, /… و 3 مورد دیگر/, 'پیش‌فرض ۵');
-    const two = svc.memberBlock(report, [], { maxItems: 2 });
-    assert.match(two, /… و 6 مورد دیگر/);
+    const report = { member: { id: 1, full_name: 'علی' }, total: 8, done: 0, noStatus: true, extra: 0, stillOpen: false };
+    const stuck = new Map([[1, Array.from({ length: 5 }, (_, i) => ({ title: `تسک ${i + 1}`, carriedCount: 2 }))]]);
+    assert.match(svc.reportLines([report], stuck).join('\n'), /و ۲ کار دیگر/, 'حداکثر ۳');
+    const two = svc.reportLines([report], stuck, { maxItems: 2 }).join('\n');
+    assert.match(two, /و ۳ کار دیگر/);
     assert.equal(two.includes('تسک 3'), false);
   });
 

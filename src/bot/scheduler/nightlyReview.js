@@ -132,23 +132,24 @@ async function sendNightlyTaskReports(bot, today = companyToday()) {
     console.error('[bot][scheduler] خطا در ساخت گزارش تسک‌های شبانه:', err.message);
     return 0;
   }
-  const panelBtn = panelWebAppButton({ view: 'teamreports', text: '🖥 گزارش کامل در پنل' });
   let sent = 0;
   for (const rep of reports) {
     if (!rep.reviewer.telegram_user_id) continue;
+    // مستقیم به «گزارش‌های تیم» همان روز در پنل
+    const panelBtn = panelWebAppButton({ view: `teamreports/${rep.date}`, text: '📋 نمایش جزئیات' });
     try {
       for (let i = 0; i < rep.messages.length; i += 1) {
         const last = i === rep.messages.length - 1;
         const keyboard = [];
         if (last) {
+          if (panelBtn) keyboard.push([panelBtn]);
           rep.commentTargets.forEach((t) => keyboard.push([
             { text: `👁 مشاهده شد: ${t.name}`.slice(0, 40), callback_data: `rvs:${t.userId}:${rep.date}` },
             { text: '💬 کامنت', callback_data: `rvc:${t.userId}:${rep.date}` },
           ]));
-          if (panelBtn) keyboard.push([panelBtn]);
         }
         // eslint-disable-next-line no-await-in-loop
-        await bot.sendMessage(rep.reviewer.telegram_user_id, rep.messages[i], keyboard.length ? { reply_markup: { inline_keyboard: keyboard } } : {});
+        await bot.sendMessage(rep.reviewer.telegram_user_id, rep.messages[i], { parse_mode: 'HTML', ...(keyboard.length ? { reply_markup: { inline_keyboard: keyboard } } : {}) });
       }
       sent += 1;
       try { auditRepository.logEvent({ userId: rep.reviewer.id, action: 'task_report_sent', details: { recipientId: rep.reviewer.id, members: (rep.memberIds || []).length, parts: rep.messages.length, date: rep.date } }); } catch (e) { console.error('[bot][scheduler] ممیزی task_report_sent ناموفق:', e.message); }

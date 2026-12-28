@@ -225,7 +225,7 @@ describe('A2 — گزارش شبانه با تسک low و normal', () => {
     task(a, 'کم', 'low', null);
     assert.equal(textFor(boss), '', 'گزارشی برای سرپرست ساخته نمی‌شود: تسک low معطل/هشدار نیست');
     task(a, 'عادی', 'normal', null);
-    assert.match(textFor(boss), /علی — 0 از 1 انجام شد · ⏳ 1 بدون وضعیت/);
+    assert.match(textFor(boss), /▫️ علی: ۱/);
   });
 
   test('گزارش‌داده: low بی‌پاسخ در شمارش/درصد نمی‌آید؛ low پاسخ‌داده مثل قبل حساب می‌شود', () => {
@@ -235,11 +235,10 @@ describe('A2 — گزارش شبانه با تسک low و normal', () => {
     task(b, 'عادیِ ب', 'high', 'done');
     task(b, 'کمِ ب', 'low', 'not_done', { reasonCode: 'no_time', rescheduleTo: '2026-08-04' });
     const text = textFor(boss);
-    assert.match(text, /علی — 1 از 1 انجام شد \(100٪\)/);
+    assert.match(text, /علی: ۱ از ۱/);
     assert.doesNotMatch(text, /علی — گزارش نداده/);
     assert.doesNotMatch(text, /کم بی‌پاسخ/);
-    assert.match(text, /بهزاد — 1 از 2 انجام شد \(50٪\)/);
-    assert.match(text, /✗ کمِ ب — وقت نشد/);
+    assert.match(text, /بهزاد: ۱ از ۲/);
   });
 });
 
