@@ -2,6 +2,7 @@
 // تعداد درخواست مرخصی/مأموریت و اعتراض‌های منتظر پاسخ. (ادمین کل این پیام را نمی‌گیرد؛ او گزارش
 // پایان روز را دارد.)
 
+const { isAdmin } = require('../../utils/roles');
 const usersRepository = require('../../repositories/usersRepository');
 const leaveRepository = require('../../repositories/leaveRepository');
 const disputeRepository = require('../../repositories/disputeRepository');
@@ -177,7 +178,7 @@ async function sendNightlyReview(bot) {
   // دکمه‌ی Web App: بدون کد/لینک، مستقیم وارد پنل و صفحه‌ی مرور شبانه می‌شود
   const button = panelWebAppButton({ view: 'nightly', text: '🖥 باز کردن مرور شبانه در پنل' });
   for (const sup of supervisors) {
-    const team = usersRepository.listUsers({ onlyActive: true, managerId: sup.id });
+    const team = usersRepository.listUsers({ onlyActive: true, managerId: sup.id }).filter((u) => !isAdmin(u)); // اطلاعات ادمین‌ها در گزارش نمی‌آید
     if (team.length === 0) continue;
     try {
       const rows = reviewDay(team, today);

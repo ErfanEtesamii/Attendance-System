@@ -16,6 +16,7 @@ const { taskDayTally } = require('./taskDayTally');
 const attendanceRepository = require('../repositories/attendanceRepository');
 const { planSatisfied } = require('./planGateService');
 const { isoDateToJalaliString } = require('../utils/jalali');
+const { fa, esc, bar } = require('../utils/tgReport');
 const { addDays } = require('../utils/shiftDay');
 
 const { isAdmin } = require('../utils/roles');
@@ -61,10 +62,7 @@ function memberReport(member, date, settings) {
   };
 }
 
-const fa = (n) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
-const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const clip = (v, n = 60) => { const t = String(v).trim(); return esc(t.length > n ? `${t.slice(0, n - 1)}…` : t); };
-const bar = (percent) => { const n = Math.round(percent / 10); return '🟩'.repeat(n) + '⬜️'.repeat(10 - n); };
 const nameOf = (r) => clip(r.member.full_name);
 const openMark = (r) => (r.stillOpen ? ' 🕓' : '');
 

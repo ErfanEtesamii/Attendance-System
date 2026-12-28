@@ -440,7 +440,9 @@
     skeleton: 'table', // شکل skeleton هنگام بارگذاری (S5-9c)
     perm: 'attendance.read',
     nav: { icon: 'attendance', label: 'رکوردهای تردد', group: 'کارمندان و تردد' },
-    async render() {
+    async render(param) {
+      // دکمه‌ی گزارش پایان روز: #/attendance/<YYYY-MM-DD> ⇒ رکوردهای همان روز
+      if (param && /^\d{4}-\d{2}-\d{2}$/.test(param)) Object.assign(attUi, { from: param, to: param, userId: '', department: '', status: '' });
       attUi.from = attUi.from || fmt.daysAgo(6);
       attUi.to = attUi.to || fmt.today();
       const users = await AP.loadUsers();

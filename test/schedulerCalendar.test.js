@@ -83,21 +83,22 @@ describe('Jobهای گزارش/غایب/شبانه بر پایه‌ی تقویم
 
     checkIn(uB, W.fri); // کسی که جمعه کار کرده در گزارش می‌آید، بقیه نه
     const fri = await collect(sendDailyReport, W.fri, '17:00');
-    assert.ok(fri['سرپرست ب'].includes('کارمند ب: خروج ثبت شده'));
+    assert.match(fri['سرپرست ب'], /خروج ثبت‌شده \(ساعت کارکرد\)[^]*کارمند ب:/);
     assert.ok(!fri['سرپرست ب'].includes('کارمند شبانه'), 'غیرکاری و بدون ورود حذف می‌شود');
     assert.equal(fri['سرپرست الف'], undefined, 'تیم الف کسی ندارد ⇒ پیامی نیست');
     getDb().prepare('DELETE FROM attendance_records WHERE user_id = ? AND record_date = ?').run(uB.id, W.fri); // تست‌ها به هم وابسته نباشند
 
     const mon = await collect(sendDailyReport, W.mon, '17:00');
-    assert.ok(mon['سرپرست ب'].includes('کارمند ب: تعطیل رسمی'));
-    assert.ok(mon['ادمین'].includes('کارمند الف: تعطیل رسمی'));
+    assert.match(mon['سرپرست ب'], /تعطیل رسمی[^]*کارمند ب/);
+    assert.match(mon['ادمین'], /تعطیل رسمی[^]*کارمند الف/);
+    assert.doesNotMatch(mon['ادمین'], /▫️ ادمین/, 'اطلاعات ادمین در گزارش نمی‌آید');
 
     const tue = await collect(sendDailyReport, W.tue, '17:00');
-    assert.ok(tue['سرپرست الف'].includes('کارمند الف: تعطیل رسمی'), 'تعطیلی دپارتمان A');
-    assert.ok(tue['سرپرست ب'].includes('کارمند ب: غایب / بدون ثبت ورود'), 'دپارتمان B تعطیل نیست');
+    assert.match(tue['سرپرست الف'], /تعطیل رسمی[^]*کارمند الف/, 'تعطیلی دپارتمان A');
+    assert.match(tue['سرپرست ب'], /غایب \/ بدون ورود[^]*کارمند ب/, 'دپارتمان B تعطیل نیست');
 
     const thu = await collect(sendDailyReport, W.thu, '17:00');
-    assert.ok(thu['سرپرست ب'].includes('کارمند ب: غایب / بدون ثبت ورود'), 'پنجشنبه نیم‌روزِ کاری است');
+    assert.match(thu['سرپرست ب'], /غایب \/ بدون ورود[^]*کارمند ب/, 'پنجشنبه نیم‌روزِ کاری است');
     assert.ok(!thu['سرپرست ب'].includes('کارمند شبانه'), 'شیفت شب: پنجشنبه در workDays او نیست');
   });
 
