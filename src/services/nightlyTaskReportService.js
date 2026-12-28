@@ -1,8 +1,8 @@
 // گزارش شبانه‌ی تسک‌ها برای سرپرست (D11) — ساخت متن پیام‌ها (خالص از بات؛ ارسال در nightlyReview.js).
 // گیرنده‌ها (H2): سرپرست ⇒ فقط اعضای مستقیم خودش؛ ادمین ⇒ همه‌ی کاربران فعالِ غیرادمین، گروه‌بندی‌شده به تفکیک «تیم <سرپرست>» / «بدون سرپرست»
-// + «خلاصه‌ی کل شرکت» (درصد و تسک‌های بدون وضعیتِ هر تیم، تیم‌های بدون بررسی، افراد بدون برنامه) که همیشه در «آخرین پیام» می‌آید.
-// شمارش (H1): taskDayTally — تسک‌های پاسخ‌نداده هم در total می‌آیند (دیگر «گزارش نداده» نداریم؛ «⏳ N بدون وضعیت»).
-// سقف تلگرام ۴۰۹۶ نویسه: بلوک‌ها بدون شکستن وسط یک عضو تقسیم می‌شوند (حداکثر MAX_PARTS پیام)؛ باقی ⇒ خلاصه + دکمه‌ی پنل.
+// قالب فشرده‌ی مدیریتی (HTML): پیشرفت کل، شمارش وضعیت‌ها، پیگیری فوری و فهرست کوتاه افراد؛ عنوان تسک‌ها فقط برای معطل‌مانده‌ها. جزئیات در پنل.
+// شمارش (H1): taskDayTally — تسک‌های پاسخ‌نداده هم در total می‌آیند.
+// سقف تلگرام ۴۰۹۶ نویسه: تقسیم خط‌به‌خط (حداکثر MAX_PARTS پیام).
 const usersRepository = require('../repositories/usersRepository');
 const settingsRepository = require('../repositories/settingsRepository');
 const plansRepo = require('../repositories/weeklyPlanRepository');
@@ -15,7 +15,6 @@ const taskReportService = require('./taskReportService');
 const { taskDayTally } = require('./taskDayTally');
 const attendanceRepository = require('../repositories/attendanceRepository');
 const { planSatisfied } = require('./planGateService');
-const { REASON_LABELS } = require('../content/reportLabels');
 const { isoDateToJalaliString } = require('../utils/jalali');
 const { addDays } = require('../utils/shiftDay');
 
@@ -25,7 +24,6 @@ const SAFE_LIMIT = 3900; // حاشیه برای عنوان/پانویس
 const MAX_PARTS = 3; // پیش‌فرض سرپرست (تنظیم nightlyReviewMaxParts)؛ ادمین ⇒ تنظیم taskReportAdminMaxParts
 const MAX_ITEMS_PER_MEMBER = 5; // پیش‌فرض (تنظیم nightlyReviewMaxItemsPerMember)
 const MAX_COMMENT_BUTTONS = 8;
-const NO_TEAM = 'بدون سرپرست';
 const MAX_FOOTER = 1800; // سقف پانویس (خلاصه‌ی تیم/شرکت) در آخرین پیام
 const OMIT_RESERVE = 160; // جا برای «… و N نفر دیگر — جزئیات در پنل»
 
@@ -63,96 +61,92 @@ function memberReport(member, date, settings) {
   };
 }
 
-function memberBlock(r, stuckTasks, { maxItems = MAX_ITEMS_PER_MEMBER } = {}) {
-  const lines = [];
-  const name = r.member.full_name;
-  const t = r.tally || {};
-  const partialAndNot = (t.notDoneCount !== undefined) ? t.notDoneCount : r.notDone.length;
-  if (r.total > 0) {
-    const bits = [`${r.done} از ${r.total} انجام شد${r.percent !== null && !r.noStatus ? ` (${r.percent}٪)` : ''}`];
-    if (partialAndNot > 0) bits.push(`${partialAndNot} نیمه/انجام‌نشده`);
-    if (r.pendingCount > 0) bits.push(r.noStatus ? `⏳ ${r.pendingCount} بدون وضعیت` : `${r.pendingCount} بدون وضعیت`);
-    lines.push(`• ${name} — ${bits.join(' · ')}`);
-  } else if (r.extra > 0) lines.push(`• ${name} — گزارش ثبت شد (فقط کار خارج از برنامه)`);
-  else lines.push(`• ${name} — تسکی برای شمارش نیست`);
-  // ✗ (پاسخ‌داده‌شده و done نشده) سپس ⏳ (بدون وضعیت)؛ جمعاً حداکثر MAX_ITEMS_PER_MEMBER خط
-  const rows = [
-    ...r.notDone.map((n) => `   ✗ ${n.title}${n.reason ? ` — ${n.reason}` : ''} (${n.carry})`),
-    ...(r.dropped || []).map((n) => `   ✗ ${n.title}${n.reason ? ` — ${n.reason}` : ''} (${n.carry})`),
-    ...r.pending.map((p) => `   ⏳ ${p.isUrgent ? '⚡ ' : (p.priority === 'high' ? '🔴 ' : '')}${p.title}`),
-  ];
-  rows.slice(0, maxItems).forEach((x) => lines.push(x));
-  if (rows.length > maxItems) lines.push(`   … و ${rows.length - maxItems} مورد دیگر`);
-  if (r.extra > 0 && r.total > 0) lines.push(`   ➕ ${r.extra} کار خارج از برنامه`);
-  if (r.noteCount > 0) lines.push(`   📝 ${r.noteCount} توضیح انجام`);
-  if (r.stillOpen) lines.push('   ⏳ هنوز خروج نزده — وضعیت لحظه‌ای');
-  (stuckTasks || []).slice(0, 3).forEach((s) => lines.push(`   🔴 معطل‌مانده: ${s.title} (${s.carriedCount} بار منتقل شده)`));
-  if (r.planMissing) lines.push('   ⚠️ برنامه‌ی هفته‌ی بعد ثبت نشده');
-  return lines.join('\n');
+const fa = (n) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const clip = (v, n = 60) => { const t = String(v).trim(); return esc(t.length > n ? `${t.slice(0, n - 1)}…` : t); };
+const bar = (percent) => { const n = Math.round(percent / 10); return '🟩'.repeat(n) + '⬜️'.repeat(10 - n); };
+const nameOf = (r) => clip(r.member.full_name);
+const openMark = (r) => (r.stillOpen ? ' 🕓' : '');
+
+/** دسته‌ی هر عضو: full | partial | zero (پاسخ داده ولی هیچ‌کدام done نشده) | none (بدون ثبت) | extra (فقط خارج از برنامه) */
+function statusOf(r) {
+  if (!r.total) return r.extra > 0 ? 'extra' : null;
+  if (r.noStatus) return 'none';
+  if (r.done === r.total) return 'full';
+  return r.done ? 'partial' : 'zero';
 }
 
-function topReasons(reports, n = 3) {
-  const c = new Map();
-  reports.forEach((r) => r.notDone.forEach((x) => { if (x.reasonCode) c.set(x.reasonCode, (c.get(x.reasonCode) || 0) + 1); }));
-  return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${REASON_LABELS[k] || k} (${v})`);
-}
-
-function summaryLines(reports, title = 'خلاصه‌ی تیم') {
+/** خط‌های گزارش (HTML تلگرام)؛ هر تگ داخل همان خط بسته می‌شود تا تقسیم پیام خطی امن باشد. */
+function reportLines(reports, stuck, { maxItems = MAX_ITEMS_PER_MEMBER } = {}) {
+  const groups = { full: [], partial: [], zero: [], none: [], extra: [] };
+  reports.forEach((r) => { const k = statusOf(r); if (k) groups[k].push(r); });
   const total = reports.reduce((a, r) => a + r.total, 0);
   const done = reports.reduce((a, r) => a + r.done, 0);
-  const pending = reports.reduce((a, r) => a + r.pendingCount, 0);
-  const lines = [`📊 ${title}: ${total ? `${pct(done, total)}٪ انجام (${done} از ${total})` : 'تسکی ثبت نشده'}`];
-  if (pending) lines.push(`⏳ ${pending} تسک بدون وضعیت`);
-  const reasons = topReasons(reports);
-  if (reasons.length) lines.push(`علت‌های پرتکرار: ${reasons.join('، ')}`);
+  const lines = [];
+
+  if (total) lines.push(`<b>پیشرفت کل: ${fa(pct(done, total))}٪</b>`, bar(pct(done, total)), `${fa(done)} از ${fa(total)} کار`, '');
+  [['full', '🟢 کامل'], ['partial', '🟡 ناقص'], ['zero', '🔴 انجام‌نشده'], ['none', '⚪️ بدون ثبت']]
+    .forEach(([k, label]) => { if (groups[k].length) lines.push(`${label}: <b>${fa(groups[k].length)} نفر</b>`); });
+
+  const section = (title, rows) => { if (rows.length) lines.push('', title, ...rows); };
+  const follow = [];
+  reports.forEach((r) => {
+    const tasks = stuck.get(r.member.id) || [];
+    if (!tasks.length) return;
+    const shown = tasks.slice(0, Math.min(3, maxItems));
+    const more = tasks.length > shown.length ? ` و ${fa(tasks.length - shown.length)} کار دیگر` : '';
+    const times = Math.max(...tasks.map((t) => t.carriedCount));
+    follow.push(`▫️ <b>${nameOf(r)}</b>: ${shown.map((t) => clip(t.title, 40)).join('، ')}${more} (${fa(times)} بار عقب افتاده)`);
+  });
+  section('<b>🚨 پیگیری فوری</b>', follow);
+
+  const byTotal = (x, y) => y.total - x.total;
+  const ratio = (r) => `▫️ ${nameOf(r)}: ${fa(r.done)} از ${fa(r.total)}${openMark(r)}`;
+  section('<b>⚪️ بدون ثبت</b> (تعداد کار)', groups.none.sort(byTotal).map((r) => `▫️ ${nameOf(r)}: ${fa(r.total)}${openMark(r)}`));
+  section('<b>🔴 انجام‌نشده</b>', groups.zero.sort(byTotal).map(ratio));
+  section('<b>🟡 ناقص</b>', groups.partial.sort(byTotal).map(ratio));
+  section('<b>🟢 کامل</b>', groups.full.sort(byTotal).map(ratio));
+  section('<b>➕ فقط کار خارج از برنامه</b>', groups.extra.map((r) => `▫️ ${nameOf(r)}: ${fa(r.extra)}${openMark(r)}`));
   return lines;
 }
 
+/** سرپرست‌هایی که گزارش ثبت‌شده‌ی تیمشان را هنوز ندیده‌اند. */
+function unreviewedSupervisors(date, allReports) {
+  return usersRepository.listUsers({ onlyActive: true })
+    .filter((u) => u.role === 'manager' && teamReview.isReviewer(u)) // فاز B: سرپرستِ بدون reviews.write بررسی‌ای ندارد
+    .filter((u) => {
+      const members = allReports.filter((r) => r.member.manager_id === u.id && r.hasReport);
+      return members.length && members.every((r) => !reviewsRepo.find(u.id, r.member.id, date));
+    })
+    .map((u) => clip(u.full_name));
+}
+
 /**
- * تقسیم بلوک‌ها به پیام‌های ≤ SAFE_LIMIT؛ بیش از maxParts ⇒ بقیه خلاصه می‌شود. ⇒ { parts, omitted }
- * blocks: رشته یا { text, heading } (heading = عنوان گروه/تیم؛ در شروع هر پیام یا تغییر گروه تکرار می‌شود).
- * footerLines همیشه در «آخرین پیام» می‌آید و جایش از قبل رزرو می‌شود (هیچ پیامی از ۴۰۹۶ نمی‌گذرد).
+ * تقسیم خط‌ها به پیام‌های ≤ SAFE_LIMIT؛ بیش از maxParts ⇒ بقیه حذف و به پنل ارجاع می‌شود. ⇒ { parts, omitted }
+ * footer همیشه در «آخرین پیام» می‌آید.
  */
-function pack(header, blocks, footerLines = [], { maxParts = MAX_PARTS } = {}) {
+function pack(header, lines, footer = [], { maxParts = MAX_PARTS } = {}) {
   const cap = Math.max(1, Math.floor(maxParts) || MAX_PARTS);
-  const kept = [];
-  let flen = 0;
-  for (const line of footerLines) { // پانویس سقف دارد تا برای بلوک‌ها جا بماند (خط‌به‌خط بریده می‌شود)
-    if (flen + line.length + 1 > MAX_FOOTER) { kept.push('…'); break; }
-    kept.push(line); flen += line.length + 1;
-  }
-  const footer = kept.join('\n');
-  const reserve = footer ? footer.length + 2 : 0;
-  const norm = blocks.map((b) => (typeof b === 'string' ? { text: b, heading: null } : b));
+  const tail = footer.length ? `\n\n${footer.join('\n').slice(0, MAX_FOOTER)}` : '';
   const parts = [];
-  let cur = header;
-  let curHeading = null;
-  let empty = true; // در پیامِ جاری هنوز بلوکی نیست
+  let cur = `${header}\n`;
   let used = 0;
-  const isLast = () => parts.length === cap - 1;
-  const budget = () => (isLast() ? SAFE_LIMIT - reserve - OMIT_RESERVE : SAFE_LIMIT);
-  for (const b of norm) {
-    const text = b.text.length > 1500 ? `${b.text.slice(0, 1480)}…` : b.text;
-    const piece = () => (b.heading && b.heading !== curHeading ? `\n\n${b.heading}\n${text}` : `\n\n${text}`);
-    let add = piece();
-    if (!empty && cur.length + add.length > budget()) {
-      if (isLast()) break;
+  for (const line of lines) {
+    const last = parts.length === cap - 1;
+    const budget = SAFE_LIMIT - (last ? tail.length + OMIT_RESERVE : 0);
+    if (cur.length + line.length + 1 > budget) {
+      if (last) break;
       parts.push(cur);
-      cur = `${header} (ادامه)`; curHeading = null; empty = true;
-      add = piece();
+      cur = `${header} (ادامه)\n`;
     }
-    cur += add; empty = false;
-    if (b.heading) curHeading = b.heading;
+    cur += `\n${line}`;
     used += 1;
   }
-  const omitted = norm.length - used;
-  if (omitted > 0) cur += `\n\n… و ${omitted} نفر دیگر — جزئیات در «🖥 گزارش کامل در پنل»`;
-  if (footer) {
-    if (cur.length + reserve > SAFE_LIMIT && !isLast()) { parts.push(cur); cur = header; }
-    cur += `\n\n${footer}`;
-  }
-  parts.push(cur);
-  return { parts: parts.map((p) => (p.length > TG_LIMIT ? `${p.slice(0, TG_LIMIT - 2)}…` : p)), omitted };
+  const omitted = lines.slice(used).filter((l) => l.startsWith('▫️')).length;
+  if (used < lines.length) cur += '\n\n… ادامه در «📋 نمایش جزئیات»';
+  if (cur.length + tail.length > SAFE_LIMIT && parts.length < cap - 1) { parts.push(cur); cur = header; }
+  parts.push(cur + tail);
+  return { parts, omitted };
 }
 
 /** گیرنده → اعضایی که باید گزارششان را ببیند (فقط سرپرست/ادمین مستقیم؛ H2 در recipientsMap بازتعریف می‌شود). */
@@ -186,38 +180,6 @@ function recipientsMap() {
   return map;
 }
 
-const teamKeyOf = (member, byId) => {
-  const boss = member.manager_id ? byId.get(member.manager_id) : null;
-  return boss && boss.id !== member.id ? `تیم ${boss.full_name}` : NO_TEAM;
-};
-
-function companySummary(date, settings, allReports) {
-  const byTeam = new Map(); // نام تیم → گزارش‌ها
-  const all = usersRepository.listUsers({ onlyActive: true });
-  const byId = new Map(all.map((u) => [u.id, u]));
-  for (const r of allReports) {
-    const key = teamKeyOf(r.member, byId);
-    if (!byTeam.has(key)) byTeam.set(key, []);
-    byTeam.get(key).push(r);
-  }
-  const lines = ['🏢 خلاصه‌ی کل شرکت'];
-  for (const [team, rs] of [...byTeam].sort((x, y) => (x[0] === NO_TEAM) - (y[0] === NO_TEAM) || x[0].localeCompare(y[0], 'fa'))) {
-    const t = rs.reduce((a, r) => a + r.total, 0); const d = rs.reduce((a, r) => a + r.done, 0); const p = rs.reduce((a, r) => a + r.pendingCount, 0);
-    lines.push(`• ${team}: ${t ? `${pct(d, t)}٪` : '—'} (${rs.length} نفر)${p ? ` · ⏳ ${p} بدون وضعیت` : ''}`);
-  }
-  const noReview = [];
-  for (const u of all.filter((x) => x.role === 'manager' && teamReview.isReviewer(x))) { // فاز B: سرپرستِ بدون reviews.write بررسی‌ای ندارد که «انجام‌نشده» حساب شود
-    const members = allReports.filter((r) => r.member.manager_id === u.id && r.hasReport);
-    if (members.length && members.every((r) => !reviewsRepo.find(u.id, r.member.id, date))) noReview.push(u.full_name);
-  }
-  if (noReview.length) lines.push(`🔎 تیم‌های بدون بررسی: ${noReview.join('، ')}`);
-  const noPlan = allReports.filter((r) => r.planMissing).map((r) => r.member.full_name);
-  if (noPlan.length) lines.push(`⚠️ بدون برنامه‌ی هفته‌ی بعد: ${noPlan.join('، ')}`);
-  const noStatus = allReports.filter((r) => r.noStatus).length;
-  if (noStatus) lines.push(`⚠️ بدون هیچ وضعیتی: ${noStatus} نفر`);
-  return lines;
-}
-
 /**
  * @returns {Array<{ reviewer, messages: string[], omitted: number, commentTargets: Array<{userId, name}>, date, scope, memberIds: number[], everyReport?: object[] }>}
  * گزارش هر عضو فقط یک‌بار ساخته می‌شود (یکتا بر اساس member.id)؛ خلاصه‌ی شرکت/معطل‌مانده‌ها از همین فهرست یکتا.
@@ -231,8 +193,6 @@ function buildNightlyTaskReports(date, { settings = settingsRepository.getAll() 
   const everyReport = [...byMember.values()].filter(Boolean);
   const stuckAll = new Map();
   teamReports.stuckRows(everyReport.map((r) => r.member), date).forEach((s) => stuckAll.set(s.userId, s.tasks));
-  const all = usersRepository.listUsers({ onlyActive: true });
-  const byId = new Map(all.map((u) => [u.id, u]));
   const itemOpts = { maxItems: Number.isInteger(settings.nightlyReviewMaxItemsPerMember) ? settings.nightlyReviewMaxItemsPerMember : MAX_ITEMS_PER_MEMBER };
   const supervisorMax = Number.isInteger(settings.nightlyReviewMaxParts) ? settings.nightlyReviewMaxParts : MAX_PARTS;
   const adminMax = Math.min(10, Math.max(1, Math.floor(Number(settings.taskReportAdminMaxParts)) || 6));
@@ -241,20 +201,17 @@ function buildNightlyTaskReports(date, { settings = settingsRepository.getAll() 
     const reports = members.map(reportOf).filter(Boolean);
     const isAdmin = scope === 'all';
     if (!reports.length && !isAdmin) continue;
-    const header = `📋 گزارش تسک‌های امروز — ${jd(date)}`;
-    let blocks;
-    if (isAdmin) {
-      const teams = new Map();
-      for (const r of reports) { const k = teamKeyOf(r.member, byId); if (!teams.has(k)) teams.set(k, []); teams.get(k).push(r); }
-      blocks = [];
-      for (const [team, rs] of [...teams].sort((x, y) => (x[0] === NO_TEAM) - (y[0] === NO_TEAM) || x[0].localeCompare(y[0], 'fa'))) {
-        rs.forEach((r) => blocks.push({ heading: `👥 ${team}`, text: memberBlock(r, stuckAll.get(r.member.id), itemOpts) }));
-      }
-    } else blocks = reports.map((r) => memberBlock(r, stuckAll.get(r.member.id), itemOpts));
-    const footer = reports.length ? summaryLines(reports, isAdmin ? 'خلاصه‌ی همه' : 'خلاصه‌ی تیم') : [];
-    if (isAdmin && everyReport.length) footer.push('', ...companySummary(date, settings, everyReport));
-    if (!blocks.length && !footer.length) continue;
-    const { parts, omitted } = pack(header, blocks, footer, { maxParts: isAdmin ? adminMax : supervisorMax });
+    const header = `📊 <b>گزارش روزانه | ${fa(jd(date))}</b>`;
+    const lines = reportLines(reports, stuckAll, itemOpts);
+    const footer = [];
+    const source = isAdmin ? everyReport : reports;
+    const noPlan = source.filter((r) => r.planMissing).map(nameOf);
+    if (noPlan.length) footer.push(`⚠️ <b>بدون برنامه‌ی هفته‌ی بعد:</b> ${noPlan.join('، ')}`);
+    const noReview = isAdmin ? unreviewedSupervisors(date, everyReport) : [];
+    if (noReview.length) footer.push(`👁 <b>سرپرست‌های بدون بررسی:</b> ${noReview.join('، ')}`);
+    if (source.some((r) => r.stillOpen)) footer.push('🕓 = هنوز خروج نزده');
+    if (!lines.length && !footer.length) continue;
+    const { parts, omitted } = pack(header, lines, footer, { maxParts: isAdmin ? adminMax : supervisorMax });
     // دکمه‌ی «مشاهده شد/کامنت» فقط برای زیردست‌های «مستقیمِ» گیرنده (markReviewed همین اسکوپ را اعمال می‌کند)؛ بقیه فقط‌خواندنی
     const canReview = teamReview.isReviewer(reviewer);
     out.push({
@@ -266,4 +223,4 @@ function buildNightlyTaskReports(date, { settings = settingsRepository.getAll() 
   return out;
 }
 
-module.exports = { buildNightlyTaskReports, memberReport, memberBlock, pack, assignments, recipientsMap, summaryLines, TG_LIMIT, SAFE_LIMIT, MAX_PARTS };
+module.exports = { buildNightlyTaskReports, memberReport, reportLines, pack, assignments, recipientsMap, TG_LIMIT, SAFE_LIMIT, MAX_PARTS };
