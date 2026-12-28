@@ -8,7 +8,9 @@ const { getCalendarDay } = require('../../engine/calendarService');
 const { summarizeRange, summarizeRecord } = require('../../engine/dayService');
 const { formatMinutes } = require('../../utils/workHours');
 const { todayDateString } = require('../../utils/serverTime');
-const { jalaliMonthRange } = require('../../utils/jalali');
+const { jalaliMonthRange, isoDateToJalaliString } = require('../../utils/jalali');
+const { fa, esc, bar, hhmm, splitLines } = require('../../utils/tgReport');
+const { panelWebAppButton } = require('../panelLinks');
 
 const { isAdmin } = require('../../utils/roles');
 // برچسب درست برای روزی که کارمند ورود ثبت نکرده: تعطیل رسمی / مرخصی تأییدشده / واقعاً غایب.
@@ -33,11 +35,13 @@ function daysAgoDateString(days) {
 
 function recipientsFor(manager) {
   // مدیر دپارتمان فقط تیم خودش، ادمین همه را می‌بیند
-  const all = usersRepository.listUsers({ onlyActive: true });
+  // اطلاعات ادمین‌ها در هیچ گزارشی نمی‌آید (فقط گیرنده‌اند)
+  const all = usersRepository.listUsers({ onlyActive: true }).filter((u) => !isAdmin(u));
   return isAdmin(manager) ? all : all.filter((u) => u.manager_id === manager.id);
 }
 
-async function sendToManagersAndAdmins(bot, buildMessage) {
+// buildMessage ⇒ متن، آرایه‌ی متن (چند پیام) یا null؛ دکمه فقط زیر آخرین پیام
+async function sendToManagersAndAdmins(bot, buildMessage, { parseMode, button } = {}) {
   // تنظیم supervisorTeamReportEnabled: خاموش ⇒ فقط سرپرستان (نقش manager) گزارش دوره‌ای نمی‌گیرند؛ ادمین/مالک مثل قبل
   const toSupervisors = settingsRepository.getAll().supervisorTeamReportEnabled !== false;
   // فاز D: استثنای هر سرپرست (supervisor_overrides) روی این تنظیم اولویت دارد
@@ -49,7 +53,13 @@ async function sendToManagersAndAdmins(bot, buildMessage) {
     const text = buildMessage(recipient, team);
     if (!text) continue;
     try {
-      await bot.sendMessage(recipient.telegram_user_id, text);
+      const messages = [].concat(text);
+      for (let i = 0; i < messages.length; i += 1) {
+        const options = parseMode ? { parse_mode: parseMode } : {};
+        if (button && i === messages.length - 1) options.reply_markup = { inline_keyboard: [[button]] };
+        // eslint-disable-next-line no-await-in-loop
+        await bot.sendMessage(recipient.telegram_user_id, messages[i], options);
+      }
     } catch (err) {
       console.error('[bot][scheduler] خطا در ارسال گزارش:', err.message);
     }
@@ -63,24 +73,46 @@ async function sendDailyReport(bot) {
   const today = todayDateString();
   const settings = settingsRepository.getAll();
   const holidays = holidaysRepository.listByDate(today);
+  const button = panelWebAppButton({ view: `attendance/${today}`, text: '📋 نمایش جزئیات' });
   await sendToManagersAndAdmins(bot, (recipient, team) => {
-    const body = [];
+    const groups = { absent: [], open: [], done: [], leave: [], holiday: [] };
     for (const member of team) {
+      const name = esc(member.full_name);
       const record = attendanceRepository.findTodayRecord(member.id);
       if (!record || !record.check_in_time) {
         // holiday: null ⇒ فقط آخر هفته/روز کاریِ شیفت، بدون اثر تعطیلی (تعطیلی که روی جمعه می‌افتد هم «روز غیرکاری» است)
         if (!getCalendarDay(member, today, { settings, holiday: null }).isWorkingDay) continue;
         const calendar = getCalendarDay(member, today, { settings, holidays });
-        body.push(`• ${member.full_name}: ${absenceLabel(member.id, today, record, calendar)}`);
+        const label = absenceLabel(member.id, today, record, calendar);
+        const key = label === 'تعطیل رسمی' ? 'holiday' : (label === 'مرخصی تأییدشده' ? 'leave' : 'absent');
+        groups[key].push({ name });
         continue;
       }
-      const summary = summarizeRecord(record);
-      const statusLabel = record.check_out_time ? 'خروج ثبت شده' : 'هنوز حاضر / خروج ثبت نشده';
-      body.push(`• ${member.full_name}: ${statusLabel} — ${formatMinutes(summary.effectiveMinutes)}`);
+      const minutes = summarizeRecord(record).effectiveMinutes;
+      groups[record.check_out_time ? 'done' : 'open'].push({ name, minutes });
     }
-    if (body.length === 0) return null;
-    return [`📅 گزارش پایان روز — ${today}`, '', ...body].join('\n');
-  });
+    const total = Object.values(groups).reduce((a, g) => a + g.length, 0);
+    if (!total) return null;
+    const present = groups.open.length + groups.done.length;
+
+    const lines = [`📅 <b>پایان روز | ${fa(isoDateToJalaliString(today) || today)}</b>`, '',
+      `<b>حضور: ${fa(present)} از ${fa(total)} نفر</b>`, bar((present / total) * 100), ''];
+    [['done', '✅ خروج ثبت‌شده'], ['open', '🕓 خروج ثبت‌نشده'], ['leave', '🌴 مرخصی'], ['holiday', '🎌 تعطیل رسمی'], ['absent', '🔴 غایب']]
+      .forEach(([k, label]) => { if (groups[k].length) lines.push(`${label}: <b>${fa(groups[k].length)}</b>`); });
+
+    const section = (title, rows) => { if (rows.length) lines.push('', `<b>${title}</b>`, ...rows); };
+    const pairs = (list) => list.reduce((rows, x, i) => {
+      if (i % 2) rows[rows.length - 1] += ` ▫️ ${x.name}`; else rows.push(`▫️ ${x.name}`);
+      return rows;
+    }, []);
+    const hours = (list) => [...list].sort((a, b) => b.minutes - a.minutes).map((x) => `▫️ ${x.name}: ${hhmm(x.minutes)}`);
+    section('🔴 غایب / بدون ورود', pairs(groups.absent));
+    section('🕓 خروج ثبت نشده (ساعت کارکرد)', hours(groups.open));
+    section('✅ خروج ثبت‌شده (ساعت کارکرد)', hours(groups.done));
+    section('🌴 مرخصی', pairs(groups.leave));
+    section('🎌 تعطیل رسمی', pairs(groups.holiday));
+    return splitLines(lines);
+  }, { parseMode: 'HTML', button });
 }
 
 async function sendWeeklyReport(bot) {
