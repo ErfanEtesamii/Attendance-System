@@ -276,6 +276,43 @@
 }
 @media (prefers-reduced-motion: reduce) { .rec-seg, .rec-seg:hover { transition: none; transform: none; } }
 
-/* ورودی تایم پرت با دکمه‌های کم/زیاد */
-.idle-stepper { display: flex; align-items: center; gap: 8px; direction: ltr; }
-.idle-stepper input { width: 110px; text-align: center; }
+/* ---------- تایم پرت (مودال رکورد و فرم ثبت دستی) ---------- */
+.idle-picker {
+  --t: var(--orange);
+  display: grid; justify-items: center; gap: 10px; padding: 18px 12px 14px; border-radius: var(--r-lg);
+  border: 1px solid color-mix(in srgb, var(--t) 28%, var(--border));
+  background:
+    radial-gradient(240px 130px at 50% 0%, color-mix(in srgb, var(--t) 16%, transparent), transparent 75%),
+    var(--card);
+}
+.idle-main { display: flex; align-items: center; justify-content: center; gap: 14px; direction: ltr; }
+.idle-picker .idle-round {
+  flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  font: inherit; font-size: 24px; font-weight: 700; line-height: 1; color: var(--text); cursor: pointer;
+  background: color-mix(in srgb, var(--t) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--t) 34%, var(--border));
+  transition: transform .12s, background-color .12s;
+}
+.idle-picker .idle-round:hover { background: color-mix(in srgb, var(--t) 24%, var(--card)); }
+.idle-picker .idle-round:active { transform: scale(.93); }
+.idle-picker input.idle-time {
+  width: 150px; max-width: 42vw; min-height: 60px; margin: 0; padding: 4px 8px; text-align: center;
+  font-size: 32px; font-weight: 800; letter-spacing: 2px; font-variant-numeric: tabular-nums;
+  color: var(--text); background: var(--card-2); border: 2px solid color-mix(in srgb, var(--t) 30%, var(--border)); border-radius: 18px;
+}
+.idle-picker input.idle-time:focus-visible { outline: none; border-color: var(--t); box-shadow: 0 0 0 4px color-mix(in srgb, var(--t) 20%, transparent); }
+.idle-hint { min-height: 1.6em; font-size: var(--fs-xs); font-weight: 700; color: var(--hint); text-align: center; }
+.idle-picker.is-set .idle-hint { color: var(--text); }
+.idle-picker.is-bad input.idle-time { border-color: var(--red-solid); }
+.idle-picker.is-bad .idle-hint { color: var(--red); }
+.idle-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.idle-picker .idle-chip {
+  padding: 6px 14px; border-radius: 999px; font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer;
+  color: var(--text); background: var(--card); border: 1px solid var(--border);
+}
+.idle-picker .idle-chip:hover { border-color: var(--t); }
+.idle-picker .idle-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--t) 22%, var(--card)); border-color: var(--t); }
+.idle-card { display: grid; gap: 12px; }
+.idle-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.idle-foot .rec-save-note { flex: 1 1 240px; }
+.idle-foot .btn { white-space: nowrap; }
+.idle-foot .btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

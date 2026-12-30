@@ -44,17 +44,47 @@
   // ======================================================
   // مودال جزئیات / اصلاح یک رکورد تردد
   // ======================================================
-  // ورودی تایم پرت (دقیقه) با دکمه‌های کم/زیاد
+  // ورودی تایم پرت: «ساعت:دقیقه» (مثلاً 02:00) یا عدد تنها به دقیقه؛ دکمه‌های کم/زیاد و انتخاب سریع
   const IDLE_STEP = 5;
-  const idleStepper = (value) => `<div class="idle-stepper">
-      <button type="button" class="btn ghost small" data-idle-step="-${IDLE_STEP}" aria-label="کم کردن تایم پرت">−${fmt.num(IDLE_STEP)}</button>
-      <input type="number" name="idleMinutes" class="ltr" min="0" max="1440" step="1" value="${value}" inputmode="numeric" aria-label="تایم پرت (دقیقه)" />
-      <button type="button" class="btn ghost small" data-idle-step="${IDLE_STEP}" aria-label="اضافه کردن تایم پرت">+${fmt.num(IDLE_STEP)}</button>
+  const IDLE_QUICK = [[0, 'صفر'], [15, '۱۵ دقیقه'], [30, '۳۰ دقیقه'], [60, '۱ ساعت'], [120, '۲ ساعت']];
+  const IDLE_FORMAT_ERROR = 'تایم پرت را به شکل ساعت:دقیقه وارد کنید (مثلاً 02:00).';
+  const formatIdle = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  // خالی ⇒ ۰؛ نامعتبر یا بیش از ۲۴ ساعت ⇒ NaN
+  function parseIdle(value) {
+    const s = String(value || '').trim().replace(/[۰-۹٠-٩]/g, (d) => String(d.charCodeAt(0) & 0xf));
+    if (!s) return 0;
+    const m = /^(?:(\d{1,2})\s*:\s*([0-5]?\d)|(\d{1,4}))$/.exec(s);
+    if (!m) return NaN;
+    const total = m[3] !== undefined ? Number(m[3]) : Number(m[1]) * 60 + Number(m[2]);
+    return total <= 1440 ? total : NaN;
+  }
+  const idlePicker = (value) => `<div class="idle-picker">
+      <div class="idle-main">
+        <button type="button" class="idle-round" data-idle-step="-${IDLE_STEP}" aria-label="کم کردن ${IDLE_STEP} دقیقه">−</button>
+        <input type="text" name="idleMinutes" class="idle-time" dir="ltr" maxlength="5" autocomplete="off" placeholder="00:00" value="${formatIdle(value)}" aria-label="تایم پرت (ساعت:دقیقه)" />
+        <button type="button" class="idle-round" data-idle-step="${IDLE_STEP}" aria-label="اضافه کردن ${IDLE_STEP} دقیقه">+</button>
+      </div>
+      <small class="idle-hint" aria-live="polite"></small>
+      <div class="idle-chips">${IDLE_QUICK.map(([m, label]) => `<button type="button" class="idle-chip" data-idle-set="${m}">${label}</button>`).join('')}</div>
     </div>`;
-  const mountIdleStepper = (root) => $$('[data-idle-step]', root).forEach((btn) => btn.addEventListener('click', () => {
-    const input = $('input[name="idleMinutes"]', btn.parentElement);
-    input.value = String(Math.min(1440, Math.max(0, (Number(input.value) || 0) + Number(btn.dataset.idleStep))));
-  }));
+  const mountIdlePicker = (root) => $$('.idle-picker', root).forEach((box) => {
+    const input = $('.idle-time', box);
+    const hint = $('.idle-hint', box);
+    const sync = () => {
+      const m = parseIdle(input.value);
+      const bad = Number.isNaN(m);
+      box.classList.toggle('is-bad', bad);
+      box.classList.toggle('is-set', m > 0);
+      hint.textContent = bad ? IDLE_FORMAT_ERROR : (m ? `${fmt.min(m)} از ساعت مفید کم می‌شود` : 'بدون تایم پرت · ساعت : دقیقه');
+      $$('[data-idle-set]', box).forEach((c) => c.setAttribute('aria-pressed', String(Number(c.dataset.idleSet) === m)));
+    };
+    const set = (m) => { input.value = formatIdle(Math.min(1440, Math.max(0, m))); sync(); };
+    $$('[data-idle-step]', box).forEach((btn) => btn.addEventListener('click', () => set((parseIdle(input.value) || 0) + Number(btn.dataset.idleStep))));
+    $$('[data-idle-set]', box).forEach((btn) => btn.addEventListener('click', () => set(Number(btn.dataset.idleSet))));
+    input.addEventListener('input', sync);
+    input.addEventListener('change', () => { const m = parseIdle(input.value); if (!Number.isNaN(m)) set(m); });
+    sync();
+  });
 
   AP.openRecord = async function openRecord(id) {
     let r;
@@ -203,10 +233,10 @@
 
         ${admin ? `<section class="rec-section">
           <h4 class="rec-title"><span class="rec-title-icon">${icon('alert')}</span>تایم پرت</h4>
-          <form class="rec-card rec-add" id="idle-form">
-            ${idleStepper(r.idleMinutes || 0)}
-            <p class="rec-save-note">${icon('info')}<span>عدد، کل تایم پرت این روز به دقیقه است و از ساعت مفید کم می‌شود. فقط با دکمه‌ی <b>ذخیره تایم پرت</b> ثبت می‌شود.</span></p>
-            <button class="btn ghost small" type="submit">${icon('check')} ذخیره تایم پرت</button></form>
+          <form class="rec-card idle-card" id="idle-form">
+            ${idlePicker(r.idleMinutes || 0)}
+            <div class="idle-foot"><p class="rec-save-note">${icon('info')}<span>مقدار، <b>کل</b> تایم پرت این روز است. فقط با دکمه‌ی <b>ذخیره تایم پرت</b> ثبت می‌شود.</span></p>
+            <button class="btn primary small" type="submit">${icon('check')} ذخیره تایم پرت</button></div></form>
         </section>` : ''}
 
         <section class="rec-section">
@@ -263,10 +293,11 @@
         }
         AP.dates.mount(b); // قبل از listenerها: datetime-localها ⇒ تاریخ شمسی + ساعت (S3-11a)
 
-        mountIdleStepper(b);
+        mountIdlePicker(b);
         $('#idle-form', b).addEventListener('submit', async (e) => {
           e.preventDefault();
-          const value = Number(AP.formData(e.target).idleMinutes || 0);
+          const value = parseIdle(AP.formData(e.target).idleMinutes);
+          if (Number.isNaN(value)) return AP.toast(IDLE_FORMAT_ERROR, true);
           const reason = await AP.askReason({ title: 'ویرایش تایم پرت', confirmText: 'ذخیره' });
           if (reason === null) return;
           const ok = await AP.attempt(() => AP.api(`/admin/attendance-records/${id}`, { method: 'PATCH', body: { idleMinutes: value, reason } }), 'تایم پرت ذخیره شد.');
@@ -418,14 +449,14 @@
           <label class="field"><span><input type="checkbox" name="nextDayOut" /> خروج در روز بعد است (شیفت شب)</span></label>
           <label class="field"><span>وضعیت</span><select name="status">${Object.entries(AP.STATUS_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
           <label class="field"><span>ساعت مفید (اختیاری)</span><input type="text" name="effective" class="ltr" inputmode="numeric" autocomplete="off" placeholder="مثلاً 7:30 — خالی = خودکار" /></label>
-          <div class="field"><span>تایم پرت (دقیقه، اختیاری)</span>${idleStepper(0)}</div>
+          <div class="field full"><span>تایم پرت (اختیاری)</span>${idlePicker(0)}</div>
           <label class="field full"><span>${AP.reasonOptional() ? 'دلیل (اختیاری)' : 'دلیل (اجباری)'}</span><textarea name="reason" rows="2" ${AP.reasonOptional() ? '' : 'required'}></textarea></label>
         </div>
         <div class="form-msg"></div>
         <div class="modal-actions"><button class="btn primary" type="submit">ثبت رکورد</button></div></form>`,
       onMount(b, h) {
         AP.dates.mount(b); // تاریخ شمسی (S3-11a)
-        mountIdleStepper(b);
+        mountIdlePicker(b);
         $('form', b).addEventListener('submit', async (e) => {
           e.preventDefault();
           const f = AP.formData(e.target);
@@ -434,10 +465,15 @@
             const m = $('.form-msg', b); m.className = 'form-msg err'; m.textContent = 'ساعت مفید را به شکل ساعت:دقیقه وارد کنید (مثلاً 7:30).';
             return;
           }
+          const idleMinutes = parseIdle(f.idleMinutes);
+          if (Number.isNaN(idleMinutes)) {
+            const m = $('.form-msg', b); m.className = 'form-msg err'; m.textContent = IDLE_FORMAT_ERROR;
+            return;
+          }
           try {
             await AP.api('/admin/attendance-records', { method: 'POST', body: {
               effectiveMinutes,
-              idleMinutes: Number(f.idleMinutes || 0),
+              idleMinutes,
               userId: Number(f.userId), date: f.date, status: f.status, reason: f.reason,
               checkInTime: fmt.fromLocalInput(AP.dates.combine(f.date, f.checkInTime)),
               checkOutTime: fmt.fromLocalInput(AP.dates.combine(f.nextDayOut ? addDays(f.date, 1) : f.date, f.checkOutTime)) } });
