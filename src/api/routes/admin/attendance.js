@@ -25,6 +25,14 @@ const remoteRepo = require('../../../repositories/remoteWorkRepository');
 const { reviewScopeFailure } = require('../../../services/remoteWorkAdminService');
 
 const { isAdmin, isOwner } = require('../../../utils/roles');
+// تایم پرت دستی: مقدار نهایی روز به دقیقه (عدد صحیح ۰ تا ۱۴۴۰). نبودن ⇒ undefined (بدون تغییر)
+function parseIdle(v) {
+  if (v === undefined || v === null || v === '') return undefined;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 && n <= 1440 ? n : NaN;
+}
+const IDLE_ERROR = 'تایم پرت باید عددی بین ۰ تا ۱۴۴۰ دقیقه باشد.';
+
 // ---------- اصلاح دستی رکورد تردد (فقط ادمین کل) ----------
 
 router.patch('/admin/attendance-records/:id', requirePermission('records.edit'), quotaGuard.forRecord, (req, res) => {
@@ -55,6 +63,18 @@ router.patch('/admin/attendance-records/:id', requirePermission('records.edit'),
   if (checkInTime !== undefined) fields.check_in_time = checkInTime;
   if (checkOutTime !== undefined) fields.check_out_time = checkOutTime;
   if (status !== undefined) fields.status = status;
+  const idle = parseIdle((req.body || {}).idleMinutes);
+  if (Number.isNaN(idle)) return res.status(400).json({ error: IDLE_ERROR });
+  const oldIdle = Number(record.idle_minutes) || 0;
+  if (idle !== undefined && idle !== oldIdle) {
+    fields.idle_minutes = idle;
+    // ساعت مفیدِ دستی عدد نهایی است؛ برای اینکه تغییر تایم پرت اثر کند، به همان اندازه جابه‌جا می‌شود
+    if (record.manual_effective_minutes != null) {
+      const eff = record.manual_effective_minutes - (idle - oldIdle);
+      if (eff < 0) return res.status(400).json({ error: 'تایم پرت از ساعت مفید ثبت‌شده‌ی این روز بیشتر است.' });
+      fields.manual_effective_minutes = Math.min(eff, 1440);
+    }
+  }
 
   const lock = monthLock.guard(req, res, { from: record.record_date, reason });
   if (lock === false) return undefined;
@@ -65,8 +85,8 @@ router.patch('/admin/attendance-records/:id', requirePermission('records.edit'),
     action: 'attendance_record_manually_fixed',
     entityType: 'attendance_record',
     entityId: id,
-    before: attendanceRecordView(record),
-    after: attendanceRecordView(updated),
+    before: { ...attendanceRecordView(record), ...('idle_minutes' in fields ? { idle_minutes: oldIdle } : {}) },
+    after: { ...attendanceRecordView(updated), ...('idle_minutes' in fields ? { idle_minutes: updated.idle_minutes } : {}) },
     reason,
     meta: { recordId: id, targetUserId: record.user_id, fields: Object.keys(fields) },
   });
@@ -338,6 +358,11 @@ router.post('/admin/attendance-records', requirePermission('records.edit'), quot
   if (eff !== null && (!ci || !co)) {
     return res.status(400).json({ error: 'برای ثبت ساعت مفید، ساعت ورود و خروج هر دو لازم است.' });
   }
+  const idle = parseIdle((req.body || {}).idleMinutes);
+  if (Number.isNaN(idle)) return res.status(400).json({ error: IDLE_ERROR });
+  if (eff !== null && idle > 0) {
+    return res.status(400).json({ error: 'وقتی ساعت مفید را دستی وارد می‌کنید، تایم پرت را خالی بگذارید (عدد دستی نهایی است).' });
+  }
   const st = STATUSES.includes(status) ? status : 'normal';
   const existing = getDb()
     .prepare('SELECT id FROM attendance_records WHERE user_id = ? AND record_date = ?')
@@ -348,7 +373,7 @@ router.post('/admin/attendance-records', requirePermission('records.edit'), quot
   const lock = monthLock.guard(req, res, { from: date, reason });
   if (lock === false) return undefined;
   const created = attendanceRepository.createManual({
-    userId: user.id, recordDate: date, checkInTime: ci, checkOutTime: co, status: st, effectiveMinutes: eff,
+    userId: user.id, recordDate: date, checkInTime: ci, checkOutTime: co, status: st, effectiveMinutes: eff, idleMinutes: idle || 0,
   });
   monthLock.adjust(req, lock, { action: 'attendance_record_manually_created', entityType: 'attendance_record', entityId: created.id, userId: user.id, date });
   auditChange(req, {
@@ -356,7 +381,7 @@ router.post('/admin/attendance-records', requirePermission('records.edit'), quot
     entityType: 'attendance_record',
     entityId: created.id,
     before: null,
-    after: attendanceRecordView(created),
+    after: { ...attendanceRecordView(created), ...(created.idle_minutes ? { idle_minutes: created.idle_minutes } : {}) },
     reason,
     meta: { recordId: created.id, targetUserId: user.id },
   });

@@ -275,3 +275,7 @@
   .rec-seg-foot .row-actions { width: 100%; justify-content: flex-end; }
 }
 @media (prefers-reduced-motion: reduce) { .rec-seg, .rec-seg:hover { transition: none; transform: none; } }
+
+/* ورودی تایم پرت با دکمه‌های کم/زیاد */
+.idle-stepper { display: flex; align-items: center; gap: 8px; direction: ltr; }
+.idle-stepper input { width: 110px; text-align: center; }
