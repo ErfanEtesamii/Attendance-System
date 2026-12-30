@@ -44,6 +44,18 @@
   // ======================================================
   // مودال جزئیات / اصلاح یک رکورد تردد
   // ======================================================
+  // ورودی تایم پرت (دقیقه) با دکمه‌های کم/زیاد
+  const IDLE_STEP = 5;
+  const idleStepper = (value) => `<div class="idle-stepper">
+      <button type="button" class="btn ghost small" data-idle-step="-${IDLE_STEP}" aria-label="کم کردن تایم پرت">−${fmt.num(IDLE_STEP)}</button>
+      <input type="number" name="idleMinutes" class="ltr" min="0" max="1440" step="1" value="${value}" inputmode="numeric" aria-label="تایم پرت (دقیقه)" />
+      <button type="button" class="btn ghost small" data-idle-step="${IDLE_STEP}" aria-label="اضافه کردن تایم پرت">+${fmt.num(IDLE_STEP)}</button>
+    </div>`;
+  const mountIdleStepper = (root) => $$('[data-idle-step]', root).forEach((btn) => btn.addEventListener('click', () => {
+    const input = $('input[name="idleMinutes"]', btn.parentElement);
+    input.value = String(Math.min(1440, Math.max(0, (Number(input.value) || 0) + Number(btn.dataset.idleStep))));
+  }));
+
   AP.openRecord = async function openRecord(id) {
     let r;
     try { r = await AP.api(`/admin/attendance-records/${id}`); } catch (err) { return AP.toast(err.message, true); }
@@ -189,6 +201,14 @@
             <button class="btn ghost small" type="submit">${icon('plus')} افزودن نوبت</button></form>` : ''}
         </section>
 
+        ${admin ? `<section class="rec-section">
+          <h4 class="rec-title"><span class="rec-title-icon">${icon('alert')}</span>تایم پرت</h4>
+          <form class="rec-card rec-add" id="idle-form">
+            ${idleStepper(r.idleMinutes || 0)}
+            <p class="rec-save-note">${icon('info')}<span>عدد، کل تایم پرت این روز به دقیقه است و از ساعت مفید کم می‌شود. فقط با دکمه‌ی <b>ذخیره تایم پرت</b> ثبت می‌شود.</span></p>
+            <button class="btn ghost small" type="submit">${icon('check')} ذخیره تایم پرت</button></form>
+        </section>` : ''}
+
         <section class="rec-section">
           <h4 class="rec-title"><span class="rec-title-icon">${icon('coffee')}</span>استراحت‌ها<span class="rec-count">${fmt.num(r.breaks.length)}</span><span class="rec-title-note">مجموع ${fmt.min(r.breakMinutes)}</span></h4>
           ${r.breaks.length ? `<div class="rec-breaks">${r.breaks.map(breakRow).join('')}</div>` : `<div class="rec-empty">استراحتی ثبت نشده است.</div>`}
@@ -237,11 +257,21 @@
         const link = $('[data-close-link]', b); if (link) link.addEventListener('click', () => h.close());
         if (!admin) return;
         if (quotaOut) { // سقف تمام شده: عملیات اصلاح غیرفعال (سرور هم ۴۰۹ می‌دهد)
-          $$('#fix-form button, #del-rec, #add-segment button, #add-break button, [data-save-break], [data-del-break], [data-save-segment], [data-del-segment], [data-save-remote]', b).forEach((el) => {
+          $$('#fix-form button, #idle-form button, #del-rec, #add-segment button, #add-break button, [data-save-break], [data-del-break], [data-save-segment], [data-del-segment], [data-save-remote]', b).forEach((el) => {
             el.disabled = true; el.setAttribute('aria-disabled', 'true'); el.title = 'سقف اصلاح رکورد در این ماه تمام شده است.';
           });
         }
         AP.dates.mount(b); // قبل از listenerها: datetime-localها ⇒ تاریخ شمسی + ساعت (S3-11a)
+
+        mountIdleStepper(b);
+        $('#idle-form', b).addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const value = Number(AP.formData(e.target).idleMinutes || 0);
+          const reason = await AP.askReason({ title: 'ویرایش تایم پرت', confirmText: 'ذخیره' });
+          if (reason === null) return;
+          const ok = await AP.attempt(() => AP.api(`/admin/attendance-records/${id}`, { method: 'PATCH', body: { idleMinutes: value, reason } }), 'تایم پرت ذخیره شد.');
+          if (ok) reopen();
+        });
 
         $('#fix-form', b).addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -388,12 +418,14 @@
           <label class="field"><span><input type="checkbox" name="nextDayOut" /> خروج در روز بعد است (شیفت شب)</span></label>
           <label class="field"><span>وضعیت</span><select name="status">${Object.entries(AP.STATUS_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
           <label class="field"><span>ساعت مفید (اختیاری)</span><input type="text" name="effective" class="ltr" inputmode="numeric" autocomplete="off" placeholder="مثلاً 7:30 — خالی = خودکار" /></label>
+          <div class="field"><span>تایم پرت (دقیقه، اختیاری)</span>${idleStepper(0)}</div>
           <label class="field full"><span>${AP.reasonOptional() ? 'دلیل (اختیاری)' : 'دلیل (اجباری)'}</span><textarea name="reason" rows="2" ${AP.reasonOptional() ? '' : 'required'}></textarea></label>
         </div>
         <div class="form-msg"></div>
         <div class="modal-actions"><button class="btn primary" type="submit">ثبت رکورد</button></div></form>`,
       onMount(b, h) {
         AP.dates.mount(b); // تاریخ شمسی (S3-11a)
+        mountIdleStepper(b);
         $('form', b).addEventListener('submit', async (e) => {
           e.preventDefault();
           const f = AP.formData(e.target);
@@ -405,6 +437,7 @@
           try {
             await AP.api('/admin/attendance-records', { method: 'POST', body: {
               effectiveMinutes,
+              idleMinutes: Number(f.idleMinutes || 0),
               userId: Number(f.userId), date: f.date, status: f.status, reason: f.reason,
               checkInTime: fmt.fromLocalInput(AP.dates.combine(f.date, f.checkInTime)),
               checkOutTime: fmt.fromLocalInput(AP.dates.combine(f.nextDayOut ? addDays(f.date, 1) : f.date, f.checkOutTime)) } });

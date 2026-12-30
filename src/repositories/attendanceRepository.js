@@ -247,7 +247,7 @@ function updateStatus(attendanceRecordId, status) {
 // و ثبت اجباری «چه‌کسی/چه‌زمانی/چرا» در audit_log است؛ این تابع فقط خود آپدیت را انجام می‌دهد.
 function manualUpdate(attendanceRecordId, fields) {
   const db = getDb();
-  const allowed = ['check_in_time', 'check_out_time', 'status'];
+  const allowed = ['check_in_time', 'check_out_time', 'status', 'idle_minutes', 'manual_effective_minutes'];
   const keys = Object.keys(fields).filter((k) => allowed.includes(k) && fields[k] !== undefined);
   if (keys.length === 0) return findById(attendanceRecordId);
 
@@ -322,14 +322,14 @@ function listForFraud(fromDate, toDate) {
 
 // ساخت دستی رکورد توسط ادمین (پنل وب) - زمان‌ها از ادمین می‌آیند، نه ساعت سرور.
 // لایه route مسئول الزام دلیل و ثبت در audit_log است.
-function createManual({ userId, recordDate, checkInTime, checkOutTime, status, effectiveMinutes = null }) {
+function createManual({ userId, recordDate, checkInTime, checkOutTime, status, effectiveMinutes = null, idleMinutes = 0 }) {
   const db = getDb();
   const result = db
     .prepare(
-      `INSERT INTO attendance_records (user_id, record_date, check_in_time, check_out_time, status, manual_effective_minutes)
-       VALUES (?, ?, ?, ?, ?, ?)`
+      `INSERT INTO attendance_records (user_id, record_date, check_in_time, check_out_time, status, manual_effective_minutes, idle_minutes)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(userId, recordDate, checkInTime || null, checkOutTime || null, status || 'normal', effectiveMinutes);
+    .run(userId, recordDate, checkInTime || null, checkOutTime || null, status || 'normal', effectiveMinutes, idleMinutes);
   return findById(result.lastInsertRowid);
 }
 
