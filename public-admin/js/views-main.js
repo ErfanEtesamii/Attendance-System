@@ -212,6 +212,7 @@
           });
           $$('[data-go]', page).forEach((b) => b.addEventListener('click', () => AP.go(b.dataset.go, b.dataset.param)));
           AP.glance.mount(page);
+          packInbox($('.inbox-grid', page));
           const demoBtn = $('#dash-demo', page); if (demoBtn) demoBtn.addEventListener('click', () => { dashboardUi.demo = !dashboardUi.demo; AP.refresh(); });
           const timer = setInterval(() => { if (!document.hidden) AP.refresh(); }, 60000);
           AP.onLeave = () => clearInterval(timer);
@@ -219,6 +220,18 @@
       };
     },
   });
+
+  // کارت‌های «منتظر تصمیم شما» ارتفاع‌های متفاوتی دارند؛ هر کارت به اندازه‌ی ارتفاعش ردیف ۱px می‌گیرد
+  // تا کارت بعدی زیر کوتاه‌ترین ستون بنشیند. با تأیید/رد یا تغییر عرض دوباره حساب می‌شود.
+  function packInbox(grid) {
+    if (!grid || !window.ResizeObserver) return;
+    const observer = new ResizeObserver((entries) => entries.forEach(({ target }) => {
+      const gap = parseFloat(getComputedStyle(target).marginBottom) || 0;
+      target.style.gridRowEnd = `span ${Math.ceil(target.offsetHeight + gap)}`;
+    }));
+    grid.classList.add('is-packed');
+    Array.from(grid.children).forEach((group) => observer.observe(group, { box: 'border-box' }));
+  }
 
   // ======================================================
   // تابلوی زنده

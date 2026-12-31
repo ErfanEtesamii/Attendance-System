@@ -52,6 +52,12 @@
 .inbox-body { display: flex; flex-direction: column; gap: 10px; }
 .inbox-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 10px; align-items: start; }
 .inbox-grid:empty { display: none; }
+/* فاصله‌ی قدیمی «.inbox-group + .inbox-group» (style.css) کارت‌های دوم به بعد را پایین می‌انداخت */
+.inbox-grid > .inbox-group + .inbox-group { margin-top: 0; padding-top: 10px; }
+/* چیدمان آجری: ردیف‌های ۱px و تعداد ردیف هر کارت از ارتفاع واقعی‌اش (views-main.js) تا کارت‌ها جای خالی را پر کنند */
+.inbox-grid.is-packed { grid-auto-rows: 1px; grid-auto-flow: row dense; row-gap: 0; }
+.inbox-grid.is-packed > .inbox-group { align-self: start; margin-bottom: 10px; }
+.inbox-grid.is-packed + .inbox-quiet { margin-top: -10px; }
 /* گروه دارای مورد: سرتیتر تمام‌عرض و مورد‌ها در شبکه (عرض را پر می‌کنند، نه یک ستون باریک) */
 .inbox-group { padding: 10px 12px; background: var(--card); border: 1px solid var(--border); box-shadow: inset -3px 0 0 var(--accent); }
 .inbox-group:not(.is-empty) { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; align-items: center; }
